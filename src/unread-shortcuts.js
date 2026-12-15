@@ -17,7 +17,7 @@ export function createUnreadShortcut(ctx, { prefs, reminders, t }) {
   return {
     id: UNREAD_COMMAND_ID,
     label: () => t('markUnread'),
-    aliases: ['mark session unread'],
+    aliases: ['flag chat', 'flag session for later'],
     defaults: Object.fromEntries(Object.entries(UNREAD_DEFAULT_PROFILES).filter(([, value]) => value !== null)),
     regions: ['page', 'editable'],
     modals: ['sidebar'],

@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { MenuItemButton, StateDot, Tooltip, Toast } from '@deepseek-ai/dsh-client-ui-primitives';
+import { MenuItemButton, Tooltip, Toast } from '@deepseek-ai/dsh-client-ui-primitives';
 import { useStore } from './use-store.js';
 import { attachSidebarBranding } from './sidebar-branding.js';
 import { registerUnreadShortcuts } from './unread-shortcuts.js';
@@ -10,14 +10,14 @@ export const SESSION_ACTION_CSS = `
 .wsp-session-action:hover{color:var(--dsw-alias-label-primary)}
 .wsp-session-action:focus-visible{outline:2px solid var(--dsw-focus-ring-color);outline-offset:-2px;border-radius:3px}
 .wsp-session-action:disabled{opacity:.5;cursor:default}
-.wsp-manual-unread{display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.wsp-manual-unread{display:inline-flex;align-items:center;justify-content:center;line-height:1;color:var(--dsw-alias-state-business-primary)}
 .wsp-unread-error{display:block;color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px;max-width:260px}
 `;
 
-function UnreadIcon({ size = 16 }) {
-  return <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1" aria-hidden="true">
-    <path d="M12 3H2.5A1.5 1.5 0 0 0 1 4.5v7A1.5 1.5 0 0 0 2.5 13h11a1.5 1.5 0 0 0 1.5-1.5V7M1.5 4l6.5 5 4-3" />
-    <circle cx="13.5" cy="3.5" r="2" fill="currentColor" stroke="none" />
+function FlagIcon({ size = 16, filled = false }) {
+  return <svg width={size} height={size} viewBox="0 0 16 16" fill={filled ? 'currentColor' : 'none'}
+    stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3 14.5V2.4M3 3Q5.5 1 8.5 2.5T14 2V9Q11.4 10.65 8.5 9.2T3 10Z" />
   </svg>;
 }
 
@@ -28,9 +28,9 @@ export function registerSidebarFeatures(ctx, { prefs, reminders, namespace }) {
     const [, setOpen] = useMenuOpenState();
     if (!settings.features.unread) return null;
     return <div data-wsp-owned="">
-      <MenuItemButton icon={<UnreadIcon />} shortcut={shortcut} onSelect={() => {
+      <MenuItemButton icon={<FlagIcon />} shortcut={shortcut} onSelect={() => {
         // Native Menu returns keyboard focus only for a synchronous selection close.
-        // Green state still publishes solely after the durable locked write; failure
+        // The flag appears only after the durable locked write; failure
         // uses a native Toast, not a success indicator or an unmounted menu message.
         setOpen(false);
         void reminders.markUnread(sessionId).catch(reason => reminders.reportError(reason));
@@ -48,7 +48,7 @@ export function registerSidebarFeatures(ctx, { prefs, reminders, namespace }) {
           event.stopPropagation();
           try { await reminders.markUnread(sessionId); setError(''); }
           catch (reason) { setError(t('unreadFailed') + ' ' + reason.message); reminders.reportError(reason); }
-        }}><UnreadIcon size={14} /></button>
+        }}><FlagIcon size={14} /></button>
       </Tooltip>
       {(error || state.error) && <span role="alert" className="wsp-unread-error">{error || state.error}</span>}
     </span>;
@@ -56,14 +56,14 @@ export function registerSidebarFeatures(ctx, { prefs, reminders, namespace }) {
   function Leading({ sessionId, t }) {
     const settings = useStore(prefs), state = useStore(reminders);
     if (!settings.features.unread || !Object.hasOwn(state.unread, sessionId)) return null;
-    // Native RC.2 mounts this slot only for idle, non-archived rows. Its live
-    // activity, child activity, completion and pending-interaction dots win.
-    return <span className="wsp-manual-unread" data-wsp-owned="" role="img" aria-label={t('unreadLabel')} title={t('unreadLabel')}><StateDot state="done" /></span>;
+    // DSH owns the leading slot while a native status is visible. The stored
+    // flag is independent and can reappear when the row returns to idle.
+    return <span className="wsp-manual-unread" data-wsp-owned="" role="img" aria-label={t('unreadLabel')} title={t('unreadLabel')}><FlagIcon size={14} filled /></span>;
   }
   function FailureNotice({ t }) {
     const state = useStore(reminders), [dismissed, setDismissed] = useState(0);
     if (!state.lastError || state.errorSequence === dismissed) return null;
-    return <span data-wsp-owned=""><Toast key={state.errorSequence} text={t('unreadFailed') + ' ' + state.lastError} icon={<UnreadIcon />} holdMs={8000} onDone={() => setDismissed(state.errorSequence)} /></span>;
+    return <span data-wsp-owned=""><Toast key={state.errorSequence} text={t('unreadFailed') + ' ' + state.lastError} icon={<FlagIcon />} holdMs={8000} onDone={() => setDismissed(state.errorSequence)} /></span>;
   }
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay', id: 'workspace-plus-unread-error', order: 95, locale: namespace,

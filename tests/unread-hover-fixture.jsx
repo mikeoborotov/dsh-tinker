@@ -6,6 +6,7 @@ import { createStore } from '../src/store.js';
 import { createUnreadStore, UNREAD_CHANGE_EVENT, UNREAD_STORAGE_KEY } from '../src/unread.js';
 import { registerSidebarFeatures, SESSION_ACTION_CSS } from '../src/session-actions.jsx';
 import { useStore } from '../src/use-store.js';
+import { dictionaries } from '../src/locales.js';
 
 // Real current native row/buttons/Tooltip and their CSS are pinned in native-hover-rc1/.
 // Only stores, sessions and non-layout services are fake; no shell/model/account owner is started.
@@ -15,7 +16,7 @@ window.addEventListener(UNREAD_CHANGE_EVENT,()=>counters.changes++);
 const reminders={...core,async markUnread(id){counters.marks++;await core.markUnread(id);}};
 const fakeSession={id:'fake-current',running:false,retainedBy:{mainView:1},projectionValues:{modelSelection:{next:{provider:'fake',model:'fixed'}}}};
 const entries=[],effects=[];
-const t=key=>({markUnread:'Mark as unread',unreadLabel:'Unread reminder',unreadFailed:'Could not save reminder.','menu.archiveSession':'Archive','menu.pinSession':'Pin','actions.session.aria':'Session menu','status.running':'Running'}[key]??key);
+const t=key=>({'menu.archiveSession':'Archive','menu.pinSession':'Pin','actions.session.aria':'Session menu','status.running':'Running'}[key]??dictionaries.en[key]??key);
 const ctx={slots:{inject(_name,fn){const cleanup=fn();if(typeof cleanup==='function')effects.push(cleanup);},register(options,Component){const entry={options,Component};entries.push(entry);slotsVersion.set(n=>n+1);return()=>{const index=entries.indexOf(entry);if(index>=0)entries.splice(index,1);slotsVersion.set(n=>n+1);};}}};
 function slot(name,extra={}){return <span data-slot={name} style={{display:'contents'}}>{entries.filter(entry=>entry.options.name===name).map(({options,Component})=><Component key={options.id} sessionId={fakeSession.id} t={t} {...extra}/>)}</span>;}
 const emptySelector=selector=>selector(new Set());

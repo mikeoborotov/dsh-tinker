@@ -195,6 +195,47 @@ test('unknown source classes and multiple launchers restore native projection in
   await page.evaluate(()=>window.profileFixture.update({duplicate:false}));await expect(customName(page)).toHaveText('Local');
 });
 
+// ui-settings-account CSS modules differ between npm and Windows Desktop builds.
+// Change only the native DOM, not the fixture bundle (which includes the adapter).
+const webAccount={menu:'yHnPSG',picture:'ZCYJYW_image'};
+const earlyDesktopAccount={menu:'ET65mq',picture:'_2OCXSG_image',legacy:true};
+async function setupAccountBuild(page,build) {
+  await setup(page,{native:{image:png}});
+  await page.locator('[data-slot="settings.launcher"]').evaluate((slot,{menu,picture,legacy,image})=>{
+    if(legacy){slot.querySelector('[data-inset]').removeAttribute('data-inset');slot.querySelector('[data-avatar-status]').removeAttribute('data-avatar-status');}
+    for(const part of ['root','anchor','trigger','avatar','label']) {
+      slot.querySelector(`._5Qcc8a_${part}`).classList.replace(`_5Qcc8a_${part}`,`${menu}_${part}`);
+    }
+    slot.querySelector('.zSpNNG_image').classList.replace('zSpNNG_image',picture);
+    window.profileFixture.save('Local',image);
+  },{...build,image:png});
+}
+
+for(const [distribution,build] of [['npm Web',webAccount],['Desktop 0.2.0-rc.2',earlyDesktopAccount]]) {
+  test(`${distribution} launcher projects name and avatar, opens Appearance and restores native content`,async({page})=>{
+    await setupAccountBuild(page,build);await trigger(page).click();
+    await expect.poll(async()=>({
+      names:await customName(page).allTextContents(),avatar:await customImage(page).isVisible(),
+      menu:await page.getByRole('menuitem').allTextContents(),
+    })).toEqual({names:['Local'],avatar:true,menu:['SettingsCtrl+,','Appearance','Feedback','Sign out']});
+    await page.getByRole('menuitem',{name:'Appearance',exact:true}).click();await expect(input(page)).toHaveValue('Local');
+    expect(await page.evaluate(()=>window.profileFixture.counters())).toEqual({settings:0,feedback:0,signout:0,signin:0});
+    await page.keyboard.press('Escape');await page.evaluate(()=>window.profileFixture.disposePlugin());
+    await expect(page.locator('[data-wsp-profile-owned],[data-wsp-profile-native-hidden]')).toHaveCount(0);
+    await expect(trigger(page).locator(`.${build.menu}_label`)).toHaveText('Native Alice');await expect(trigger(page).locator(`.${build.picture}`)).toBeVisible();
+  });
+}
+
+for(const [part,foreign] of [['yHnPSG_avatar','ET65mq_avatar'],['ZCYJYW_image','zSpNNG_image'],['yHnPSG_anchor','yHnPSG_anchor _5Qcc8a_anchor']]) {
+  test(`npm Web rejects a mixed ${part} even while its menu is open`,async({page})=>{
+    await setupAccountBuild(page,webAccount);await menu(page);await expect(customName(page)).toHaveText('Local');
+    await page.locator(`.${part}`).evaluate((node,value)=>{node.className=value;},foreign);
+    await expect(page.locator('[data-wsp-profile-owned],[data-wsp-profile-native-hidden]')).toHaveCount(0);
+    await expect(page.getByRole('menuitem')).toHaveText(['SettingsCtrl+,','Feedback','Sign out']);
+    await expect(trigger(page).locator('.yHnPSG_label')).toBeVisible();
+  });
+}
+
 test('native image/text replacements and menu remounts stay native; disconnect/remount/disposal close stale editor',async({page})=>{
   await setup(page,{seed:{version:1,enabled:true,name:'Local',image:png}});await expect(customName(page)).toHaveText('Local');
   await page.evaluate(image=>window.profileFixture.update({name:'Fresh native',image}),png);

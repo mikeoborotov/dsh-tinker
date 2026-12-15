@@ -26,7 +26,15 @@ const COPY = [
   ['Меню аккаунта', 'Настройки', 'Обратная связь', 'Выйти', 'Вошёл в DeepSeek'],
   ['Menu da conta', 'Configurações', 'Comentários', 'Sair', 'Conectado em DeepSeek'],
 ];
-const CLASSES = { trigger: '_5Qcc8a_trigger', anchor: '_5Qcc8a_anchor', root: '_5Qcc8a_root', avatar: '_5Qcc8a_avatar', label: '_5Qcc8a_label' };
+// AccountMenu and AccountAvatar CSS modules are a pair in each ui-settings-account build.
+const ACCOUNT_BUILDS = [
+  ['_5Qcc8a', 'zSpNNG_image'], // Windows Desktop 0.2.2-rc.1 and 0.3.0-rc.2
+  ['ET65mq', '_2OCXSG_image'], // Windows Desktop 0.2.0-rc.2
+  ['yHnPSG', 'ZCYJYW_image'], // npm Web 0.2.0-rc.2 and 0.3.0-rc.2
+].map(([prefix, image]) => ({
+  root: `${prefix}_root`, anchor: `${prefix}_anchor`, trigger: `${prefix}_trigger`,
+  avatar: `${prefix}_avatar`, label: `${prefix}_label`, image,
+}));
 const SLOT = '[data-slot="settings.launcher"]';
 let nextOwner = 0;
 
@@ -62,23 +70,25 @@ export function createProfileAdapter({ document: doc, preferences, translate, on
     const slot = slots[0], triggers = slot.querySelectorAll('button[aria-haspopup="menu"][data-signed-out][data-collapsed]');
     if (triggers.length !== 1) return null;
     const trigger = triggers[0], anchor = trigger.parentElement, root = anchor?.parentElement;
+    if (anchor?.tagName !== 'SPAN' || root?.tagName !== 'DIV' || root.parentElement !== slot) return null;
+    // The shared Menu adds its own class to the anchor, but only one account build may own it.
+    const [classes, conflict] = ACCOUNT_BUILDS.filter(build => anchor.classList.contains(build.anchor));
     const copy = COPY.find(row => row[0] === trigger.getAttribute('aria-label'));
-    if (!copy || trigger.type !== 'button' || !trigger.classList.contains(CLASSES.trigger)
-      || !anchor?.classList.contains(CLASSES.anchor) || !root?.classList.contains(CLASSES.root) || root.parentElement !== slot
+    if (!classes || conflict || !copy || trigger.type !== 'button' || trigger.className !== classes.trigger || root.className !== classes.root
       || !['true', 'false'].includes(trigger.getAttribute('aria-expanded'))
       || !['true', 'false'].includes(trigger.getAttribute('data-collapsed'))
       || !['true', 'false'].includes(trigger.getAttribute('data-signed-out'))) return null;
     const signedIn = trigger.getAttribute('data-signed-out') === 'false', collapsed = trigger.getAttribute('data-collapsed') === 'true';
     const children = nativeChildren(trigger), label = collapsed ? null : children[1];
-    if (children.length !== (collapsed ? 1 : 2) || label && (label.tagName !== 'SPAN' || !label.classList.contains(CLASSES.label))) return null;
+    if (children.length !== (collapsed ? 1 : 2) || label && (label.tagName !== 'SPAN' || label.className !== classes.label)) return null;
     if (!signedIn) return { trigger, signedIn, collapsed, copy };
     const avatar = children[0];
-    if (avatar?.tagName !== 'SPAN' || !avatar.classList.contains(CLASSES.avatar)
+    if (avatar?.tagName !== 'SPAN' || avatar.className !== classes.avatar
       || ![null, 'loading', 'ready', 'failed'].includes(avatar.getAttribute('data-avatar-status'))) return null;
     const pictures = nativeChildren(avatar);
     if (pictures.length !== 1 || !['svg', 'img'].includes(pictures[0].tagName.toLowerCase())) return null;
     const picture = pictures[0];
-    if (picture.tagName === 'IMG' && (picture.getAttribute('alt') !== '' || !picture.classList.contains('zSpNNG_image'))) return null;
+    if (picture.tagName === 'IMG' && (picture.getAttribute('alt') !== '' || picture.className !== classes.image)) return null;
     return { trigger, signedIn, collapsed, copy, label, avatar, picture };
   }
   function baseline(target) {
