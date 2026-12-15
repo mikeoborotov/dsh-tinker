@@ -4,12 +4,20 @@
 
 See model logos in the composer, picker and chat list. This includes supported subscription and routed models. Unknown or ambiguous models keep a generic AI icon.
 
+<div align="center">
+
 ![The same six chats before and after adding model logos beside their titles](docs/images/model-logos.png)
+
+</div>
 
 <details>
 <summary>Examples: Choosing a model in the composer</summary>
 
+<div align="center">
+
 ![The model picker shows the same six logos, with DeepSeek V4 Pro selected in the composer](docs/images/model-picker.png)
+
+</div>
 
 </details>
 
@@ -17,18 +25,30 @@ See model logos in the composer, picker and chat list. This includes supported s
 
 Give each workspace its own sidebar icon.
 
+<div align="center">
+
 ![Demo Lab in the sidebar before and after replacing the default folder with a green code icon](docs/images/workspace-sidebar.png)
+
+</div>
 
 Open **Appearance** in the workspace menu. Pick an icon and color, use an emoji or upload an image.
 
+<div align="center">
+
 ![A blue folder next to Infra in the workspace preview, with the color palette and icon grid](docs/images/workspace-icons.png)
+
+</div>
 
 <details>
 <summary>Examples: Adding an emoji or image</summary>
 
+<div align="center">
+
 ![Searching for “rocket” in the workspace emoji picker](docs/images/workspace-emoji.png)
 
 ![Drop an image or choose a file to use as the workspace icon](docs/images/workspace-image.png)
+
+</div>
 
 </details>
 
@@ -38,7 +58,11 @@ Hover over a chat and click the flag on the right, or choose **Flag for later** 
 
 Default shortcut: `Ctrl+Alt+U` (Windows and Linux desktop, Windows web client). It flags the **open chat**, not the one under the pointer.
 
+<div align="center">
+
 ![Hovering over the outlined flag shows Flag for later. After a click, a blue flag appears to the left of the chat title](docs/images/chat-flag.png)
+
+</div>
 
 The blue flag stays until you reopen the chat, even after a restart. Flags don’t change read status. DSH status icons can temporarily hide the flag.
 
@@ -46,12 +70,20 @@ The blue flag stays until you reopen the chat, even after a restart. Flags don�
 
 Open **Appearance** in the bottom-left account menu. Change or reset your display name and avatar separately. Your DeepSeek account stays unchanged.
 
+<div align="center">
+
 ![The account row changes from Sam with a default avatar to Sam Rivera with a mountain sunset avatar](docs/images/account-sidebar.png)
+
+</div>
 
 <details>
 <summary>Examples: Changing your name and avatar</summary>
 
+<div align="center">
+
 ![The profile editor with a custom avatar, a display name and the option to reset to DeepSeek account details](docs/images/account-appearance.png)
+
+</div>
 
 </details>
 
@@ -59,13 +91,21 @@ Open **Appearance** in the bottom-left account menu. Change or reset your displa
 
 Hide the DeepSeek Harness header to save screen space. **New Session** and the navigation links move up.
 
+<div align="center">
+
 ![Hiding the DeepSeek Harness header moves New Session, Plugins, Automation tasks and More up the sidebar](docs/images/sidebar-branding.png)
+
+</div>
 
 ## Enable only what you need
 
 Turn each feature on or off in **Settings / Tinker**.
 
+<div align="center">
+
 ![Six switches on the Tinker Features tab. In this example, model logos are on in the model picker and off beside chats](docs/images/settings-features.png)
+
+</div>
 
 ## Your settings stay local
 
