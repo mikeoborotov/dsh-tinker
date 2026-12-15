@@ -13,6 +13,7 @@ import { detailFromReadme } from '../scripts/readme.mjs';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const read = name => readFile(path.join(projectRoot, name));
+const screenshots = PACKAGE_FILES.filter(name => name.startsWith('docs/images/'));
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const require = createRequire(import.meta.url);
 const fixtureReadme = Buffer.from([
@@ -70,6 +71,8 @@ async function fixture(run) {
     await mkdir(temporaryParent);
     await mkdir(path.join(root, 'src'));
     await mkdir(path.join(root, 'locale'));
+    await mkdir(path.join(root, 'docs/images'), { recursive: true });
+    for (const name of screenshots) await writeFile(path.join(root, name), await read(name));
     for (const name of ['package-lock.json', 'cordis.patch.yml', 'index.js', 'icon.svg', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'locale/en.json', 'locale/ru.json']) await writeFile(path.join(root, name), await read(name));
     const manifest = JSON.parse(await read('package.json'));
     manifest.scripts = { prepack: 'node -e "require(\'fs\').writeFileSync(\'LIFECYCLE_RAN\',\'bad\');process.exit(73)"' };
@@ -128,12 +131,15 @@ test('dev tgz is a fresh real npm package with matching metadata, factory, local
   const bytes = await readFile(result.tarball);
   assert.equal(sha256(bytes), result.sha256);
   const files = readPackageTarball(bytes);
-  assert.equal(files.size, 11);
+  assert.equal(screenshots.length, 11);
+  for (const name of screenshots) assert.deepEqual(files.get(name), await read(name), name);
   assert.deepEqual([...files.keys()].sort(), PACKAGE_FILES);
   const manifest = verifyDevPackage(files, result.version);
   assert.equal(manifest.name, DEV_NAME);
   assert.match(result.version, /^0\.3\.0-develop\.s[a-f0-9]{12}$/);
   const stable = JSON.parse(await read('package.json'));
+  const stableFiles = stable.files.flatMap(name => name === 'locale' ? ['locale/en.json', 'locale/ru.json'] : [name]);
+  assert.deepEqual(PACKAGE_FILES, [...stableFiles, 'package.json'].sort());
   for (const key of ['engines', 'exports', 'files', 'dsh', 'repository', 'icon', 'license']) assert.deepEqual(manifest[key], stable[key]);
   assert.equal(JSON.parse(await readFile(path.join(root, 'package.json'))).name, 'dsh-tinker');
   assert.equal(JSON.parse(await readFile(path.join(root, 'package-lock.json'))).name, 'dsh-tinker');
@@ -261,6 +267,17 @@ test('README-only edits get a new immutable archive and provenance while unchang
   assert.deepEqual((await readdir(path.join(root, 'dist/develop'))).sort(), [first.version, second.version].sort());
   assert.deepEqual(await tree(root), beforeRepeat);
   assert.deepEqual(await ownedTemps(temporaryParent), temporaryBefore);
+}));
+
+test('a screenshot-only edit changes the dev snapshot and preserves the previous image', { timeout: 120_000 }, async () => fixture(async (root, temporaryParent) => {
+  const first = await packDev({ sourceRoot: root, temporaryParent });
+  const [name, other] = screenshots;
+  const replacement = await read(other);
+  await writeFile(path.join(root, name), replacement);
+  const second = await packDev({ sourceRoot: root, temporaryParent });
+  assert.notEqual(first.version, second.version);
+  assert.deepEqual(readPackageTarball(await readFile(first.tarball)).get(name), await read(name));
+  assert.deepEqual(readPackageTarball(await readFile(second.tarball)).get(name), replacement);
 }));
 
 test('a missing README fails before output without a substitute or leftover staging', { timeout: 60_000 }, async () => fixture(async (root, temporaryParent) => {

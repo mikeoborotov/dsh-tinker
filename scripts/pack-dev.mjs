@@ -15,8 +15,16 @@ const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const execute = promisify(execFile);
 export const DEV_NAME = 'dsh-tinker-develop';
 export const DEV_TITLE = 'Tinker (develop)';
-export const PACKAGE_FILES = ['DETAIL.md', 'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'client.js', 'cordis.patch.yml', 'icon.svg', 'index.js', 'locale/en.json', 'locale/ru.json', 'package.json'];
-const inputFiles = ['package.json', 'package-lock.json', 'cordis.patch.yml', 'index.js', 'icon.svg', 'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'locale/en.json', 'locale/ru.json'];
+export const PACKAGE_FILES = [
+  'DETAIL.md', 'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'client.js', 'cordis.patch.yml',
+  'docs/images/account-appearance.png', 'docs/images/account-sidebar.png', 'docs/images/chat-flag.png',
+  'docs/images/model-logos.png', 'docs/images/model-picker.png', 'docs/images/settings-features.png',
+  'docs/images/sidebar-branding.png', 'docs/images/workspace-emoji.png', 'docs/images/workspace-icons.png',
+  'docs/images/workspace-image.png', 'docs/images/workspace-sidebar.png',
+  'icon.svg', 'index.js', 'locale/en.json', 'locale/ru.json', 'package.json',
+];
+// Only the client and the detail document are generated in staging.
+const inputFiles = ['package-lock.json', ...PACKAGE_FILES.filter(name => name !== 'client.js' && name !== 'DETAIL.md')];
 const preservedKeys = ['dsh-workspace-plus:v1', 'dsh-workspace-plus:v1:legacy-backup', 'dsh-workspace-plus:unread:v1', 'workspace-plus:unread-change'];
 const digest = (bytes, algorithm = 'sha256', encoding = 'hex') => createHash(algorithm).update(bytes).digest(encoding);
 const json = bytes => JSON.parse(bytes.toString('utf8'));
@@ -264,7 +272,7 @@ export async function packDev({ sourceRoot = projectRoot, npmCli, temporaryParen
     const bytes = await regularFile(path.join(packed, filename));
     const files = readPackageTarball(bytes);
     verifyDevPackage(files, version);
-    for (const [name, content] of files) assert.deepEqual(content, expected.get(name), 'Packed bytes differ from the verified build: ' + name);
+    for (const [name, content] of files) assert.ok(content.equals(expected.get(name)), 'Packed bytes differ from the verified build: ' + name);
     const integrity = 'sha512-' + digest(bytes, 'sha512', 'base64');
     assert.equal(report.integrity, integrity);
     assert.equal(report.shasum, digest(bytes, 'sha1'));
@@ -293,7 +301,11 @@ export async function packDev({ sourceRoot = projectRoot, npmCli, temporaryParen
       if (error.code !== 'EEXIST') throw error;
       assert.equal(await realpath(output), output, 'Refuse redirected artifact directory');
       assert.deepEqual((await readdir(output)).sort(), [...outputs.keys()].sort(), 'Refuse stale output directory');
-      for (const [name, content] of outputs) assert.deepEqual(await regularFile(path.join(output, name)), content, 'Refuse to overwrite an existing artifact');
+      // Avoid constructing an assertion diff for a potentially large binary archive.
+      for (const [name, content] of outputs) {
+        const existing = await regularFile(path.join(output, name));
+        assert.ok(existing.equals(content), 'Refuse to overwrite an existing artifact: ' + name);
+      }
     }
     return { name: DEV_NAME, version, tarball: path.join(output, filename), provenance: path.join(output, filename + '.provenance.json'), sha256: provenance.archive.sha256 };
   } finally {

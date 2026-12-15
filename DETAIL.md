@@ -1,47 +1,83 @@
 ## Features
 
-### Workspace appearance
-
-Give each workspace its own color and icon, emoji or image. Open **Appearance** from the workspace menu. This option requires access to the Rename and Delete actions. The workspace picker keeps the native icon if Tinker cannot reliably identify a workspace.
-
-### Account appearance
-
-Set a local display name and avatar from **Appearance** in the bottom-left account menu. Name and image are independent; reset either to the native account details. This changes the local interface, not your DeepSeek account.
-
 ### Model logos
 
-Recognize model labs in the composer, model list and chat rows, including supported subscription and routed models. Unknown or ambiguous models keep a neutral AI icon instead of a guessed brand.
+See model logos in the composer, picker and chat list. This includes supported subscription and routed models. Unknown or ambiguous models keep a generic AI icon.
+
+![The same six chats before and after adding model logos beside their titles](docs/images/model-logos.png)
+
+<details>
+<summary>Examples: Choosing a model in the composer</summary>
+
+![The model picker shows the same six logos, with DeepSeek V4 Pro selected in the composer](docs/images/model-picker.png)
+
+</details>
+
+### Workspace appearance
+
+Give each workspace its own sidebar icon.
+
+![Demo Lab in the sidebar before and after replacing the default folder with a green code icon](docs/images/workspace-sidebar.png)
+
+Open **Appearance** in the workspace menu. Pick an icon and color, use an emoji or upload an image.
+
+![A blue folder next to Infra in the workspace preview, with the color palette and icon grid](docs/images/workspace-icons.png)
+
+<details>
+<summary>Examples: Adding an emoji or image</summary>
+
+![Searching for “rocket” in the workspace emoji picker](docs/images/workspace-emoji.png)
+
+![Drop an image or choose a file to use as the workspace icon](docs/images/workspace-image.png)
+
+</details>
 
 ### Flag for later
 
-Choose **Flag for later** in a chat's menu or hover over its row and click the outlined flag on the right. The keyboard shortcut flags the **currently open chat**, not the row under the pointer. The default is `Ctrl+Alt+U` on Windows and Linux desktop, and in the Windows web client.
+Hover over a chat and click the flag on the right, or choose **Flag for later** from its menu.
 
-The blue flag stays in this profile across restarts until you reopen the chat. Existing Tinker reminders appear as flags. DSH's own read status is separate. While DSH shows a status in the same spot, it takes priority over the flag.
+Default shortcut: `Ctrl+Alt+U` (Windows and Linux desktop, Windows web client). It flags the **open chat**, not the one under the pointer.
+
+![Hovering over the outlined flag shows Flag for later. After a click, a blue flag appears to the left of the chat title](docs/images/chat-flag.png)
+
+The blue flag stays until you reopen the chat, even after a restart. Flags don’t change read status. DSH status icons can temporarily hide the flag.
+
+### Account appearance
+
+Open **Appearance** in the bottom-left account menu. Change or reset your display name and avatar separately. Your DeepSeek account stays unchanged.
+
+![The account row changes from Sam with a default avatar to Sam Rivera with a mountain sunset avatar](docs/images/account-sidebar.png)
+
+<details>
+<summary>Examples: Changing your name and avatar</summary>
+
+![The profile editor with a custom avatar, a display name and the option to reset to DeepSeek account details](docs/images/account-appearance.png)
+
+</details>
 
 ### Cleaner sidebar
 
-Hide the top branding row and its empty space while keeping **New Session** and navigation.
+Hide the DeepSeek Harness header to save screen space. **New Session** and the navigation links move up.
+
+![Hiding the DeepSeek Harness header moves New Session, Plugins, Automation tasks and More up the sidebar](docs/images/sidebar-branding.png)
 
 ## Enable only what you need
 
-Open **Settings / Tinker** to turn features on or off individually. You don't need to enable them all.
+Turn each feature on or off in **Settings / Tinker**.
+
+![Six switches on the Tinker Features tab. In this example, model logos are on in the model picker and off beside chats](docs/images/settings-features.png)
 
 ## Your settings stay local
 
-- **Local storage.** Appearance and chat flags stay in this browser or desktop profile, without cross-device sync.
-- **Local profile.** Name and avatar overrides do not change your account; they apply to all accounts using this storage.
-- **Saved settings.** Disabling Tinker keeps your preferences. Clearing the profile's storage removes them.
+- Appearance settings and flags stay in this browser or desktop profile. They don’t sync across devices.
+- A custom name or avatar applies to every account in this profile.
+- Disabling Tinker keeps your settings. Clearing profile storage deletes them.
 
-## Compatible DeepSeek Harness versions
+## Compatibility
 
-| Compatible series | Starting with |
-| --- | --- |
-| `0.2.x` | `0.2.0-rc.2` |
-| `0.3.x` | `0.3.0-alpha.1` |
+See the [latest release](https://github.com/mikeoborotov/dsh-tinker/releases/latest) for supported DeepSeek Harness versions and platform compatibility.
 
-This build accepts 0.2 versions through `0.2.3-alpha.4` and only `0.3.0-alpha.1`, `0.3.0-rc.1` and `0.3.0-rc.2` in the 0.3 series. A version match does not mean every prerelease was tested.
-
-Windows checks used the Host and web client bundled with DSH Desktop: `0.2.0-rc.2`, `0.2.2-rc.1`, `0.2.2-rc.2`, `0.2.2-rc.3`, `0.2.2-rc.5`, `0.2.3-alpha.2`, `0.2.3-alpha.3`, `0.2.3-alpha.4`, `0.3.0-alpha.1`, `0.3.0-rc.1` and `0.3.0-rc.2`. Not tested on a physical Mac.
+Using an older version of Tinker? Check its [release notes](https://github.com/mikeoborotov/dsh-tinker/releases).
 
 ## License
 

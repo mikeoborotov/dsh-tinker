@@ -129,19 +129,15 @@ test('manifest and lockfile admit only alpha.1, rc.1 and rc.2 in the DSH 0.3 ser
   assert.equal(lock.packages[''].version, manifest.version);
 });
 
-test('README distinguishes the DSH version limits from Windows Desktop checks', async () => {
+test('Compatibility points to the latest release and the history instead of duplicating version ranges', async () => {
   const detail = detailFromReadme(await read('README.md')).toString();
-  assert.ok(detail.includes('| `0.2.x` | `0.2.0-rc.2` |'));
-  assert.ok(detail.includes('| `0.3.x` | `0.3.0-alpha.1` |'));
-  assert.ok(detail.includes('through `0.2.3-alpha.4`'));
-  assert.ok(detail.includes('only `0.3.0-alpha.1`, `0.3.0-rc.1` and `0.3.0-rc.2` in the 0.3 series'));
-  const checks = detail.match(/^Windows checks .*bundled with DSH Desktop: (.+)$/m);
-  assert.ok(checks);
-  assert.deepEqual([...checks[1].matchAll(/`([^`]+)`/g)].map(match => match[1]), [
-    '0.2.0-rc.2', '0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.5',
-    '0.2.3-alpha.2', '0.2.3-alpha.3', '0.2.3-alpha.4', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2',
+  const section = detail.match(/^## Compatibility\r?\n([\s\S]*?)^## License$/m);
+  assert.ok(section);
+  const releases = 'https://github.com/mikeoborotov/dsh-tinker/releases';
+  assert.deepEqual([...section[1].matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].map(match => match.slice(1)), [
+    ['latest release', releases + '/latest'], ['release notes', releases],
   ]);
-  assert.ok(detail.includes('Not tested on a physical Mac.'));
+  assert.doesNotMatch(section[1], /\d+\.\d+\.|^\|/m);
 });
 
 test('chat flags are distinct from native read status across package and UI descriptions', async () => {
@@ -166,26 +162,24 @@ test('chat flags are distinct from native read status across package and UI desc
   }
 });
 
-test('manifest and sorted packer allowlist contain both full README and detail among eleven members', async () => {
+test('all eleven screenshots in the detail document are local PNGs packaged with the README', async () => {
+  const detail = detailFromReadme(await read('README.md')).toString();
+  const screenshots = [...detail.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)];
+  assert.equal(screenshots.length, 11);
+  const paths = screenshots.map(([, , name]) => name);
+  assert.equal(new Set(paths).size, paths.length);
+  for (const [, alt, name] of screenshots) {
+    assert.ok(alt.trim());
+    assert.match(name, /^docs\/images\/[a-z0-9-]+\.png$/);
+    assert.equal((await read(name)).subarray(0, 8).toString('hex'), '89504e470d0a1a0a', name);
+  }
   const manifest = JSON.parse(await read('package.json'));
   const files = manifest.files.flatMap(name => name === 'locale' ? ['locale/en.json', 'locale/ru.json'] : [name]);
-  assert.deepEqual([...files, 'package.json'].sort(), expectedFiles);
-  const source = (await read('scripts/pack-dev.mjs')).toString();
-  const match = source.match(/^export const PACKAGE_FILES = (\[[^\r\n]+\]);$/m);
-  assert.ok(match, 'A literal payload allowlist is required');
-  const packageFiles = JSON.parse(match[1].replaceAll("'", '"'));
-  assert.equal(packageFiles.length, 11);
-  assert.deepEqual(packageFiles, expectedFiles);
-  assert.deepEqual(packageFiles, [...packageFiles].sort());
+  assert.deepEqual([...files, 'package.json'].sort(), [...expectedFiles, ...paths].sort());
 });
 
-test('README and the executing helper are snapshot inputs, while generated detail is not', async () => {
+test('the executing documentation helper participates in the dev snapshot', async () => {
   const source = (await read('scripts/pack-dev.mjs')).toString();
-  const inputs = source.match(/^const inputFiles = (\[[^\r\n]+\]);$/m);
-  assert.ok(inputs);
-  const inputFiles = JSON.parse(inputs[1].replaceAll("'", '"'));
-  assert.ok(inputFiles.includes('README.md'));
-  assert.ok(!inputFiles.includes('DETAIL.md'));
   assert.match(source, /for \(const name of \['scripts\/build\.mjs', 'scripts\/pack-dev\.mjs', 'scripts\/readme\.mjs'\]\) files\.set/);
 });
 
