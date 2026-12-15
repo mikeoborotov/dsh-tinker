@@ -207,7 +207,8 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
           </div>
         </div>
       </div>
-      <div className="wsp-appearance-editor" onScrollCapture={event => {
+      {/* A new mode must not inherit the previous panel's scroll offset in short windows. */}
+      <div key={kind} className="wsp-appearance-editor" onScrollCapture={event => {
         // A portaled menu scroll is not an editor scroll; its native viewport stays usable.
         if (categoryOpen && event.currentTarget.contains(event.target)) closeCategory(Boolean(document.activeElement?.closest('.wsp-emoji-category-menu')));
       }}>

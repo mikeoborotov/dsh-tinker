@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildFixture } from '../build-fixture.mjs';
+import { checkFocusRing } from './outline.mjs';
 import samples from '../image-fixtures.json' with { type:'json' };
 import { PROFILE_STORAGE_KEY } from '../../src/profile-store.js';
 
@@ -85,6 +86,20 @@ test('current DOM rows share native keyboard walk, Enter/Tab activation, Escape 
   await expect(dialog(page)).toBeVisible();await page.keyboard.press('Escape');await expect(trigger(page)).toBeFocused();
   await menu(page);await page.keyboard.press('Escape');await expect(page.getByRole('menu')).toHaveCount(0);await expect(trigger(page)).toBeFocused();
   expect((await page.evaluate(()=>window.profileFixture.counters())).signout).toBe(0);
+});
+
+for (const [width, height] of [[1280, 900], [390, 720], [800, 360]]) test(`profile focus rings fit after keyboard scrolling ${width}x${height}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await setup(page); await open(page);
+  await page.keyboard.press('ArrowRight');
+  await checkFocusRing(input(page), 'Profile name', 3);
+  await page.keyboard.press('Shift+Tab');
+  await checkFocusRing(dialog(page).locator('.wsp-profile-portrait'), 'Avatar', 3);
+  await page.keyboard.press('Tab');
+  await checkFocusRing(input(page), 'Profile name on return', 3);
+  await input(page).fill('Local Alice');
+  await page.keyboard.press('Tab');
+  await checkFocusRing(dialog(page).getByRole('button', { name: 'Reset to DeepSeek account details' }), 'Reset');
 });
 
 test('native busy auth action cannot be bypassed by opening another editor',async({page})=>{

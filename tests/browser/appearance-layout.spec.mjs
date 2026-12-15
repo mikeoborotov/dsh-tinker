@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { buildFixture } from '../build-fixture.mjs';
+import { checkFocusRing } from './outline.mjs';
 import samples from '../image-fixtures.json' with { type:'json' };
 let fixture;
 test.beforeAll(async()=>{fixture=await buildFixture();});
@@ -38,6 +39,62 @@ for(const [language,dark]of[['en',true],['ru',false]])test(`B approved desktop g
   await page.mouse.move(1100,800);await page.getByRole('dialog').screenshot({path:testInfo.outputPath(`${language}-${index}.png`),animations:'disabled'});
  }
 });
+
+async function checkGridFocus(page, label, scrolls) {
+  const grid = page.locator('.wsp-choice-grid'), choices = grid.getByRole('button');
+  const count = await choices.count();
+  for (const reverse of [false, true]) {
+    const key = reverse ? 'Shift+Tab' : 'Tab';
+    const edge = reverse ? choices.last() : choices.first();
+    await edge.focus();
+    await checkFocusRing(edge, `${label} ${key} start`);
+    if (!scrolls) continue;
+    // Follow real keyboard scrolling instead of assuming a fixed column count.
+    const start = await grid.evaluate(node => node.scrollTop);
+    for (let i = 1; i < count; i++) {
+      await page.keyboard.press(key);
+      if (await grid.evaluate(node => node.scrollTop) !== start) break;
+    }
+    expect(await grid.evaluate(node => node.scrollTop), `${label} ${key} must scroll`).not.toBe(start);
+    await checkFocusRing(grid.locator('button:focus'), `${label} after ${key} scroll`);
+  }
+}
+
+for (const [width, height] of [[1280, 900], [390, 720], [800, 360], [390, 540]]) {
+  test(`Workspace keyboard focus stays inside clipping ancestors at ${width}x${height}`, async ({ page }, info) => {
+    await setup(page, { viewport: { width, height } });
+    const initial = await geometry(page);
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button('Close').focus();
+    for (const name of words.en.modes) {
+      await page.keyboard.press('Tab');
+      await checkFocusRing(button(name), name);
+    }
+    await button('Custom color').press('Tab');
+    await checkFocusRing(page.getByRole('searchbox', { name: 'Search icons' }), 'Search icons', 2);
+    await checkGridFocus(page, 'Icon', width !== 1280);
+
+    await mode(page, 2);
+    await mode(page, 1);
+    const search = page.getByRole('searchbox', { name: 'Search emoji' });
+    await search.fill('rocket');
+    await search.press('ArrowRight');
+    await checkFocusRing(search, 'Search emoji: rocket', 2);
+    await page.screenshot({ path: info.outputPath('emoji-focus.png'), animations: 'disabled', caret: 'hide' });
+    await search.fill('');
+    await search.press('Tab');
+    await checkFocusRing(category(page), 'Emoji category');
+    await checkGridFocus(page, 'Emoji', true);
+    await page.locator('.wsp-emoji-grid button').last().press('Tab');
+    await checkFocusRing(button('Show more'), 'Show more');
+    await page.keyboard.press('Tab');
+    await checkFocusRing(page.locator('#wsp-emoji'), 'Paste emoji', 2);
+    await page.screenshot({ path: info.outputPath('paste-focus.png'), animations: 'disabled', caret: 'hide' });
+    sameGeometry(await geometry(page), initial);
+    await expect(button('Save')).toBeInViewport();
+  });
+}
+
 test('B category is a real portaled native Menu with aligned hover/check and preserved query',async({page},testInfo)=>{
  await setup(page);await mode(page,1);await expect(page.getByRole('combobox')).toHaveCount(0);await expect(category(page)).toHaveCSS('height','44px');
  const search=page.getByRole('searchbox',{name:'Search emoji',exact:true});await search.fill('rocket');const before=await geometry(page);await category(page).click();await expect(menu(page)).toBeVisible();

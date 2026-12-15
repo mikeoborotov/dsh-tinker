@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildFixture } from '../build-fixture.mjs';
+import { checkFocusRing, outlineMetrics } from './outline.mjs';
 
 let fixture;
 test.beforeAll(async () => { fixture = await buildFixture(); });
@@ -36,36 +37,6 @@ async function evidence(info, name, data) {
 }
 const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
-// Compute the actual outline paint box, then intersect it with every clipping
-// ancestor padding box. Visibility of the colored disk alone misses this bug.
-async function outlineMetrics(element) {
-  return element.evaluate(node => {
-    const rect = node.getBoundingClientRect(), style = getComputedStyle(node);
-    const width = parseFloat(style.outlineWidth) || 0, offset = parseFloat(style.outlineOffset) || 0;
-    const visible = width > 0 && !['none', 'hidden'].includes(style.outlineStyle);
-    const extension = visible ? Math.max(0, width + offset) : 0;
-    const paint = { left: rect.left - extension, top: rect.top - extension, right: rect.right + extension, bottom: rect.bottom + extension };
-    const ancestors = [];
-    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
-      const css = getComputedStyle(parent), box = parent.getBoundingClientRect();
-      const clipX = /^(hidden|clip|scroll|auto)$/.test(css.overflowX), clipY = /^(hidden|clip|scroll|auto)$/.test(css.overflowY);
-      const paintContainment = /\b(paint|strict|content)\b/.test(css.contain);
-      if (!clipX && !clipY && !paintContainment) continue;
-      const clip = { left: box.left + parent.clientLeft, top: box.top + parent.clientTop,
-        right: box.left + parent.clientLeft + parent.clientWidth, bottom: box.top + parent.clientTop + parent.clientHeight };
-      const loss = { left: clipX || paintContainment ? Math.max(0, clip.left - paint.left) : 0,
-        right: clipX || paintContainment ? Math.max(0, paint.right - clip.right) : 0,
-        top: clipY || paintContainment ? Math.max(0, clip.top - paint.top) : 0,
-        bottom: clipY || paintContainment ? Math.max(0, paint.bottom - clip.bottom) : 0 };
-      ancestors.push({ label: parent.tagName + (parent.id ? '#' + parent.id : '') + '.' + String(parent.className).replace(/\s+/g, '.'),
-        overflowX: css.overflowX, overflowY: css.overflowY, contain: css.contain, clip, loss });
-    }
-    return { value: node.getAttribute('aria-label'), tag: node.tagName, focusVisible: node.matches(':focus-visible'),
-      rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
-      outline: { visible, width, offset, style: style.outlineStyle, color: style.outlineColor }, paint, ancestors,
-      clipped: ancestors.filter(item => Object.values(item.loss).some(value => value > .6)) };
-  });
-}
 for (const config of [
   { language: 'en', dark: true, width: 1280, height: 900, wrap: false },
   { language: 'ru', dark: false, width: 390, height: 720, wrap: true },
@@ -164,6 +135,7 @@ test('T164 chosen B picker opens explicitly with split SV HSV HEX and draft-only
   await expect(picker.getByRole('slider', { name: 'Saturation', exact: true })).toBeVisible();
   await expect(picker.getByRole('slider', { name: 'Brightness', exact: true })).toBeVisible();
   const sv = await plane.boundingBox(), controls = await hue.boundingBox();
+  expect(sv.height).toBe(248);
   expect(controls.x).toBeGreaterThan(sv.x + sv.width);
   const hex = picker.getByRole('textbox', { name: 'HEX', exact: true });
   await expect(hex).toHaveCSS('border-radius', '12px');
@@ -187,6 +159,65 @@ async function openColor(page, language = 'en') {
   return colorPicker(page, language).getByRole('textbox', { name: 'HEX', exact: true });
 }
 const savedColorState = page => page.evaluate(() => localStorage.getItem('dsh-workspace-plus:v1'));
+
+for (const frame of [0, 54]) test(`Custom color keeps HEX and SV keyboard outlines visible at 800x360 frame${frame}`, async ({ page }, info) => {
+  await setup(page, { width: 800, height: 360, frame });
+  await colorTrigger(page).press('Enter');
+  const picker = colorPicker(page), plane = picker.locator('.wsp-color-plane'), hex = picker.getByRole('textbox', { name: 'HEX' });
+  const brightness = picker.getByRole('slider', { name: 'Brightness', exact: true });
+  async function checkFocus(control, name) {
+    await settle(page);
+    await checkFocusRing(control, name, 3);
+    await page.screenshot({ path: info.outputPath(`${name}.png`) });
+  }
+  await expect(hex).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await checkFocus(hex, 'hex-open');
+  if (!frame) {
+    const hue = picker.locator('.wsp-color-channel > span').filter({ hasText: 'Hue' });
+    await expect(hue).toBeInViewport({ ratio: 1 });
+    await expect(hue.locator('output')).toBeInViewport({ ratio: 1 });
+  }
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+Tab');
+  await checkFocus(plane, 'plane');
+  const box = await plane.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + 1);
+  expect(Number(await brightness.inputValue())).toBeGreaterThanOrEqual(99);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height - 1);
+  expect(Number(await brightness.inputValue())).toBeLessThanOrEqual(1);
+  await page.keyboard.press('Shift+ArrowUp');
+  expect(Number(await brightness.inputValue())).toBeGreaterThanOrEqual(10);
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+  await checkFocus(hex, 'hex-return');
+  await picker.getByRole('button', { name: 'Apply' }).click();
+  await expect(colorTrigger(page)).toBeFocused();
+});
+
+test('Custom color keeps SV stationary when switching from HEX to mouse and keyboard', async ({ page }, info) => {
+  await setup(page, { language: 'ru', dark: false, width: 800, height: 360, frame: 54 });
+  const hex = await openColor(page, 'ru'), picker = colorPicker(page, 'ru');
+  const plane = picker.locator('.wsp-color-plane'), channels = picker.locator('.wsp-color-range');
+  await settle(page);
+  const box = await plane.boundingBox();
+  // A locator click could scroll the clipped plane into view before pointerdown.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.press('ArrowUp');
+  await checkFocusRing(plane, 'SV after mouse click and ArrowUp', 3);
+  await page.screenshot({ path: info.outputPath('plane-mixed.png') });
+  for (const control of [channels.nth(0), channels.nth(1), channels.nth(2), hex]) {
+    await page.keyboard.press('Tab');
+    await settle(page);
+    await checkFocusRing(control, await control.getAttribute('aria-label'), 3);
+    expect(await plane.boundingBox()).toEqual(box);
+  }
+  await hex.hover();
+  await page.mouse.wheel(0, -300);
+  await expect(channels.first()).toBeInViewport({ ratio: 1 });
+  expect(await plane.boundingBox()).toEqual(box);
+  await page.mouse.wheel(0, 300);
+  await expect(hex).toBeInViewport({ ratio: 1 });
+  expect(await plane.boundingBox()).toEqual(box);
+});
 
 test('T164 Cancel X and Escape roll back color and the captured native-default flag', async ({ page }) => {
   await setup(page); await expect(page.locator('.wsp-native-folder')).toHaveCount(1);

@@ -1045,7 +1045,7 @@ var CSS2 = `
 .wsp-appearance-content>:last-child{flex:1;min-height:0;overflow:hidden}
 .wsp-appearance-body{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;height:100%;min-height:0;font-size:14px;line-height:22px}
 .wsp-appearance-body *{box-sizing:border-box}
-.wsp-appearance-context{display:flex;flex-direction:column;gap:28px;min-width:0;min-height:0;padding-right:24px;border-right:1px solid var(--dsw-alias-border-l3);overflow-y:auto;overscroll-behavior:contain}
+.wsp-appearance-context{display:flex;flex-direction:column;gap:28px;min-width:0;min-height:0;padding:0 24px 2px 2px;border-right:1px solid var(--dsw-alias-border-l3);overflow-y:auto;scroll-padding-block:2px;overscroll-behavior:contain}
 .wsp-preview-divider{width:100%;margin:0;border:0;border-top:1px solid var(--dsw-alias-border-l3);flex:none}
 .wsp-kind-section>.wsp-field-label{margin-bottom:6px}
 .wsp-kind-tabs{display:flex;flex-direction:column;gap:5px;width:100%}
@@ -1053,8 +1053,9 @@ var CSS2 = `
 .wsp-kind-choice>svg{flex:none}
 .wsp-kind-choice>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wsp-kind-tabs button[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l4)}
-.wsp-appearance-editor{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-.wsp-mode-panel{display:flex;flex:1;flex-direction:column;gap:12px;min-width:0;min-height:0}
+/* Keep the 2px input ring and its 2px offset inside the scrollport without narrowing the fields. */
+.wsp-appearance-editor{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;margin-inline:-4px;padding:0 4px 4px;overflow-y:auto;scroll-padding-block:5px;overscroll-behavior:contain}
+.wsp-mode-panel{display:flex;flex:1 0 auto;flex-direction:column;gap:12px;min-width:0;min-height:0}
 .wsp-mode-panel>*{flex-shrink:0}
 .wsp-mode-panel>.wsp-field-label{margin-bottom:-6px}
 .wsp-search-category{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
@@ -1090,10 +1091,12 @@ var CSS2 = `
 .wsp-color-picker-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 0;flex:none}
 .wsp-color-picker-header h3{margin:0;font-size:14px;line-height:22px;font-weight:600}
 .wsp-color-picker-header .wsp-color-close{width:28px;height:28px;padding:0;color:var(--dsw-alias-label-secondary)}
-.wsp-color-picker-content{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:20px;padding:14px 16px 16px;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-.wsp-color-plane{position:relative;min-width:0;height:248px;border-radius:12px;corner-shape:round;background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),var(--wsp-hue);overflow:hidden;cursor:crosshair;touch-action:none;outline:none}
+/* Only scroll the controls: focusing HEX must not move the plane under the pointer. */
+.wsp-color-picker-content{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:20px;padding:14px 16px 16px;min-height:0}
+.wsp-color-plane{position:relative;min-width:0;height:248px;max-height:100%;border-radius:12px;corner-shape:round;background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),var(--wsp-hue);overflow:hidden;cursor:crosshair;touch-action:none;outline:none}
 .wsp-color-handle{position:absolute;width:14px;height:14px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #0006;transform:translate(-50%,-50%);pointer-events:none}
-.wsp-color-controls{display:flex;flex-direction:column;gap:13px;min-width:0}
+.wsp-color-controls{display:flex;flex-direction:column;gap:13px;min-width:0;min-height:0;margin:-6px;padding:6px;overflow-y:auto;scroll-padding-block:6px;overscroll-behavior:contain}
+@media(max-height:378px){.wsp-color-controls{gap:7px}}
 .wsp-color-channel{display:flex;flex-direction:column;gap:7px;min-width:0}
 .wsp-color-channel>span{display:flex;justify-content:space-between;gap:8px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary)}
 .wsp-color-channel output{font-size:10px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
@@ -1109,7 +1112,7 @@ var CSS2 = `
 .wsp-color-error{margin:7px 0 0;color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:16px}
 .wsp-color-picker-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:.5px solid var(--dsw-alias-border-l3);flex:none}
 @media(max-width:520px){.wsp-color-picker-content{gap:14px;padding-left:14px;padding-right:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.wsp-color-current{width:28px;height:34px}.wsp-color-hex-row{gap:6px}.wsp-color-hex{padding:7px 8px;font-size:12px}.wsp-color-channel>span{font-size:10px}}
-.wsp-choice-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:40px;align-content:start;gap:6px;flex:1;min-height:80px;overflow-y:auto;overscroll-behavior:contain;padding:2px}
+.wsp-choice-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:40px;align-content:start;gap:6px;flex:1 0 80px;min-height:80px;overflow-y:auto;overscroll-behavior:contain;padding:2px;scroll-padding-block:2px}
 .wsp-choice-grid .wsp-choice{height:40px;min-width:0;width:100%;padding:0}
 .wsp-choice[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l4)}
 .wsp-choice .wsp-icon{width:22px;height:22px;flex-basis:22px}
@@ -1129,7 +1132,8 @@ var CSS2 = `
 .wsp-error{color:var(--dsw-alias-state-error-primary);margin:10px 0}
 /* The profile editor uses the native Modal shell, not the broad wsp-panel settings rules. */
 .wsp-profile-dialog{width:min(388px,100%);max-height:100%;font:inherit;color:var(--dsw-alias-label-primary)}
-.wsp-profile-content{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+/* Borrow the 2px ring + 3px offset from the footer gap without moving the controls. */
+.wsp-profile-content{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:5px;margin-bottom:-5px;scroll-padding-block:5px}
 .wsp-profile-content>p{font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary)}
 .wsp-profile-body{display:flex;flex-direction:column;align-items:center;gap:23px;font-size:14px;line-height:22px;min-width:0;padding:3px 0 0}
 .wsp-profile-body *{box-sizing:border-box}
@@ -5645,7 +5649,7 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
       },
       footer: /* @__PURE__ */ import_react3.default.createElement(import_react3.default.Fragment, null, /* @__PURE__ */ import_react3.default.createElement(import_dsh_client_ui_primitives2.Button, { className: "wsp-reset-action", variant: "ghost", onClick: restoreDefault }, t("reset")), /* @__PURE__ */ import_react3.default.createElement(import_dsh_client_ui_primitives2.Button, { variant: "outline", onClick: close }, t("cancel")), /* @__PURE__ */ import_react3.default.createElement(import_dsh_client_ui_primitives2.Button, { variant: "primary", disabled: !canSave, onClick: save }, loading ? t("loading") : t("save")))
     },
-    /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-appearance-body" }, /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-appearance-context" }, /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-preview-section" }, /* @__PURE__ */ import_react3.default.createElement("span", { id: "wsp-preview-label", className: "wsp-field-label" }, t("previewLabel")), /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-list-preview", role: "group", "aria-labelledby": "wsp-preview-label" }, /* @__PURE__ */ import_react3.default.createElement(Preview, { appearance: restoring ? null : appearance }), /* @__PURE__ */ import_react3.default.createElement("span", { title: workspace?.title }, workspace?.title))), /* @__PURE__ */ import_react3.default.createElement("hr", { className: "wsp-preview-divider" }), /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-kind-section" }, /* @__PURE__ */ import_react3.default.createElement("span", { id: "wsp-kind-label", className: "wsp-field-label" }, t("selectIconType")), /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-kind-tabs", role: "group", "aria-labelledby": "wsp-kind-label" }, ["icon", "emoji", "image"].map((value) => /* @__PURE__ */ import_react3.default.createElement(import_dsh_client_ui_primitives2.Button, { key: value, className: "wsp-kind-choice", size: "sm", "aria-pressed": kind === value, onClick: () => selectKind(value) }, /* @__PURE__ */ import_react3.default.createElement(KindGlyph, { kind: value }), /* @__PURE__ */ import_react3.default.createElement("span", null, t(value))))))), /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-appearance-editor", onScrollCapture: (event) => {
+    /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-appearance-body" }, /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-appearance-context" }, /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-preview-section" }, /* @__PURE__ */ import_react3.default.createElement("span", { id: "wsp-preview-label", className: "wsp-field-label" }, t("previewLabel")), /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-list-preview", role: "group", "aria-labelledby": "wsp-preview-label" }, /* @__PURE__ */ import_react3.default.createElement(Preview, { appearance: restoring ? null : appearance }), /* @__PURE__ */ import_react3.default.createElement("span", { title: workspace?.title }, workspace?.title))), /* @__PURE__ */ import_react3.default.createElement("hr", { className: "wsp-preview-divider" }), /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-kind-section" }, /* @__PURE__ */ import_react3.default.createElement("span", { id: "wsp-kind-label", className: "wsp-field-label" }, t("selectIconType")), /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-kind-tabs", role: "group", "aria-labelledby": "wsp-kind-label" }, ["icon", "emoji", "image"].map((value) => /* @__PURE__ */ import_react3.default.createElement(import_dsh_client_ui_primitives2.Button, { key: value, className: "wsp-kind-choice", size: "sm", "aria-pressed": kind === value, onClick: () => selectKind(value) }, /* @__PURE__ */ import_react3.default.createElement(KindGlyph, { kind: value }), /* @__PURE__ */ import_react3.default.createElement("span", null, t(value))))))), /* @__PURE__ */ import_react3.default.createElement("div", { key: kind, className: "wsp-appearance-editor", onScrollCapture: (event) => {
       if (categoryOpen && event.currentTarget.contains(event.target)) closeCategory(Boolean(document.activeElement?.closest(".wsp-emoji-category-menu")));
     } }, kind === "icon" && /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-mode-panel" }, /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-color-section" }, /* @__PURE__ */ import_react3.default.createElement("span", { className: "wsp-field-label" }, t("selectIconColor")), /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-appearance-palette", role: "group", "aria-label": t("selectIconColor") }, PALETTE.map((color) => /* @__PURE__ */ import_react3.default.createElement(
       import_dsh_client_ui_primitives2.Button,
