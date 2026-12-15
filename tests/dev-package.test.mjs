@@ -132,7 +132,7 @@ test('dev tgz is a fresh real npm package with matching metadata, factory, local
   assert.deepEqual([...files.keys()].sort(), PACKAGE_FILES);
   const manifest = verifyDevPackage(files, result.version);
   assert.equal(manifest.name, DEV_NAME);
-  assert.match(result.version, /^0\.2\.0-develop\.s[a-f0-9]{12}$/);
+  assert.match(result.version, /^0\.3\.0-develop\.s[a-f0-9]{12}$/);
   const stable = JSON.parse(await read('package.json'));
   for (const key of ['engines', 'exports', 'files', 'dsh', 'repository', 'icon', 'license']) assert.deepEqual(manifest[key], stable[key]);
   assert.equal(JSON.parse(await readFile(path.join(root, 'package.json'))).name, 'dsh-tinker');
