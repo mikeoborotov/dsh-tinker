@@ -120,15 +120,28 @@ test('the helper imports only Node built-ins and exposes generation without a bu
   assert.doesNotMatch(source, /import\s*\(|\b(?:buildClient|packDev|execFile|spawn)\b/);
 });
 
-test('DSH ranges match the lockfile and documented series without admitting untested 0.3 builds', async () => {
+test('manifest and lockfile admit only alpha.1, rc.1 and rc.2 in the DSH 0.3 series', async () => {
   const manifest = JSON.parse(await read('package.json'));
   const lock = JSON.parse(await read('package-lock.json'));
-  assert.deepEqual(manifest.engines, { dsh: '>=0.2.0-rc.2 <=0.2.3-alpha.4 || 0.3.0-rc.1 || 0.3.0-rc.2' });
+  assert.deepEqual(manifest.engines, { dsh: '>=0.2.0-rc.2 <=0.2.3-alpha.4 || 0.3.0-alpha.1 || 0.3.0-rc.1 || 0.3.0-rc.2' });
   assert.deepEqual(lock.packages[''].engines, manifest.engines);
+  assert.equal(lock.version, manifest.version);
+  assert.equal(lock.packages[''].version, manifest.version);
+});
+
+test('README distinguishes the DSH version limits from Windows Desktop checks', async () => {
   const detail = detailFromReadme(await read('README.md')).toString();
   assert.ok(detail.includes('| `0.2.x` | `0.2.0-rc.2` |'));
-  assert.ok(detail.includes('| `0.3.x` | `0.3.0-rc.1` |'));
-  for (const version of ['0.2.3-alpha.4', '0.3.0-rc.2']) assert.ok(detail.includes('`' + version + '`'));
+  assert.ok(detail.includes('| `0.3.x` | `0.3.0-alpha.1` |'));
+  assert.ok(detail.includes('through `0.2.3-alpha.4`'));
+  assert.ok(detail.includes('only `0.3.0-alpha.1`, `0.3.0-rc.1` and `0.3.0-rc.2` in the 0.3 series'));
+  const checks = detail.match(/^Windows checks .*bundled with DSH Desktop: (.+)$/m);
+  assert.ok(checks);
+  assert.deepEqual([...checks[1].matchAll(/`([^`]+)`/g)].map(match => match[1]), [
+    '0.2.0-rc.2', '0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.5',
+    '0.2.3-alpha.2', '0.2.3-alpha.3', '0.2.3-alpha.4', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2',
+  ]);
+  assert.ok(detail.includes('Not tested on a physical Mac.'));
 });
 
 test('chat flags are distinct from native read status across package and UI descriptions', async () => {
@@ -179,6 +192,7 @@ test('README and the executing helper are snapshot inputs, while generated detai
 test('current README yields a Features suffix with root-relative license and notices intact', async () => {
   const readme = await read('README.md');
   const detail = detailFromReadme(readme);
+  assert.deepEqual(await read('DETAIL.md'), detail);
   assert.match(detail.toString(), /^## Features\r?\n/);
   assert.ok(detail.length < readme.length);
   assert.deepEqual(detail, readme.subarray(readme.length - detail.length));

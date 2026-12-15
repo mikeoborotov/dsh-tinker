@@ -61,11 +61,11 @@ Open **Settings / Tinker** to turn features on or off individually. You don't ne
 | Compatible series | Starting with |
 | --- | --- |
 | `0.2.x` | `0.2.0-rc.2` |
-| `0.3.x` | `0.3.0-rc.1` |
+| `0.3.x` | `0.3.0-alpha.1` |
 
-This build accepts 0.2 versions through `0.2.3-alpha.4` and only `0.3.0-rc.1` and `0.3.0-rc.2` in the 0.3 series. A version match does not mean every prerelease was tested.
+This build accepts 0.2 versions through `0.2.3-alpha.4` and only `0.3.0-alpha.1`, `0.3.0-rc.1` and `0.3.0-rc.2` in the 0.3 series. A version match does not mean every prerelease was tested.
 
-Windows checks with the bundled DSH web client: `0.2.0-rc.2`, `0.2.2-rc.1`, `0.2.2-rc.5`, `0.2.3-alpha.4`, `0.3.0-rc.1` and `0.3.0-rc.2`. Not tested on a physical Mac.
+Windows checks used the Host and web client bundled with DSH Desktop: `0.2.0-rc.2`, `0.2.2-rc.1`, `0.2.2-rc.2`, `0.2.2-rc.3`, `0.2.2-rc.5`, `0.2.3-alpha.2`, `0.2.3-alpha.3`, `0.2.3-alpha.4`, `0.3.0-alpha.1`, `0.3.0-rc.1` and `0.3.0-rc.2`. Not tested on a physical Mac.
 
 ## License
 
