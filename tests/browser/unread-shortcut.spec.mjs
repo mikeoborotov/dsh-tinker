@@ -12,10 +12,13 @@ async function mount(page,options={}){
 }
 const stats=page=>page.evaluate(()=>window.unreadShortcutFixture.stats());
 const key=page=>page.keyboard.press('Control+Alt+u');
-const menuitem=page=>page.getByRole('menuitem',{name:/Mark as unread/});
+const menuitem=page=>page.getByRole('menuitem',{name:/Flag for later/});
 
 test('native dispatcher marks the current main Session once without changing draft, focus, model or mainView',async({page})=>{
-  await mount(page);const before=await stats(page),composer=page.getByRole('textbox',{name:'Composer'});await composer.focus();await key(page);
+  await mount(page);const before=await stats(page),composer=page.getByRole('textbox',{name:'Composer'});await composer.focus();
+  await page.keyboard.press('Control+Shift+u');
+  expect((await stats(page)).writes).toBe(0);
+  await key(page);
   await expect.poll(async()=>(await stats(page)).unread).toEqual({main:true});
   await expect(composer).toBeFocused();await expect(composer).toHaveValue('Keep this unsent draft');
   expect((await stats(page)).sessions).toEqual(before.sessions);expect((await stats(page)).writes).toBe(1);expect((await stats(page)).events).toBe(1);
@@ -80,7 +83,7 @@ test('feature disable and real Cordis withdraw/reprovide/remount leave no duplic
 
 test('failed durable mark reports native Toast, then retry publishes exactly one successful event',async({page})=>{
   await mount(page);await page.evaluate(()=>window.unreadShortcutFixture.failWrites(true));await page.getByRole('textbox',{name:'Composer'}).focus();await key(page);
-  await expect(page.getByRole('alert').filter({hasText:'Could not save the reminder.'})).toBeVisible();expect((await stats(page)).unread).toEqual({});expect((await stats(page)).writes).toBe(0);
+  await expect(page.getByRole('alert').filter({hasText:'Could not save the flag.'})).toBeVisible();expect((await stats(page)).unread).toEqual({});expect((await stats(page)).writes).toBe(0);
   await expect(page.getByRole('alert').locator('svg')).toHaveAttribute('width','16');
   await page.evaluate(()=>window.unreadShortcutFixture.failWrites(false));await key(page);await expect.poll(async()=>(await stats(page)).unread).toEqual({main:true});
   expect((await stats(page)).writes).toBe(1); // failure feedback also emits the existing error event

@@ -62,12 +62,24 @@ function AnchoredColorPicker(props) {
       frame = 0;
       if (!active || props.dialogRef.current !== panel || !anchor.isConnected || !panel.isConnected) return;
       panel.removeAttribute('data-window-pinned');
-      const rect = panel.getBoundingClientRect();
       const top = windowTop();
       if (top !== observedTop) { observedTop = top; observe(); }
-      if (rect.top < top || rect.left < 12 || rect.bottom > innerHeight - 12 || rect.right > innerWidth - 12) {
-        pinToWindow(panel);
+      const fits = rect => rect.top >= top && rect.left >= 12 && rect.bottom <= innerHeight - 12 && rect.right <= innerWidth - 12;
+      // Chromium can retain a successful end-aligned fallback even after the
+      // window grows. Let CSS try the anchor alone until it no longer fits.
+      const style = getComputedStyle(panel);
+      if (style.alignSelf.endsWith('end') || style.justifySelf.endsWith('end')) {
+        panel.style.setProperty('position-try-fallbacks', 'none');
       }
+      const rect = panel.getBoundingClientRect();
+      if (fits(rect)) return;
+      // A narrow window may still fit below the anchor after a height change.
+      if (rect.top >= top && rect.bottom <= innerHeight - 12) {
+        panel.style.setProperty('position-try-fallbacks', '--wsp-color-wide-below');
+        if (fits(panel.getBoundingClientRect())) return;
+      }
+      panel.style.removeProperty('position-try-fallbacks');
+      if (!fits(panel.getBoundingClientRect())) pinToWindow(panel);
     };
     const schedule = event => {
       if (event.type === 'scroll' && event.target instanceof Node && !event.target.contains(anchor)) return;

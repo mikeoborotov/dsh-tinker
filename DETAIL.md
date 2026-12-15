@@ -2,7 +2,7 @@
 
 ### Workspace appearance
 
-Give each workspace its own color and icon, emoji or image. The same appearance follows it in the sidebar and workspace picker. Open **Appearance** from the workspace menu.
+Give each workspace its own color and icon, emoji or image. Open **Appearance** from the workspace menu. This option requires access to the Rename and Delete actions. The workspace picker keeps the native icon if Tinker cannot reliably identify a workspace.
 
 ### Account appearance
 
@@ -12,9 +12,11 @@ Set a local display name and avatar from **Appearance** in the bottom-left accou
 
 Recognize model labs in the composer, model list and chat rows, including supported subscription and routed models. Unknown or ambiguous models keep a neutral AI icon instead of a guessed brand.
 
-### Manual unread reminders
+### Flag for later
 
-Mark a chat as unread from its menu, hover action or the host-managed shortcut. The reminder survives reload until the chat is opened again. Native running, warning and completion indicators take precedence.
+Choose **Flag for later** in a chat's menu or hover over its row and click the outlined flag on the right. The keyboard shortcut flags the **currently open chat**, not the row under the pointer. The default is `Ctrl+Alt+U` on Windows and Linux desktop, and in the Windows web client.
+
+The blue flag stays in this profile across restarts until you reopen the chat. Existing Tinker reminders appear as flags. DSH's own read status is separate. While DSH shows a status in the same spot, it takes priority over the flag.
 
 ### Cleaner sidebar
 
@@ -26,7 +28,7 @@ Open **Settings / Tinker** to turn features on or off individually. You don't ne
 
 ## Your settings stay local
 
-- **Local storage.** Appearance and reminders stay in this browser or desktop profile, without cross-device sync.
+- **Local storage.** Appearance and chat flags stay in this browser or desktop profile, without cross-device sync.
 - **Local profile.** Name and avatar overrides do not change your account; they apply to all accounts using this storage.
 - **Saved settings.** Disabling Tinker keeps your preferences. Clearing the profile's storage removes them.
 
@@ -35,6 +37,11 @@ Open **Settings / Tinker** to turn features on or off individually. You don't ne
 | Compatible series | Starting with |
 | --- | --- |
 | `0.2.x` | `0.2.0-rc.2` |
+| `0.3.x` | `0.3.0-rc.1` |
+
+This build accepts 0.2 versions through `0.2.3-alpha.4` and only `0.3.0-rc.1` and `0.3.0-rc.2` in the 0.3 series. A version match does not mean every prerelease was tested.
+
+Windows checks with the bundled DSH web client: `0.2.0-rc.2`, `0.2.2-rc.1`, `0.2.2-rc.5`, `0.2.3-alpha.4`, `0.3.0-rc.1` and `0.3.0-rc.2`. Not tested on a physical Mac.
 
 ## License
 

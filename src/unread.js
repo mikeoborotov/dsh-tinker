@@ -9,11 +9,11 @@ const empty = () => ({ version: 1, unread: Object.create(null) });
 
 function validate(value) {
   if (value?.version !== 1 || !value.unread || typeof value.unread !== 'object' || Array.isArray(value.unread))
-    throw new Error('Invalid unread reminders');
-  if (Object.keys(value.unread).length > 10000) throw new Error('Too many unread reminders');
+    throw new Error('Invalid chat flags');
+  if (Object.keys(value.unread).length > 10000) throw new Error('Too many chat flags');
   const unread = Object.create(null);
   for (const [id, marked] of Object.entries(value.unread)) {
-    if (!validId(id) || marked !== true) throw new Error('Invalid unread reminder');
+    if (!validId(id) || marked !== true) throw new Error('Invalid chat flag');
     unread[id] = true;
   }
   return { version: 1, unread };
@@ -24,7 +24,7 @@ export function createUnreadStore(storage, { locks = globalThis.navigator?.locks
   const store = createStore({ ...empty(), error: null, lastError: null });
   function read() {
     const raw = storage.getItem(UNREAD_STORAGE_KEY);
-    if (raw && new TextEncoder().encode(raw).length > MAX_BYTES) throw new Error('Unread reminders exceed 1 MB');
+    if (raw && new TextEncoder().encode(raw).length > MAX_BYTES) throw new Error('Chat flags exceed 1 MB');
     return raw ? validate(JSON.parse(raw)) : empty();
   }
   function refresh() {
@@ -44,7 +44,7 @@ export function createUnreadStore(storage, { locks = globalThis.navigator?.locks
   async function mutate(operation) {
     // Web Locks serialize the entire read/validate/modify/write across same-origin
     // windows. Reading just before a whole-map write without this lock is NOT atomic.
-    if (!locks?.request) throw new Error('Unread reminders require Web Locks in a secure browser context.');
+    if (!locks?.request) throw new Error('Chat flags require Web Locks in a secure browser context.');
     return locks.request(UNREAD_STORAGE_KEY, async () => {
       let next;
       try { next = read(); }
@@ -53,7 +53,7 @@ export function createUnreadStore(storage, { locks = globalThis.navigator?.locks
       if (changed) {
         next = validate(next);
         const raw = JSON.stringify(next);
-        if (new TextEncoder().encode(raw).length > MAX_BYTES) throw new Error('Unread reminders exceed 1 MB');
+        if (new TextEncoder().encode(raw).length > MAX_BYTES) throw new Error('Chat flags exceed 1 MB');
         storage.setItem(UNREAD_STORAGE_KEY, raw);
       }
       store.set({ ...next, error: null, lastError: null });
@@ -81,7 +81,7 @@ export function createUnreadStore(storage, { locks = globalThis.navigator?.locks
     },
     backup() { return storage.getItem(UNREAD_STORAGE_KEY) ?? '{}'; },
     async resetAll() {
-      if (!locks?.request) throw new Error('Unread reminders require Web Locks in a secure browser context.');
+      if (!locks?.request) throw new Error('Chat flags require Web Locks in a secure browser context.');
       return locks.request(UNREAD_STORAGE_KEY, async () => {
         storage.removeItem(UNREAD_STORAGE_KEY);
         store.set({ ...empty(), error: null, lastError: null });

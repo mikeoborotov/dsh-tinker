@@ -275,43 +275,62 @@ function findComposerTarget(scopes) {
 var APPEARANCE_BRUSH_SVG = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.53 16.122a3 3 0 0 0-5.78 1.128 2.25 2.25 0 0 1-2.4 2.245 4.5 4.5 0 0 0 8.4-2.245c0-.399-.078-.78-.22-1.128Zm0 0a15.998 15.998 0 0 0 3.388-1.62m-5.043-.025a15.994 15.994 0 0 1 1.622-3.395m3.42 3.42a15.995 15.995 0 0 0 4.764-4.648l3.876-5.814a1.151 1.151 0 0 0-1.597-1.597L14.146 6.32a15.996 15.996 0 0 0-4.649 4.763m3.42 3.42a6.776 6.776 0 0 0-3.42-3.42"/></svg>';
 
 // src/appearance-menu.js
-var ENGLISH_LABELS = { rename: "Rename", remove: "Delete workspace", reveal: ["Show in folder", "Show in Finder"] };
+var ENGLISH_LABELS = { rename: "Rename", remove: "Delete workspace", reveal: ["Show in folder", "Show in Finder"], archive: "Archive all sessions" };
+var MENU_PLUGIN = "@deepseek-ai/dsh-client-ui-context-menu";
+var WORKSPACE_PLUGIN = "@deepseek-ai/dsh-client-ui-workspace";
+var REVEAL_PLUGIN = "@deepseek-ai/dsh-client-ui-open-in-app";
+function optionalCaption(locale, namespace, key) {
+  try {
+    const caption = locale.bind(namespace)(key);
+    return caption === key ? void 0 : caption;
+  } catch {
+    return void 0;
+  }
+}
 function nativeWorkspaceMenuLabels(locale) {
   const native = locale.bind("workspace");
-  let reveal = [];
-  try {
-    const open = locale.bind("open-in-app");
-    reveal = [open("menu.reveal"), open("menu.finder")];
-  } catch {
-  }
   const rename = native("rename"), remove = native("delete.workspace");
-  return rename === "rename" || remove === "delete.workspace" ? void 0 : { rename, remove, reveal };
+  if (rename === "rename" || remove === "delete.workspace") return void 0;
+  const reveal = ["menu.reveal", "menu.finder"].map((key) => optionalCaption(locale, "open-in-app", key)).filter(Boolean);
+  const archive = optionalCaption(locale, "workspace", "menu.archiveAllSessions");
+  return { rename, remove, reveal, archive };
 }
-function knownMenuIcon(icon) {
+function knownOutlet(outlet, slot, plugin) {
+  return outlet.dataset.slot === slot && outlet.style.display === "contents" && outlet.style.length === 1 && outlet.getAttribute("data-plugin") === plugin && outlet.attributes.length === (plugin ? 3 : 2);
+}
+function knownMenuIcon(icon, plugin) {
   if (icon?.tagName !== "SPAN" || icon.children.length !== 1) return false;
   let glyph = icon.firstElementChild;
   if (glyph.tagName === "SPAN") {
     const outlet = glyph;
-    if (outlet.getAttribute("data-slot") !== "contextMenu.icon" || outlet.style.display !== "contents" || outlet.matches("[data-slot-error], [tabindex], [contenteditable], [role]") || outlet.children.length !== 1) return false;
+    if (!knownOutlet(outlet, "contextMenu.icon", plugin) || outlet.children.length !== 1) return false;
     glyph = outlet.firstElementChild;
     if ([...outlet.childNodes].some((node) => node !== glyph && (node.nodeType !== 3 || node.textContent.trim()))) return false;
-  }
+  } else if (plugin) return false;
   const unsafe = "a, button, input, select, textarea, foreignObject, script, iframe, [contenteditable], [tabindex], [data-slot-error]";
   return glyph.tagName.toLowerCase() === "svg" && glyph.namespaceURI === "http://www.w3.org/2000/svg" && !glyph.matches(unsafe) && !glyph.querySelector(unsafe);
 }
+function actionFor(caption, labels) {
+  if (caption === labels.rename) return "rename";
+  if (caption === labels.remove) return "remove";
+  if (labels.reveal?.includes(caption)) return "reveal";
+  if (caption && caption === labels.archive) return "archive";
+}
 function workspaceMenuParts(menu, labels = ENGLISH_LABELS, ownedButton) {
+  if (!labels?.rename || !labels?.remove || labels.rename === labels.remove) return null;
   const owned = [...menu.querySelectorAll("[data-wsp-menu]")];
   if (menu.getAttribute("role") !== "menu" || menu.querySelector('[role="menu"]') || (ownedButton ? owned.length !== 1 || owned[0] !== ownedButton : owned.length !== 0)) return null;
   const viewports = [...menu.children].filter((el) => el.tagName === "DIV" && el.getAttribute("role") === "presentation");
   if (viewports.length !== 1) return null;
   const viewport = viewports[0];
   if ([...menu.children].some((el) => el !== viewport && !(el.tagName === "DIV" && el.getAttribute("aria-hidden") === "true" && !el.children.length))) return null;
-  const entries = [];
+  const entries = {};
+  const taggedOutlet = viewport.lastElementChild?.matches('[data-slot="contextMenu.content"][data-plugin]');
   for (const wrapper of viewport.children) {
     if (ownedButton && wrapper === ownedButton.parentElement && wrapper.hasAttribute("data-wsp-menu-wrapper") && wrapper.hasAttribute("data-wsp-owned") && wrapper.children.length === 1) continue;
     if (wrapper.tagName !== "DIV") return null;
     if (wrapper.hasAttribute("data-slot")) {
-      if (wrapper !== viewport.lastChild || wrapper.dataset.slot !== "contextMenu.content" || wrapper.style.display !== "contents" || wrapper.style.length !== 1 || wrapper.attributes.length !== 2 || wrapper.childNodes.length !== 0) return null;
+      if (wrapper !== viewport.lastChild || wrapper.childNodes.length !== 0 || !knownOutlet(wrapper, "contextMenu.content", taggedOutlet ? MENU_PLUGIN : null)) return null;
       continue;
     }
     if (wrapper.getAttribute("role") === "separator" && !wrapper.children.length) continue;
@@ -320,25 +339,23 @@ function workspaceMenuParts(menu, labels = ENGLISH_LABELS, ownedButton) {
     if (!button || button.tagName !== "BUTTON" || button.getAttribute("role") !== "menuitem" || button.hasAttribute("aria-haspopup") || button.hasAttribute("data-wsp-owned")) return null;
     if (children.length !== 1 && !(children.length === 2 && children[0].getAttribute("role") === "separator" && !children[0].children.length)) return null;
     const [icon, text, shortcut] = button.children;
-    if (button.children.length < 2 || button.children.length > 3 || !knownMenuIcon(icon) || text.tagName !== "SPAN" || text.children.length) return null;
+    if (button.children.length < 2 || button.children.length > 3 || text.tagName !== "SPAN" || text.children.length) return null;
     if (shortcut && (shortcut.tagName !== "SPAN" || shortcut.getAttribute("aria-hidden") !== "true" || shortcut.querySelector("button, a, input"))) return null;
-    entries.push({ button, wrapper, icon, text, caption: text.textContent.trim() });
+    const caption = text.textContent.trim(), action = actionFor(caption, labels);
+    const plugin = action === "reveal" ? REVEAL_PLUGIN : WORKSPACE_PLUGIN;
+    if (!action || entries[action] || !knownMenuIcon(icon, taggedOutlet ? plugin : null)) return null;
+    entries[action] = { button, wrapper, icon, text, caption };
   }
-  if (entries.length !== 2 && entries.length !== 3) return null;
-  if (!labels?.rename || !labels?.remove || labels.rename === labels.remove) return null;
-  const rename = entries.filter((entry) => entry.caption === labels.rename);
-  const remove = entries.filter((entry) => entry.caption === labels.remove);
-  if (rename.length !== 1 || remove.length !== 1) return null;
-  const others = entries.filter((entry) => entry !== rename[0] && entry !== remove[0]);
-  if (others.some((entry) => !(labels.reveal ?? []).includes(entry.caption))) return null;
-  let insertionAnchor = remove[0].wrapper;
+  const { rename, remove, archive } = entries;
+  if (!rename || !remove || archive && !taggedOutlet) return null;
+  let insertionAnchor = remove.wrapper;
   let preceding = insertionAnchor.previousElementSibling;
   if (ownedButton && preceding === ownedButton.parentElement) preceding = preceding.previousElementSibling;
   if (preceding?.getAttribute("role") === "separator") insertionAnchor = preceding;
-  let following = rename[0].wrapper.nextElementSibling;
+  let following = rename.wrapper.nextElementSibling;
   if (ownedButton && following === ownedButton.parentElement) following = following.nextElementSibling;
   if (following) insertionAnchor = following;
-  return { rename: rename[0], remove: remove[0], insertionAnchor };
+  return { rename, remove, insertionAnchor };
 }
 function insertAppearanceItem(menu, id, label, onClick, labels) {
   const parts = workspaceMenuParts(menu, labels);
@@ -803,8 +820,9 @@ var SLOT = '[data-slot="conversation.hero.workspace"]';
 function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, defaultName = () => "Default workspace" }) {
   const displayTitle = (workspace) => workspace.title === "default-workspace" ? defaultName() : workspace.title;
   const win = doc.defaultView, records = /* @__PURE__ */ new Map(), pending = /* @__PURE__ */ new Map(), expanded = /* @__PURE__ */ new Map();
+  const rowIds = /* @__PURE__ */ new WeakMap();
   let knownMenus = new Set(doc.querySelectorAll('[role="menu"]'));
-  let disposed = false, frame = 0, opening = null, activeMenu = null;
+  let disposed = false, frame = 0, opening = null;
   function schedule() {
     if (!disposed && !frame) frame = win.requestAnimationFrame(() => {
       frame = 0;
@@ -819,7 +837,7 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
     records.delete(target);
   }
   function decorate(target, original, id, menu = false) {
-    const appearance = preferences.getSnapshot().features.workspaces && preferences.appearance(id);
+    const appearance = id && preferences.getSnapshot().features.workspaces && preferences.appearance(id);
     let record2 = records.get(target);
     if (record2 && (record2.original !== original || record2.icon.parentElement !== target)) {
       restore(target);
@@ -855,19 +873,64 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
       return { root, trigger, original, label };
     }).filter(Boolean);
   }
-  function menuRows(menu, items) {
+  function resolveLabel(label, byTitle, orderedItem) {
+    if (!label.children.length) {
+      if (orderedItem) return label.textContent === displayTitle(orderedItem) ? orderedItem : null;
+      return byTitle.get(label.textContent)?.unique ?? null;
+    }
+    const detail = label.firstElementChild;
+    if (label.childNodes.length !== 1 || !detail.matches("span[title]") || detail.children.length !== 2) return null;
+    const [title, suffix] = detail.children, path = detail.title, tail = suffix.textContent;
+    if (!title.matches("span") || !suffix.matches("span") || title.children.length || suffix.children.length || detail.textContent !== title.textContent + " " + tail || !tail || !path.endsWith(tail) || path !== tail && !/[\\/]/.test(path[path.length - tail.length - 1])) return null;
+    return byTitle.get(title.textContent)?.paths?.get(path) ?? null;
+  }
+  function menuRows(menu, items, trigger) {
     const viewport = menu.querySelector(':scope > div[role="presentation"]');
     if (!viewport) return null;
+    const popup = menu.parentElement?.matches("[data-menu-popup]") ? menu.parentElement : null;
+    const anchor = (popup ?? menu).style.getPropertyValue("position-anchor");
+    if (anchor !== trigger.style.getPropertyValue("anchor-name")) return null;
+    if (popup && (!anchor || !popup.querySelector(':scope > [data-search-field] > input[role="searchbox"]'))) return null;
     const buttons = [...viewport.querySelectorAll('button[role="menuitem"]')].filter((b) => b.closest('[role="menu"]') === menu);
-    if (!items.length || buttons.length !== items.length) return null;
-    const rows2 = buttons.map((button, index2) => {
-      const icon = button.querySelector(":scope > span:has(> svg)");
-      const label = [...button.children].find((el) => el.tagName === "SPAN" && el !== icon);
+    if (!buttons.length || buttons.length > items.length || !popup && buttons.length !== items.length) return null;
+    const byTitle = /* @__PURE__ */ new Map(), seen = /* @__PURE__ */ new Set(), rows2 = [];
+    for (const item of items) {
+      const title = displayTitle(item);
+      const group = byTitle.get(title);
+      if (!group) {
+        byTitle.set(title, { unique: item });
+        continue;
+      }
+      if (group.unique) {
+        group.paths = /* @__PURE__ */ new Map([[group.unique.path, group.unique]]);
+        group.unique = null;
+      }
+      const path = item.path;
+      group.paths.set(path, group.paths.has(path) ? null : item);
+    }
+    for (const [index2, button] of buttons.entries()) {
+      const [icon, label, check] = button.children;
       const original = icon?.querySelector(":scope > svg");
-      if (!original || !label || label.textContent !== displayTitle(items[index2])) return null;
-      return { button, icon, original, id: items[index2].workspaceId };
-    });
-    return rows2.every(Boolean) ? rows2 : null;
+      if (!original || icon.tagName !== "SPAN" || label?.tagName !== "SPAN" || button.hasAttribute("aria-haspopup") || button.children.length > 3 || check && !check.matches("svg")) return null;
+      const item = resolveLabel(label, byTitle, popup ? null : items[index2]);
+      const id = item?.workspaceId;
+      if (!id || seen.has(id) || !popup && item !== items[index2] || rowIds.has(button) && rowIds.get(button) !== id) return null;
+      seen.add(id);
+      rows2.push({ button, icon, original, id });
+    }
+    return rows2;
+  }
+  function openRows(items) {
+    if (!opening || opening.owner.trigger.getAttribute("aria-expanded") !== "true") return null;
+    let found = null;
+    for (const menu of doc.querySelectorAll('[role="menu"]')) {
+      if (opening.existing.has(menu) || menu.getBoundingClientRect().height <= 0) continue;
+      const rows2 = menuRows(menu, items, opening.owner.trigger);
+      if (!rows2) continue;
+      if (found) return null;
+      found = rows2;
+    }
+    return found;
   }
   function scan() {
     const snapshot = workspaces.list.getSnapshot();
@@ -887,23 +950,11 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
       live.add(trigger);
     }
     for (const root of pending.keys()) if (!root.isConnected) pending.delete(root);
-    if (opening && (!opening.owner.trigger.isConnected || opening.owner.trigger.getAttribute("aria-expanded") === "false")) opening = null;
-    if (opening) {
-      const candidates = [...doc.querySelectorAll('[role="menu"]')].filter((m) => !opening.existing.has(m) && m.getBoundingClientRect().height > 0);
-      const valid = candidates.map((menu) => ({ menu, rows: menuRows(menu, items) })).filter((m) => m.rows);
-      if (valid.length === 1) activeMenu = { ...valid[0], owner: opening.owner };
-    }
-    if (activeMenu) {
-      const { menu, owner } = activeMenu;
-      const rows2 = menu.isConnected && owner.trigger.isConnected && owner.trigger.getAttribute("aria-expanded") === "true" ? menuRows(menu, items) : null;
-      if (!rows2) activeMenu = null;
-      else {
-        activeMenu.rows = rows2;
-        for (const row of rows2) {
-          decorate(row.icon, row.original, row.id, true);
-          live.add(row.icon);
-        }
-      }
+    if (opening && (!currentOwners.some((o) => o.trigger === opening.owner.trigger) || !expanded.get(opening.owner.trigger))) opening = null;
+    for (const row of openRows(items) ?? []) {
+      rowIds.set(row.button, row.id);
+      decorate(row.icon, row.original, row.id, true);
+      live.add(row.icon);
     }
     for (const target of records.keys()) if (!live.has(target) || !target.isConnected) restore(target);
     for (const trigger of expanded.keys()) if (!trigger.isConnected) expanded.delete(trigger);
@@ -915,19 +966,18 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
     const owner = owners().find((o) => o.trigger === button);
     if (owner) {
       opening = { owner, existing: new Set(doc.querySelectorAll('[role="menu"]')) };
-      activeMenu = null;
       schedule();
       return;
     }
-    if (activeMenu) {
+    if (opening && button.matches('[role="menuitem"]')) {
       const snapshot = workspaces.list.getSnapshot();
-      const rows2 = snapshot?.phase === "ready" ? menuRows(activeMenu.menu, snapshot.items) : null;
+      const rows2 = snapshot?.phase === "ready" ? openRows(snapshot.items) : null;
       const row = rows2?.find((r) => r.button === button);
       if (row && !button.disabled) {
-        const { root, trigger } = activeMenu.owner;
+        const { root, trigger } = opening.owner;
         pending.set(root, { id: row.id, sessionId: root.getAttribute("data-conversation-session") });
         restore(trigger);
-        opening = activeMenu = null;
+        opening = null;
         schedule();
       }
     }
@@ -939,7 +989,7 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
       return r.type !== "childList" || [...r.addedNodes, ...r.removedNodes].some((n) => !(n instanceof win.Element && n.hasAttribute(OWNED2)));
     })) schedule();
   });
-  observer.observe(doc.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["aria-expanded", "data-conversation-session", "data-slot"] });
+  observer.observe(doc.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["aria-expanded", "data-conversation-session", "data-slot", "title", "role"] });
   const unsub = [preferences.subscribe(schedule), workspaces.list.subscribe(schedule)];
   doc.addEventListener("click", onClick, true);
   scan();
@@ -953,7 +1003,7 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
     pending.clear();
     expanded.clear();
     knownMenus.clear();
-    opening = activeMenu = null;
+    opening = null;
   } };
 }
 
@@ -1109,7 +1159,7 @@ var CSS2 = `
 var en_default = {
   meta: {
     title: "Tinker",
-    description: "Everyday usability upgrades - workspace icons, AI model logos, unread reminders, profile styling, cleaner sidebar.",
+    description: "Everyday usability upgrades - workspace icons, AI model logos, chat flags, profile styling, cleaner sidebar.",
     detail: "DETAIL.md"
   }
 };
@@ -1118,7 +1168,7 @@ var en_default = {
 var ru_default = {
   meta: {
     title: "Tinker",
-    description: "Everyday usability upgrades - workspace icons, AI model logos, unread reminders, profile styling, cleaner sidebar.",
+    description: "Everyday usability upgrades - workspace icons, AI model logos, chat flags, profile styling, cleaner sidebar.",
     detail: "DETAIL.md"
   }
 };
@@ -1184,14 +1234,14 @@ var en = {
   composerDescription: "Show logos in the selector and model list",
   sessions: "Beside chats",
   sessionsDescription: "Show the selected model logo beside each chat in left sidebar",
-  unread: "Mark as unread",
-  unreadDescription: "Keep a reminder until the chat is reopened",
-  markUnread: "Mark as unread",
-  unreadLabel: "Unread reminder",
-  unreadFailed: "Could not save the reminder.",
-  unreadRecoveryTitle: "Unread reminders",
-  unreadRecovery: "Unread reminders could not be read. Back up before resetting.",
-  unreadResetConfirm: "Remove only manual unread reminders? Appearance and chats will not change.",
+  unread: "Flag for later",
+  unreadDescription: "A local flag stays across restarts until you reopen the chat. It does not change read status in DSH",
+  markUnread: "Flag for later",
+  unreadLabel: "Flagged for later",
+  unreadFailed: "Could not save the flag.",
+  unreadRecoveryTitle: "Chat flags",
+  unreadRecovery: "Chat flags could not be read. Back up before resetting.",
+  unreadResetConfirm: "Remove only chat flags? Appearance and chats will not change.",
   branding: "Hide Deepseek Harness logo",
   brandingDescription: "Keep navigation without the sidebar brand",
   profileFeature: "Profile appearance",
@@ -1222,10 +1272,9 @@ var en = {
   off: "Off",
   editWorkspace: "Workspace appearance",
   chooseWorkspace: "Choose a Workspace",
-  adapterHint: "Compatible with DSH 0.2.0 RC.2. Each feature can be disabled independently. Interface changes in later DSH versions may require an update.",
   recoveryTitle: "Advanced: recovery copy",
   recoveryHint: "A limited recovery copy, not a full backup",
-  recoveryScope: "Includes Workspace appearance and five feature flags only. Profile appearance and unread reminders are separate and are not included.",
+  recoveryScope: "Includes Workspace appearance and five feature settings only. Profile appearance and chat flags are separate and are not included.",
   recoverySource: "Copy may contain data saved before an update. No import is available.",
   backup: "Save recovery copy",
   retry: "Retry reading saved settings",
@@ -1292,14 +1341,14 @@ var ru = {
   composerDescription: "\u041B\u043E\u0433\u043E\u0442\u0438\u043F\u044B \u0432 \u0441\u0435\u043B\u0435\u043A\u0442\u043E\u0440\u0435 \u0438 \u0441\u043F\u0438\u0441\u043A\u0435 \u043C\u043E\u0434\u0435\u043B\u0435\u0439",
   sessions: "\u0420\u044F\u0434\u043E\u043C \u0441 \u0447\u0430\u0442\u0430\u043C\u0438",
   sessionsDescription: "\u041B\u043E\u0433\u043E\u0442\u0438\u043F \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0439 \u043C\u043E\u0434\u0435\u043B\u0438 \u0443 \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u0447\u0430\u0442\u0430 \u0432 \u043B\u0435\u0432\u043E\u0439 \u0431\u043E\u043A\u043E\u0432\u043E\u0439 \u043F\u0430\u043D\u0435\u043B\u0438",
-  unread: "\u041C\u0435\u0442\u043A\u0430 \u043D\u0435\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u043D\u043D\u043E\u0441\u0442\u0438",
-  unreadDescription: "\u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435 \u0434\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0433\u043E \u043E\u0442\u043A\u0440\u044B\u0442\u0438\u044F \u0447\u0430\u0442\u0430",
-  markUnread: "\u041F\u043E\u043C\u0435\u0442\u0438\u0442\u044C \u043D\u0435\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u043D\u043D\u044B\u043C",
-  unreadLabel: "\u041D\u0435\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u043D\u043D\u043E\u0435 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435",
-  unreadFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043C\u0435\u0442\u043A\u0443.",
-  unreadRecoveryTitle: "\u041C\u0435\u0442\u043A\u0438 \u043D\u0435\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u043D\u043D\u043E\u0441\u0442\u0438",
-  unreadRecovery: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043C\u0435\u0442\u043A\u0438 \u043D\u0435\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u043D\u043D\u043E\u0441\u0442\u0438. \u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0435 \u043A\u043E\u043F\u0438\u044E \u043F\u0435\u0440\u0435\u0434 \u0441\u0431\u0440\u043E\u0441\u043E\u043C.",
-  unreadResetConfirm: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0442\u043E\u043B\u044C\u043A\u043E \u0440\u0443\u0447\u043D\u044B\u0435 \u043C\u0435\u0442\u043A\u0438 \u043D\u0435\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u043D\u043D\u043E\u0441\u0442\u0438? \u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u0438 \u0447\u0430\u0442\u044B \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u044F\u0442\u0441\u044F.",
+  unread: "\u041E\u0442\u043C\u0435\u0442\u0438\u0442\u044C \u043D\u0430 \u043F\u043E\u0442\u043E\u043C",
+  unreadDescription: "\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u0444\u043B\u0430\u0436\u043E\u043A \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F \u043F\u043E\u0441\u043B\u0435 \u043F\u0435\u0440\u0435\u0437\u0430\u043F\u0443\u0441\u043A\u0430 \u0434\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0433\u043E \u043E\u0442\u043A\u0440\u044B\u0442\u0438\u044F \u0447\u0430\u0442\u0430. \u0421\u0442\u0430\u0442\u0443\u0441 \u043F\u0440\u043E\u0447\u0442\u0435\u043D\u0438\u044F \u0432 DSH \u043D\u0435 \u043C\u0435\u043D\u044F\u0435\u0442\u0441\u044F",
+  markUnread: "\u041E\u0442\u043C\u0435\u0442\u0438\u0442\u044C \u043D\u0430 \u043F\u043E\u0442\u043E\u043C",
+  unreadLabel: "\u041E\u0442\u043C\u0435\u0447\u0435\u043D\u043E \u043D\u0430 \u043F\u043E\u0442\u043E\u043C",
+  unreadFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0444\u043B\u0430\u0436\u043E\u043A.",
+  unreadRecoveryTitle: "\u0424\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432",
+  unreadRecovery: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432. \u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0435 \u043A\u043E\u043F\u0438\u044E \u043F\u0435\u0440\u0435\u0434 \u0441\u0431\u0440\u043E\u0441\u043E\u043C.",
+  unreadResetConfirm: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0442\u043E\u043B\u044C\u043A\u043E \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432? \u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u0438 \u0447\u0430\u0442\u044B \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u044F\u0442\u0441\u044F.",
   branding: "\u0421\u043A\u0440\u044B\u0432\u0430\u0442\u044C \u043B\u043E\u0433\u043E\u0442\u0438\u043F Deepseek Harness",
   brandingDescription: "\u041D\u0430\u0432\u0438\u0433\u0430\u0446\u0438\u044F \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F, \u043B\u043E\u0433\u043E\u0442\u0438\u043F \u0441\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F",
   profileFeature: "\u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u043F\u0440\u043E\u0444\u0438\u043B\u044F",
@@ -1330,10 +1379,9 @@ var ru = {
   off: "\u0412\u044B\u043A\u043B.",
   editWorkspace: "\u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 Workspace",
   chooseWorkspace: "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 Workspace",
-  adapterHint: "\u0421\u043E\u0432\u043C\u0435\u0441\u0442\u0438\u043C\u043E\u0441\u0442\u044C: DSH 0.2.0 RC.2. \u041A\u0430\u0436\u0434\u0430\u044F \u0444\u0443\u043D\u043A\u0446\u0438\u044F \u043E\u0442\u043A\u043B\u044E\u0447\u0430\u0435\u0442\u0441\u044F \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u043E. \u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u0438\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u0430 \u0432 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0445 \u0432\u0435\u0440\u0441\u0438\u044F\u0445 DSH \u043C\u043E\u0433\u0443\u0442 \u043F\u043E\u0442\u0440\u0435\u0431\u043E\u0432\u0430\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F \u043F\u043B\u0430\u0433\u0438\u043D\u0430.",
   recoveryTitle: "\u0414\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u043E: \u043A\u043E\u043F\u0438\u044F \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F",
   recoveryHint: "\u041A\u043E\u043F\u0438\u044F \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F, \u043D\u0435 \u043F\u043E\u043B\u043D\u044B\u0439 \u0431\u044D\u043A\u0430\u043F",
-  recoveryScope: "\u0422\u043E\u043B\u044C\u043A\u043E \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 Workspaces \u0438 \u043F\u044F\u0442\u044C \u0444\u043B\u0430\u0433\u043E\u0432 \u0444\u0443\u043D\u043A\u0446\u0438\u0439. \u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0438 \u043C\u0435\u0442\u043A\u0438 \u043D\u0435\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u043D\u043D\u043E\u0441\u0442\u0438 \u0445\u0440\u0430\u043D\u044F\u0442\u0441\u044F \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u043E \u0438 \u0432 \u043A\u043E\u043F\u0438\u044E \u043D\u0435 \u0432\u0445\u043E\u0434\u044F\u0442.",
+  recoveryScope: "\u0422\u043E\u043B\u044C\u043A\u043E \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 Workspaces \u0438 \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u044F \u043F\u044F\u0442\u0438 \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u0442\u0435\u043B\u0435\u0439. \u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0438 \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432 \u0445\u0440\u0430\u043D\u044F\u0442\u0441\u044F \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u043E \u0438 \u0432 \u043A\u043E\u043F\u0438\u044E \u043D\u0435 \u0432\u0445\u043E\u0434\u044F\u0442.",
   recoverySource: "\u041A\u043E\u043F\u0438\u044F \u043C\u043E\u0436\u0435\u0442 \u0441\u043E\u0434\u0435\u0440\u0436\u0430\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0435, \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0435 \u0434\u043E \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F. \u0418\u043C\u043F\u043E\u0440\u0442\u0430 \u043D\u0435\u0442.",
   backup: "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043A\u043E\u043F\u0438\u044E \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F",
   retry: "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C \u0447\u0442\u0435\u043D\u0438\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A",
@@ -5149,15 +5197,24 @@ function AnchoredColorPicker(props) {
       frame = 0;
       if (!active || props.dialogRef.current !== panel || !anchor.isConnected || !panel.isConnected) return;
       panel.removeAttribute("data-window-pinned");
-      const rect = panel.getBoundingClientRect();
       const top = windowTop();
       if (top !== observedTop) {
         observedTop = top;
         observe();
       }
-      if (rect.top < top || rect.left < 12 || rect.bottom > innerHeight - 12 || rect.right > innerWidth - 12) {
-        pinToWindow(panel);
+      const fits = (rect2) => rect2.top >= top && rect2.left >= 12 && rect2.bottom <= innerHeight - 12 && rect2.right <= innerWidth - 12;
+      const style = getComputedStyle(panel);
+      if (style.alignSelf.endsWith("end") || style.justifySelf.endsWith("end")) {
+        panel.style.setProperty("position-try-fallbacks", "none");
       }
+      const rect = panel.getBoundingClientRect();
+      if (fits(rect)) return;
+      if (rect.top >= top && rect.bottom <= innerHeight - 12) {
+        panel.style.setProperty("position-try-fallbacks", "--wsp-color-wide-below");
+        if (fits(panel.getBoundingClientRect())) return;
+      }
+      panel.style.removeProperty("position-try-fallbacks");
+      if (!fits(panel.getBoundingClientRect())) pinToWindow(panel);
     };
     const schedule = (event) => {
       if (event.type === "scroll" && event.target instanceof Node && !event.target.contains(anchor)) return;
@@ -5771,11 +5828,11 @@ var validId = (id) => typeof id === "string" && id.length > 0 && id.length <= 20
 var empty = () => ({ version: 1, unread: /* @__PURE__ */ Object.create(null) });
 function validate(value) {
   if (value?.version !== 1 || !value.unread || typeof value.unread !== "object" || Array.isArray(value.unread))
-    throw new Error("Invalid unread reminders");
-  if (Object.keys(value.unread).length > 1e4) throw new Error("Too many unread reminders");
+    throw new Error("Invalid chat flags");
+  if (Object.keys(value.unread).length > 1e4) throw new Error("Too many chat flags");
   const unread = /* @__PURE__ */ Object.create(null);
   for (const [id, marked] of Object.entries(value.unread)) {
-    if (!validId(id) || marked !== true) throw new Error("Invalid unread reminder");
+    if (!validId(id) || marked !== true) throw new Error("Invalid chat flag");
     unread[id] = true;
   }
   return { version: 1, unread };
@@ -5784,7 +5841,7 @@ function createUnreadStore(storage, { locks = globalThis.navigator?.locks } = {}
   const store = createStore({ ...empty(), error: null, lastError: null });
   function read() {
     const raw = storage.getItem(UNREAD_STORAGE_KEY);
-    if (raw && new TextEncoder().encode(raw).length > MAX_BYTES) throw new Error("Unread reminders exceed 1 MB");
+    if (raw && new TextEncoder().encode(raw).length > MAX_BYTES) throw new Error("Chat flags exceed 1 MB");
     return raw ? validate(JSON.parse(raw)) : empty();
   }
   function refresh() {
@@ -5805,7 +5862,7 @@ function createUnreadStore(storage, { locks = globalThis.navigator?.locks } = {}
     if (notify) signal(reason.message);
   }
   async function mutate(operation) {
-    if (!locks?.request) throw new Error("Unread reminders require Web Locks in a secure browser context.");
+    if (!locks?.request) throw new Error("Chat flags require Web Locks in a secure browser context.");
     return locks.request(UNREAD_STORAGE_KEY, async () => {
       let next;
       try {
@@ -5818,7 +5875,7 @@ function createUnreadStore(storage, { locks = globalThis.navigator?.locks } = {}
       if (changed) {
         next = validate(next);
         const raw = JSON.stringify(next);
-        if (new TextEncoder().encode(raw).length > MAX_BYTES) throw new Error("Unread reminders exceed 1 MB");
+        if (new TextEncoder().encode(raw).length > MAX_BYTES) throw new Error("Chat flags exceed 1 MB");
         storage.setItem(UNREAD_STORAGE_KEY, raw);
       }
       store.set({ ...next, error: null, lastError: null });
@@ -5856,7 +5913,7 @@ function createUnreadStore(storage, { locks = globalThis.navigator?.locks } = {}
       return storage.getItem(UNREAD_STORAGE_KEY) ?? "{}";
     },
     async resetAll() {
-      if (!locks?.request) throw new Error("Unread reminders require Web Locks in a secure browser context.");
+      if (!locks?.request) throw new Error("Chat flags require Web Locks in a secure browser context.");
       return locks.request(UNREAD_STORAGE_KEY, async () => {
         storage.removeItem(UNREAD_STORAGE_KEY);
         store.set({ ...empty(), error: null, lastError: null });
@@ -5891,15 +5948,29 @@ var BRANDING_CSS = `
 [data-wsp-brand-row]{height:0!important;min-height:0!important;padding:0!important;margin:0!important;flex-basis:0!important;overflow:visible!important}
 html:not([data-windows-titlebar]) [data-wsp-brand-root]:has([data-wsp-brand-toggle]){position:relative}
 html:not([data-windows-titlebar]) [data-wsp-brand-toggle]{position:absolute!important;right:12px;top:9px}
-html:not([data-windows-titlebar]) [data-wsp-brand-root]:has([data-wsp-brand-toggle])>[data-wsp-brand-new]{width:calc(100% - 36px);margin-right:36px}
+html:not([data-windows-titlebar]) [data-wsp-brand-root]:has([data-wsp-brand-toggle])>[data-wsp-brand-new]{margin-right:36px}
 `;
+function sessionButton(sibling) {
+  if (sibling?.tagName === "BUTTON") return sibling;
+  if (sibling?.tagName !== "DIV" || sibling.children.length !== 1) return null;
+  let slot = sibling.firstElementChild;
+  if (!slot.matches('div[data-slot="sidebar.session.action"]')) return null;
+  while (slot.style.display === "contents" && slot.children.length === 1) {
+    const child = slot.firstElementChild;
+    if (child.tagName === "BUTTON") return child;
+    if (!child.matches('div[data-slot-children="sidebar.session.action"]')) return null;
+    slot = child;
+  }
+  return null;
+}
 function attachSidebarBranding(marker) {
   const anchor = marker.closest('[data-slot="sidebar.brand.name"]');
   if (!anchor || anchor.tagName !== "DIV" || anchor.style.display !== "contents") return () => {
   };
   const name = anchor.parentElement, identity = name?.parentElement, brand = identity?.parentElement;
-  const row = brand?.parentElement, root = row?.parentElement, newSession = row?.nextElementSibling;
-  if (name?.tagName !== "SPAN" || identity?.tagName !== "SPAN" || !["SPAN", "BUTTON"].includes(brand?.tagName) || row?.tagName !== "DIV" || !row.hasAttribute("data-window-drag") || root?.tagName !== "DIV" || newSession?.tagName !== "BUTTON" || !newSession.hasAttribute("aria-label") || identity.children.length !== 2 || !identity.firstElementChild.querySelector("svg") || brand.tagName === "BUTTON" && brand.getAttribute("aria-label") !== newSession.getAttribute("aria-label") || row.children.length !== 1 && row.children.length !== 2 || row.children.length === 2 && row.lastElementChild.tagName !== "BUTTON") return () => {
+  const row = brand?.parentElement, root = row?.parentElement, sessionRow = row?.nextElementSibling;
+  const newSession = sessionButton(sessionRow);
+  if (name?.tagName !== "SPAN" || identity?.tagName !== "SPAN" || !["SPAN", "BUTTON"].includes(brand?.tagName) || row?.tagName !== "DIV" || !row.hasAttribute("data-window-drag") || root?.tagName !== "DIV" || !newSession?.getAttribute("aria-label")?.trim() || newSession.disabled || newSession.hidden || newSession.type !== "button" || !newSession.querySelector("svg") || identity.children.length !== 2 || identity.lastElementChild !== name || !identity.firstElementChild.querySelector('[data-slot="sidebar.brand.mark"] svg') || brand.children.length !== 1 || row.firstElementChild !== brand || brand.tagName === "BUTTON" && brand.getAttribute("aria-label") !== newSession.getAttribute("aria-label") || row.children.length !== 1 && row.children.length !== 2 || row.children.length === 2 && !row.lastElementChild.matches("button[aria-label]:has(svg)")) return () => {
   };
   const changes = [];
   function tag(element, attr) {
@@ -5914,10 +5985,10 @@ function attachSidebarBranding(marker) {
   tag(brand, "data-wsp-brand-hidden");
   tag(row, "data-wsp-brand-row");
   tag(root, "data-wsp-brand-root");
-  tag(newSession, "data-wsp-brand-new");
+  tag(sessionRow, "data-wsp-brand-new");
   if (row.children.length === 2) tag(row.lastElementChild, "data-wsp-brand-toggle");
   return () => {
-    for (const undo of changes.reverse()) undo();
+    while (changes.length) changes.pop()();
   };
 }
 
@@ -5936,7 +6007,7 @@ function createUnreadShortcut(ctx, { prefs, reminders, t }) {
   return {
     id: UNREAD_COMMAND_ID,
     label: () => t("markUnread"),
-    aliases: ["mark session unread"],
+    aliases: ["flag chat", "flag session for later"],
     defaults: Object.fromEntries(Object.entries(UNREAD_DEFAULT_PROFILES).filter(([, value]) => value !== null)),
     regions: ["page", "editable"],
     modals: ["sidebar"],
@@ -6009,11 +6080,25 @@ var SESSION_ACTION_CSS = `
 .wsp-session-action:hover{color:var(--dsw-alias-label-primary)}
 .wsp-session-action:focus-visible{outline:2px solid var(--dsw-focus-ring-color);outline-offset:-2px;border-radius:3px}
 .wsp-session-action:disabled{opacity:.5;cursor:default}
-.wsp-manual-unread{display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.wsp-manual-unread{display:inline-flex;align-items:center;justify-content:center;line-height:1;color:var(--dsw-alias-state-business-primary)}
 .wsp-unread-error{display:block;color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px;max-width:260px}
 `;
-function UnreadIcon({ size = 16 }) {
-  return /* @__PURE__ */ import_react4.default.createElement("svg", { width: size, height: size, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: "1", "aria-hidden": "true" }, /* @__PURE__ */ import_react4.default.createElement("path", { d: "M12 3H2.5A1.5 1.5 0 0 0 1 4.5v7A1.5 1.5 0 0 0 2.5 13h11a1.5 1.5 0 0 0 1.5-1.5V7M1.5 4l6.5 5 4-3" }), /* @__PURE__ */ import_react4.default.createElement("circle", { cx: "13.5", cy: "3.5", r: "2", fill: "currentColor", stroke: "none" }));
+function FlagIcon({ size = 16, filled = false }) {
+  return /* @__PURE__ */ import_react4.default.createElement(
+    "svg",
+    {
+      width: size,
+      height: size,
+      viewBox: "0 0 16 16",
+      fill: filled ? "currentColor" : "none",
+      stroke: "currentColor",
+      strokeWidth: "1.4",
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      "aria-hidden": "true"
+    },
+    /* @__PURE__ */ import_react4.default.createElement("path", { d: "M3 14.5V2.4M3 3Q5.5 1 8.5 2.5T14 2V9Q11.4 10.65 8.5 9.2T3 10Z" })
+  );
 }
 function registerSidebarFeatures(ctx, { prefs, reminders, namespace }) {
   const unreadShortcut = registerUnreadShortcuts(ctx, { prefs, reminders, t: (key) => ctx.locale.bind(namespace)(key) });
@@ -6021,7 +6106,7 @@ function registerSidebarFeatures(ctx, { prefs, reminders, namespace }) {
     const settings = useStore(prefs), state = useStore(reminders), shortcut = useStore(unreadShortcut);
     const [, setOpen] = useMenuOpenState();
     if (!settings.features.unread) return null;
-    return /* @__PURE__ */ import_react4.default.createElement("div", { "data-wsp-owned": "" }, /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.MenuItemButton, { icon: /* @__PURE__ */ import_react4.default.createElement(UnreadIcon, null), shortcut, onSelect: () => {
+    return /* @__PURE__ */ import_react4.default.createElement("div", { "data-wsp-owned": "" }, /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.MenuItemButton, { icon: /* @__PURE__ */ import_react4.default.createElement(FlagIcon, null), shortcut, onSelect: () => {
       setOpen(false);
       void reminders.markUnread(sessionId).catch((reason) => reminders.reportError(reason));
     } }, t("markUnread")), state.error && /* @__PURE__ */ import_react4.default.createElement("span", { role: "alert", className: "wsp-unread-error" }, state.error));
@@ -6038,17 +6123,17 @@ function registerSidebarFeatures(ctx, { prefs, reminders, namespace }) {
         setError(t("unreadFailed") + " " + reason.message);
         reminders.reportError(reason);
       }
-    } }, /* @__PURE__ */ import_react4.default.createElement(UnreadIcon, { size: 14 }))), (error || state.error) && /* @__PURE__ */ import_react4.default.createElement("span", { role: "alert", className: "wsp-unread-error" }, error || state.error));
+    } }, /* @__PURE__ */ import_react4.default.createElement(FlagIcon, { size: 14 }))), (error || state.error) && /* @__PURE__ */ import_react4.default.createElement("span", { role: "alert", className: "wsp-unread-error" }, error || state.error));
   }
   function Leading({ sessionId, t }) {
     const settings = useStore(prefs), state = useStore(reminders);
     if (!settings.features.unread || !Object.hasOwn(state.unread, sessionId)) return null;
-    return /* @__PURE__ */ import_react4.default.createElement("span", { className: "wsp-manual-unread", "data-wsp-owned": "", role: "img", "aria-label": t("unreadLabel"), title: t("unreadLabel") }, /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.StateDot, { state: "done" }));
+    return /* @__PURE__ */ import_react4.default.createElement("span", { className: "wsp-manual-unread", "data-wsp-owned": "", role: "img", "aria-label": t("unreadLabel"), title: t("unreadLabel") }, /* @__PURE__ */ import_react4.default.createElement(FlagIcon, { size: 14, filled: true }));
   }
   function FailureNotice({ t }) {
     const state = useStore(reminders), [dismissed, setDismissed] = (0, import_react4.useState)(0);
     if (!state.lastError || state.errorSequence === dismissed) return null;
-    return /* @__PURE__ */ import_react4.default.createElement("span", { "data-wsp-owned": "" }, /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.Toast, { key: state.errorSequence, text: t("unreadFailed") + " " + state.lastError, icon: /* @__PURE__ */ import_react4.default.createElement(UnreadIcon, null), holdMs: 8e3, onDone: () => setDismissed(state.errorSequence) }));
+    return /* @__PURE__ */ import_react4.default.createElement("span", { "data-wsp-owned": "" }, /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.Toast, { key: state.errorSequence, text: t("unreadFailed") + " " + state.lastError, icon: /* @__PURE__ */ import_react4.default.createElement(FlagIcon, null), holdMs: 8e3, onDone: () => setDismissed(state.errorSequence) }));
   }
   ctx.slots.inject("shell.overlay", () => ctx.slots.register({
     name: "shell.overlay",
@@ -6513,7 +6598,21 @@ var COPY = [
   ["\u041C\u0435\u043D\u044E \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438", "\u041E\u0431\u0440\u0430\u0442\u043D\u0430\u044F \u0441\u0432\u044F\u0437\u044C", "\u0412\u044B\u0439\u0442\u0438", "\u0412\u043E\u0448\u0451\u043B \u0432 DeepSeek"],
   ["Menu da conta", "Configura\xE7\xF5es", "Coment\xE1rios", "Sair", "Conectado em DeepSeek"]
 ];
-var CLASSES = { trigger: "_5Qcc8a_trigger", anchor: "_5Qcc8a_anchor", root: "_5Qcc8a_root", avatar: "_5Qcc8a_avatar", label: "_5Qcc8a_label" };
+var ACCOUNT_BUILDS = [
+  ["_5Qcc8a", "zSpNNG_image"],
+  // Windows Desktop 0.2.2-rc.1 and 0.3.0-rc.2
+  ["ET65mq", "_2OCXSG_image"],
+  // Windows Desktop 0.2.0-rc.2
+  ["yHnPSG", "ZCYJYW_image"]
+  // npm Web 0.2.0-rc.2 and 0.3.0-rc.2
+].map(([prefix, image]) => ({
+  root: `${prefix}_root`,
+  anchor: `${prefix}_anchor`,
+  trigger: `${prefix}_trigger`,
+  avatar: `${prefix}_avatar`,
+  label: `${prefix}_label`,
+  image
+}));
 var SLOT2 = '[data-slot="settings.launcher"]';
 var nextOwner = 0;
 function createProfileAdapter({ document: doc, preferences, translate, onEdit, onUnavailable = () => {
@@ -6543,18 +6642,20 @@ function createProfileAdapter({ document: doc, preferences, translate, onEdit, o
     const slot = slots[0], triggers = slot.querySelectorAll('button[aria-haspopup="menu"][data-signed-out][data-collapsed]');
     if (triggers.length !== 1) return null;
     const trigger = triggers[0], anchor = trigger.parentElement, root = anchor?.parentElement;
+    if (anchor?.tagName !== "SPAN" || root?.tagName !== "DIV" || root.parentElement !== slot) return null;
+    const [classes, conflict] = ACCOUNT_BUILDS.filter((build) => anchor.classList.contains(build.anchor));
     const copy = COPY.find((row) => row[0] === trigger.getAttribute("aria-label"));
-    if (!copy || trigger.type !== "button" || !trigger.classList.contains(CLASSES.trigger) || !anchor?.classList.contains(CLASSES.anchor) || !root?.classList.contains(CLASSES.root) || root.parentElement !== slot || !["true", "false"].includes(trigger.getAttribute("aria-expanded")) || !["true", "false"].includes(trigger.getAttribute("data-collapsed")) || !["true", "false"].includes(trigger.getAttribute("data-signed-out"))) return null;
+    if (!classes || conflict || !copy || trigger.type !== "button" || trigger.className !== classes.trigger || root.className !== classes.root || !["true", "false"].includes(trigger.getAttribute("aria-expanded")) || !["true", "false"].includes(trigger.getAttribute("data-collapsed")) || !["true", "false"].includes(trigger.getAttribute("data-signed-out"))) return null;
     const signedIn = trigger.getAttribute("data-signed-out") === "false", collapsed = trigger.getAttribute("data-collapsed") === "true";
     const children = nativeChildren(trigger), label = collapsed ? null : children[1];
-    if (children.length !== (collapsed ? 1 : 2) || label && (label.tagName !== "SPAN" || !label.classList.contains(CLASSES.label))) return null;
+    if (children.length !== (collapsed ? 1 : 2) || label && (label.tagName !== "SPAN" || label.className !== classes.label)) return null;
     if (!signedIn) return { trigger, signedIn, collapsed, copy };
     const avatar = children[0];
-    if (avatar?.tagName !== "SPAN" || !avatar.classList.contains(CLASSES.avatar) || ![null, "loading", "ready", "failed"].includes(avatar.getAttribute("data-avatar-status"))) return null;
+    if (avatar?.tagName !== "SPAN" || avatar.className !== classes.avatar || ![null, "loading", "ready", "failed"].includes(avatar.getAttribute("data-avatar-status"))) return null;
     const pictures = nativeChildren(avatar);
     if (pictures.length !== 1 || !["svg", "img"].includes(pictures[0].tagName.toLowerCase())) return null;
     const picture = pictures[0];
-    if (picture.tagName === "IMG" && (picture.getAttribute("alt") !== "" || !picture.classList.contains("zSpNNG_image"))) return null;
+    if (picture.tagName === "IMG" && (picture.getAttribute("alt") !== "" || picture.className !== classes.image)) return null;
     return { trigger, signedIn, collapsed, copy, label, avatar, picture };
   }
   function baseline(target) {

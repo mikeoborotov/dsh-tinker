@@ -128,6 +128,33 @@ test('missing-export contract facade tracks nested scroll resize and layout-wind
   expect(await page.evaluate(() => window.fixture.events)).toEqual(['cancel']);
 });
 
+test('CSS fallback yields to the anchor on repeated small and large viewport changes', async ({ page }) => {
+  await setup(page);
+  const panel = picker(page), anchor = page.locator('#color-anchor');
+  for (const size of [{ width: 390, height: 720 }, { width: 800, height: 360 }]) {
+    await page.setViewportSize(size); await settle(page); await expectBounds(page);
+    await page.setViewportSize({ width: 1000, height: 1200 }); await settle(page);
+    await page.locator('#position-scroller').evaluate(node => { node.scrollTop += 12; });
+    await settle(page); await expectBounds(page);
+    const box = await panel.boundingBox(), trigger = await anchor.boundingBox();
+    expect(Math.abs(box.x - trigger.x)).toBeLessThanOrEqual(.5);
+    expect(Math.abs(box.y - trigger.y - trigger.height - 8)).toBeLessThanOrEqual(.5);
+    await expect(panel.getByRole('textbox', { name: 'HEX' })).toBeFocused();
+  }
+});
+
+test('a narrow picker follows the anchor again when only height increases', async ({ page }) => {
+  await setup(page, { width: 390, height: 720 });
+  await expectBounds(page);
+  await page.setViewportSize({ width: 390, height: 1200 });
+  for (const scrollTop of [0, 12]) {
+    await page.locator('#position-scroller').evaluate((node, value) => { node.scrollTop = value; }, scrollTop);
+    await settle(page); await expectBounds(page);
+    const box = await picker(page).boundingBox(), trigger = await page.locator('#color-anchor').boundingBox();
+    expect(Math.abs(box.y - trigger.y - trigger.height - 8)).toBeLessThanOrEqual(.5);
+  }
+});
+
 test('CSS viewport fit respects an existing frame inset while the anchor stays visible', async ({ page }) => {
   await setup(page, { frame: 54, width: 1000, height: 420 });
   const hex = picker(page).getByRole('textbox', { name: 'HEX' });

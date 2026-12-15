@@ -9,12 +9,13 @@ import { createStore } from '../src/store.js';
 import { createUnreadStore, observeSessionOpenings, UNREAD_CHANGE_EVENT, UNREAD_STORAGE_KEY } from '../src/unread.js';
 import { registerSidebarFeatures, SESSION_ACTION_CSS } from '../src/session-actions.jsx';
 import { useStore } from '../src/use-store.js';
+import { dictionaries } from '../src/locales.js';
 
 const entries=createStore([]),prefs=createStore({features:{unread:true,branding:false},error:null});
 const sessions=createStore({phase:'ready',byId:{main:{id:'main',blank:false,retainedBy:{mainView:1},model:'unchanged'},other:{id:'other',blank:false,retainedBy:{},running:true,model:'other-model'}}});
 const panelInfo=createStore({activePanelId:null});
 let registry,host,feature,providers,root,reminders,keyboardOff,openingOff,runtime,platform,fail=false,writes=0,events=0;
-const translate=key=>({markUnread:'Mark as unread',unreadFailed:'Could not save the reminder.',unreadLabel:'Unread reminder'}[key]??key);
+const translate=key=>dictionaries.en[key]??key;
 const originalSet=Storage.prototype.setItem;
 Storage.prototype.setItem=function(key,value){if(key===UNREAD_STORAGE_KEY){if(fail)throw new Error('fixture quota');writes++;}return originalSet.call(this,key,value);};
 window.addEventListener(UNREAD_CHANGE_EVENT,()=>events++);

@@ -7,7 +7,7 @@ const errors=new WeakMap();
 test.beforeEach(({page})=>{const list=[];errors.set(page,list);page.on('pageerror',error=>list.push(error.message));});
 test.afterEach(({page})=>expect(errors.get(page)).toEqual([]));
 const row=page=>page.locator('[data-row-key="session:fake-current"]');
-const unread=page=>page.getByRole('button',{name:'Mark as unread',exact:true});
+const unread=page=>page.getByRole('button',{name:'Flag for later',exact:true});
 async function mount(page,zoom=1){
   await page.route('**/*',route=>route.request().url()==='https://unread-hover.test/'?route.fulfill({contentType:'text/html',body:'<!doctype html><html data-windows-titlebar><body><div id="app"></div></body></html>'}):route.abort());
   await page.goto('https://unread-hover.test/');await page.addStyleTag({content:fixture.css});await page.addScriptTag({content:fixture.js});
@@ -16,10 +16,10 @@ async function mount(page,zoom=1){
 }
 async function boxes(page){return page.evaluate(()=>{
   const rect=element=>{const r=element.getBoundingClientRect();return{width:r.width,height:r.height,cx:r.x+r.width/2,cy:r.y+r.height/2};};
-  return Object.fromEntries(['Mark as unread','Archive','Pin'].map(label=>{const button=[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===label);return[label,{button:rect(button),svg:rect(button.querySelector('svg'))}];}));
+  return Object.fromEntries(['Flag for later','Archive','Pin'].map(label=>{const button=[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===label);return[label,{button:rect(button),svg:rect(button.querySelector('svg'))}];}));
 });}
 async function assertTooltip(page){
-  const tooltip=page.getByRole('tooltip').filter({hasText:'Mark as unread'});await expect(tooltip).toHaveText('Mark as unread');
+  const tooltip=page.getByRole('tooltip').filter({hasText:'Flag for later'});await expect(tooltip).toHaveText('Flag for later');
   await expect(tooltip).toHaveAttribute('data-side','bottom');
   const anchor=await unread(page).boundingBox(),bubble=await tooltip.boundingBox();
   expect(anchor.width).toBeGreaterThan(0);expect(anchor.height).toBeGreaterThan(0);
@@ -29,7 +29,7 @@ async function assertTooltip(page){
 function assertGeometry(measured,zoom=1){
   const references=[measured.Archive,measured.Pin];
   for(const control of references){expect(control.button.width/zoom).toBeCloseTo(24,5);expect(control.button.height/zoom).toBeCloseTo(24,5);expect(control.svg.width/zoom).toBeCloseTo(14,5);expect(control.svg.height/zoom).toBeCloseTo(14,5);expect(control.svg.cy).toBeCloseTo(control.button.cy,5);}
-  const action=measured['Mark as unread'];
+  const action=measured['Flag for later'];
   expect.soft(action.button.width/zoom,'current native hover hit area').toBeCloseTo(24,5);expect.soft(action.button.height/zoom).toBeCloseTo(24,5);
   expect.soft(action.svg.width/zoom,'current native hover SVG viewport').toBeCloseTo(14,5);expect.soft(action.svg.height/zoom).toBeCloseTo(14,5);
   for(const control of references){expect.soft(action.button.cy,'button center against native control').toBeCloseTo(control.button.cy,5);expect.soft(action.svg.cy,'SVG center against native control').toBeCloseTo(control.svg.cy,5);}
@@ -42,9 +42,12 @@ for(const dpr of [1,2])test.describe(`DPR ${dpr}`,()=>{
     expect(snapshot.counters).toEqual({opens:0,marks:0,archives:0,pins:0,changes:0});
     expect(snapshot.stored).toBeNull();
     const svg=unread(page).locator('svg');await expect(svg).toHaveAttribute('viewBox','0 0 16 16');await expect(svg).toHaveAttribute('aria-hidden','true');
-    await expect(svg.locator('circle')).toHaveAttribute('cx','13.5');await expect(svg.locator('circle')).toHaveAttribute('cy','3.5');await expect(svg.locator('circle')).toHaveAttribute('r','2');
-    await expect(svg.locator('path')).toHaveAttribute('d','M12 3H2.5A1.5 1.5 0 0 0 1 4.5v7A1.5 1.5 0 0 0 2.5 13h11a1.5 1.5 0 0 0 1.5-1.5V7M1.5 4l6.5 5 4-3');
-    const menuSvg=page.getByRole('menuitem',{name:'Mark as unread'}).locator('svg');await expect(menuSvg).toHaveAttribute('width','16');await expect(menuSvg).toHaveAttribute('height','16');
+    const menuSvg=page.getByRole('menuitem',{name:'Flag for later'}).locator('svg');await expect(menuSvg).toHaveAttribute('width','16');await expect(menuSvg).toHaveAttribute('height','16');
+    for (const outline of [svg, menuSvg]) {
+      await expect(outline).toHaveCSS('fill','none');
+      await expect(outline.locator('circle')).toHaveCount(0);
+      await expect(outline.locator('path')).toHaveAttribute('d','M3 14.5V2.4M3 3Q5.5 1 8.5 2.5T14 2V9Q11.4 10.65 8.5 9.2T3 10Z');
+    }
     await page.evaluate(()=>window.unreadHoverFixture.running(true));await expect(row(page).locator('[data-state="ongoing"]')).toBeVisible();assertGeometry(await boxes(page),zoom);
     if(dpr===1&&zoom===1)await page.screenshot({path:testInfo.outputPath('unread-hover.png')});
   });

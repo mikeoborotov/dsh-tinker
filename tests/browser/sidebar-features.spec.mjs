@@ -15,13 +15,35 @@ async function attach(page) {
   await expect(page.locator('[data-row-key="session:s1"]')).toBeVisible();
 }
 const row = (page,id='s1') => page.locator(`[data-row-key="session:${id}"]`);
-const reminder = (page,id='s1') => row(page,id).getByRole('img',{name:'Unread reminder'});
-async function mark(page,id='s1') { await row(page,id).hover(); await row(page,id).getByRole('button',{name:'Mark as unread',exact:true}).click(); }
+const reminder = (page,id='s1') => row(page,id).getByRole('img',{name:'Flagged for later',exact:true});
+async function mark(page,id='s1') { await row(page,id).hover(); await row(page,id).getByRole('button',{name:'Flag for later',exact:true}).click(); }
 
-test('hover mark on current chat keeps green reminder without opening, changing model or restarting', async({page})=>{
+test('a saved v1 record appears as a theme-aware flag without rewriting storage', async({page})=>{
+  await mount(page);
+  const raw = '{"version":1, "unread":{"s2":true}}';
+  await page.evaluate(value=>localStorage.setItem('dsh-workspace-plus:unread:v1',value),raw);
+  await page.reload(); await attach(page);
+  const flag=reminder(page,'s2'), svg=flag.locator('svg');
+  await expect(flag).toHaveAttribute('title','Flagged for later');
+  await expect(svg).toHaveAttribute('aria-hidden','true');
+  await expect(svg).toHaveAttribute('width','14'); await expect(svg).toHaveAttribute('height','14');
+  await expect(svg).toHaveCSS('fill','rgb(65, 118, 230)');
+  await page.evaluate(()=>document.body.setAttribute('data-ds-dark-theme',''));
+  await expect(svg).toHaveCSS('fill','rgb(122, 170, 255)');
+  await page.evaluate(()=>document.body.style.setProperty('--dsw-alias-state-business-primary','#123abc'));
+  await expect(svg).toHaveCSS('stroke','rgb(18, 58, 188)');
+  await expect(svg).toHaveCSS('fill','rgb(18, 58, 188)');
+  await expect(flag.locator('[data-state], circle')).toHaveCount(0);
+  await page.evaluate(()=>window.sidebarFixture.setLanguage('ru'));
+  await expect(row(page,'s2').getByRole('img',{name:'Отмечено на потом'})).toHaveAttribute('title','Отмечено на потом');
+  expect(await page.evaluate(key=>localStorage.getItem(key),UNREAD_STORAGE_KEY)).toBe(raw);
+});
+
+test('hover action flags the current chat without opening, changing model or restarting', async({page})=>{
   await mount(page); const before=await page.evaluate(()=>window.sidebarFixture.rows());
   await mark(page);
-  await expect(reminder(page)).toBeVisible(); await expect(reminder(page).locator('[data-state="done"]')).toBeVisible();
+  await expect(reminder(page)).toBeVisible();
+  await expect(reminder(page).locator('path')).toHaveAttribute('d',await row(page).locator('.wsp-session-action path').getAttribute('d'));
   expect(await page.evaluate(()=>window.sidebarFixture.opens())).toBe(0);
   expect(await page.evaluate(()=>window.sidebarFixture.rows())).toEqual(before);
   await expect(row(page).locator('.wsp-session-icon')).toHaveAttribute('title','Qwen');
@@ -32,17 +54,19 @@ test('hover mark on current chat keeps green reminder without opening, changing 
 test('native menu supports keyboard selection, closes and returns focus without opening the row', async({page})=>{
   await mount(page); await row(page,'s2').hover(); const anchor=row(page,'s2').getByRole('button',{name:'Menu s2'});
   await anchor.click(); await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('menuitem',{name:'Mark as unread'})).toBeFocused();
+  // DSH also offers "Mark as unread". Tinker's reminder must be distinguishable.
+  await expect(page.getByRole('menuitem',{name:'Mark as unread',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('menuitem',{name:'Flag for later',exact:true})).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menu')).toHaveCount(0); await expect(anchor).toBeFocused();
   await expect(reminder(page,'s2')).toBeVisible(); expect(await page.evaluate(()=>window.sidebarFixture.opens())).toBe(0);
 });
 
-test('failed native menu write restores focus and shows a native failure toast, not a green mark',async({page})=>{
+test('failed native menu write restores focus and shows a native failure toast, not a flag',async({page})=>{
   await mount(page);await page.evaluate(()=>window.sidebarFixture.failWrites());await row(page,'s2').hover();
   const anchor=row(page,'s2').getByRole('button',{name:'Menu s2'});await anchor.click();await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
   await expect(page.getByRole('menu')).toHaveCount(0);await expect(anchor).toBeFocused();
-  await expect(page.getByRole('alert').filter({hasText:'Could not save the reminder.'})).toBeVisible();await expect(reminder(page,'s2')).toHaveCount(0);
+  await expect(page.getByRole('alert').filter({hasText:'Could not save the flag.'})).toBeVisible();await expect(reminder(page,'s2')).toHaveCount(0);
 });
 
 test('an unopened reminder survives reload until its actual opening',async({page})=>{
@@ -59,7 +83,7 @@ async function holdUnreadLock(page) {
 for(const fail of [false,true]) test(`plugin reenable while a durable mark is queued preserves ${fail?'its failure notice':'its current-chat mark'}`,async({page})=>{
   await mount(page);await holdUnreadLock(page);await mark(page);await page.evaluate(()=>window.sidebarFixture.restartPlugin());
   await page.evaluate(fail=>{if(fail)window.sidebarFixture.failWrites();window.releaseUnreadLock();},fail);
-  if(fail) {await expect(page.getByRole('alert').filter({hasText:'Could not save the reminder.'})).toBeVisible();await expect(reminder(page)).toHaveCount(0);}
+  if(fail) {await expect(page.getByRole('alert').filter({hasText:'Could not save the flag.'})).toBeVisible();await expect(reminder(page)).toHaveCount(0);}
   else {
     await expect(reminder(page)).toBeVisible();expect(await page.evaluate(()=>window.sidebarFixture.unread().s1)).toBe(true);
     await page.evaluate(()=>window.sidebarFixture.open('s1'));await expect(reminder(page)).toHaveCount(0);
@@ -89,20 +113,21 @@ test('native running/warning/completion/archive status takes precedence; manual 
   await page.evaluate(()=>window.sidebarFixture.status('s1','idle')); await expect(reminder(page)).toBeVisible();
 });
 
-test('feature disable removes action and green marker but retains saved unread reminder',async({page})=>{
-  await mount(page); await mark(page,'s2'); await page.getByRole('switch',{name:'Mark as unread'}).click();
-  await expect(reminder(page,'s2')).toHaveCount(0); await expect(page.getByRole('button',{name:'Mark as unread',exact:true})).toHaveCount(0);
+test('feature disable removes action and marker but retains the saved flag',async({page})=>{
+  await mount(page); await mark(page,'s2'); await page.getByRole('switch',{name:'Flag for later'}).click();
+  await expect(reminder(page,'s2')).toHaveCount(0); await expect(page.getByRole('button',{name:'Flag for later',exact:true})).toHaveCount(0);
   expect(await page.evaluate(()=>window.sidebarFixture.unread().s2)).toBe(true);
-  await page.getByRole('switch',{name:'Mark as unread'}).click(); await expect(reminder(page,'s2')).toBeVisible();
+  await page.getByRole('switch',{name:'Flag for later'}).click(); await expect(reminder(page,'s2')).toBeVisible();
 });
 
 test('RU labels, write failure and corrupt-state recovery are visible instead of false success',async({page})=>{
   await mount(page); await page.evaluate(()=>window.sidebarFixture.setLanguage('ru')); await row(page,'s2').hover();
-  await expect(row(page,'s2').getByRole('button',{name:'Пометить непрочитанным'})).toBeVisible();
-  await page.evaluate(()=>window.sidebarFixture.failWrites()); await row(page,'s2').getByRole('button',{name:'Пометить непрочитанным'}).click();
+  const action=row(page,'s2').getByRole('button',{name:'Отметить на потом',exact:true});
+  await expect(action).toBeVisible();
+  await page.evaluate(()=>window.sidebarFixture.failWrites()); await action.click();
   await expect(row(page,'s2').getByRole('alert')).toContainText('QuotaExceededError'); expect(await page.evaluate(()=>window.sidebarFixture.unread().s2)).toBeUndefined();
   await page.reload(); await attach(page); await page.evaluate(()=>window.sidebarFixture.corruptUnread());
-  await page.reload(); await attach(page); await expect(page.getByRole('alert').first()).toContainText('Unread reminders could not be read');
+  await page.reload(); await attach(page); await expect(page.getByRole('alert').first()).toContainText('Chat flags could not be read');
   await page.getByRole('tablist',{name:'Tinker settings',exact:true}).getByRole('tab',{name:'Recovery',exact:true}).click();
   page.once('dialog',dialog=>dialog.accept()); await page.locator('.wsp-settings-unread-recovery').getByRole('button',{name:'Reset plugin settings',exact:true}).click();
   await mark(page,'s2'); await expect(reminder(page,'s2')).toBeVisible();

@@ -120,13 +120,26 @@ test('the helper imports only Node built-ins and exposes generation without a bu
   assert.doesNotMatch(source, /import\s*\(|\b(?:buildClient|packDev|execFile|spawn)\b/);
 });
 
-test('locale detail is a root Markdown path while titles, descriptions and engines stay unchanged', async () => {
+test('DSH ranges match the lockfile and documented series without admitting untested 0.3 builds', async () => {
+  const manifest = JSON.parse(await read('package.json'));
+  const lock = JSON.parse(await read('package-lock.json'));
+  assert.deepEqual(manifest.engines, { dsh: '>=0.2.0-rc.2 <=0.2.3-alpha.4 || 0.3.0-rc.1 || 0.3.0-rc.2' });
+  assert.deepEqual(lock.packages[''].engines, manifest.engines);
+  const detail = detailFromReadme(await read('README.md')).toString();
+  assert.ok(detail.includes('| `0.2.x` | `0.2.0-rc.2` |'));
+  assert.ok(detail.includes('| `0.3.x` | `0.3.0-rc.1` |'));
+  for (const version of ['0.2.3-alpha.4', '0.3.0-rc.2']) assert.ok(detail.includes('`' + version + '`'));
+});
+
+test('chat flags are distinct from native read status across package and UI descriptions', async () => {
   const manifest = JSON.parse(await read('package.json'));
   assert.equal(manifest.name, 'dsh-tinker');
   assert.equal(manifest.version, '0.2.0');
-  assert.equal(manifest.description, 'Everyday usability upgrades - workspace icons, AI model logos, unread reminders, profile styling, cleaner sidebar.');
-  assert.equal(manifest.description.length, 114);
-  assert.deepEqual(manifest.engines, { dsh: '>=0.2.0-rc.2 <0.3.0-0' });
+  assert.equal(manifest.description, 'Everyday usability upgrades - workspace icons, AI model logos, chat flags, profile styling, cleaner sidebar.');
+  const readme = (await read('README.md')).toString();
+  assert.ok(readme.includes(manifest.description));
+  assert.match(readme, /\*\*Flag for later\*\*/);
+  assert.doesNotMatch(readme, /unread reminder/i);
   for (const language of ['en', 'ru']) {
     const { meta } = JSON.parse(await read('locale/' + language + '.json'));
     assert.equal(meta.title, 'Tinker');

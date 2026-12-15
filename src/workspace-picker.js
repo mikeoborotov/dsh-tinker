@@ -6,8 +6,10 @@ const SLOT = '[data-slot="conversation.hero.workspace"]';
 export function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, defaultName = () => 'Default workspace' }) {
   const displayTitle = workspace => workspace.title === 'default-workspace' ? defaultName() : workspace.title;
   const win = doc.defaultView, records = new Map(), pending = new Map(), expanded = new Map();
+  // Menu rows are keyed by workspaceId. A retained button cannot become a different Workspace.
+  const rowIds = new WeakMap();
   let knownMenus = new Set(doc.querySelectorAll('[role="menu"]'));
-  let disposed = false, frame = 0, opening = null, activeMenu = null;
+  let disposed = false, frame = 0, opening = null;
   function schedule() { if (!disposed && !frame) frame = win.requestAnimationFrame(() => { frame = 0; scan(); }); }
   function restore(target) {
     const record = records.get(target); if (!record) return;
@@ -15,7 +17,7 @@ export function createWorkspacePickerAdapter({ document: doc, preferences, works
     records.delete(target);
   }
   function decorate(target, original, id, menu = false) {
-    const appearance = preferences.getSnapshot().features.workspaces && preferences.appearance(id);
+    const appearance = id && preferences.getSnapshot().features.workspaces && preferences.appearance(id);
     let record = records.get(target);
     if (record && (record.original !== original || record.icon.parentElement !== target)) { restore(target); record = null; }
     if (!appearance || !original) { restore(target); return; }
@@ -40,21 +42,69 @@ export function createWorkspacePickerAdapter({ document: doc, preferences, works
       return { root, trigger, original, label };
     }).filter(Boolean);
   }
-  function menuRows(menu, items) {
+  function resolveLabel(label, byTitle, orderedItem) {
+    if (!label.children.length) {
+      // Older pickers have no search and render the complete snapshot, including plain duplicates.
+      if (orderedItem) return label.textContent === displayTitle(orderedItem) ? orderedItem : null;
+      return byTitle.get(label.textContent)?.unique ?? null;
+    }
+    // Same-name rows carry a full path in the tooltip. Never parse a concatenated caption:
+    // the title of another workspace may literally include that space and path suffix.
+    const detail = label.firstElementChild;
+    if (label.childNodes.length !== 1 || !detail.matches('span[title]') || detail.children.length !== 2) return null;
+    const [title, suffix] = detail.children, path = detail.title, tail = suffix.textContent;
+    if (!title.matches('span') || !suffix.matches('span') || title.children.length || suffix.children.length
+      || detail.textContent !== title.textContent + ' ' + tail || !tail || !path.endsWith(tail)
+      || (path !== tail && !/[\\/]/.test(path[path.length - tail.length - 1]))) return null;
+    return byTitle.get(title.textContent)?.paths?.get(path) ?? null;
+  }
+  function menuRows(menu, items, trigger) {
     const viewport = menu.querySelector(':scope > div[role="presentation"]');
     if (!viewport) return null;
+    // Since 0.2.3-alpha.1 the search field and the results menu share an anchored portal.
+    const popup = menu.parentElement?.matches('[data-menu-popup]') ? menu.parentElement : null;
+    const anchor = (popup ?? menu).style.getPropertyValue('position-anchor');
+    if (anchor !== trigger.style.getPropertyValue('anchor-name')) return null;
+    if (popup && (!anchor || !popup.querySelector(':scope > [data-search-field] > input[role="searchbox"]'))) return null;
     const buttons = [...viewport.querySelectorAll('button[role="menuitem"]')].filter(b => b.closest('[role="menu"]') === menu);
-    if (!items.length || buttons.length !== items.length) return null;
-    // Native WorkspacePickFlow maps ALL snapshot items in order, no search/filter/sort.
-    // Validate every label and shape before using that contract; never resolve an ID by a caption.
-    const rows = buttons.map((button,index) => {
-      const icon = button.querySelector(':scope > span:has(> svg)');
-      const label = [...button.children].find(el => el.tagName === 'SPAN' && el !== icon);
+    if (!buttons.length || buttons.length > items.length || (!popup && buttons.length !== items.length)) return null;
+    const byTitle = new Map(), seen = new Set(), rows = [];
+    for (const item of items) {
+      const title = displayTitle(item);
+      const group = byTitle.get(title);
+      if (!group) { byTitle.set(title, { unique: item }); continue; }
+      // Only duplicate titles need a path index. Repeated paths stay ambiguous.
+      if (group.unique) {
+        group.paths = new Map([[group.unique.path, group.unique]]);
+        group.unique = null;
+      }
+      const path = item.path;
+      group.paths.set(path, group.paths.has(path) ? null : item);
+    }
+    for (const [index, button] of buttons.entries()) {
+      const [icon, label, check] = button.children;
       const original = icon?.querySelector(':scope > svg');
-      if (!original || !label || label.textContent !== displayTitle(items[index])) return null;
-      return {button, icon, original, id:items[index].workspaceId};
-    });
-    return rows.every(Boolean) ? rows : null;
+      if (!original || icon.tagName !== 'SPAN' || label?.tagName !== 'SPAN' || button.hasAttribute('aria-haspopup')
+        || button.children.length > 3 || (check && !check.matches('svg'))) return null;
+      const item = resolveLabel(label, byTitle, popup ? null : items[index]);
+      const id = item?.workspaceId;
+      if (!id || seen.has(id) || (!popup && item !== items[index]) || (rowIds.has(button) && rowIds.get(button) !== id)) return null;
+      seen.add(id);
+      rows.push({button, icon, original, id});
+    }
+    return rows;
+  }
+  function openRows(items) {
+    if (!opening || opening.owner.trigger.getAttribute('aria-expanded') !== 'true') return null;
+    let found = null;
+    for (const menu of doc.querySelectorAll('[role="menu"]')) {
+      if (opening.existing.has(menu) || menu.getBoundingClientRect().height <= 0) continue;
+      const rows = menuRows(menu, items, opening.owner.trigger);
+      if (!rows) continue;
+      if (found) return null;
+      found = rows;
+    }
+    return found;
   }
   function scan() {
     const snapshot = workspaces.list.getSnapshot();
@@ -76,17 +126,10 @@ export function createWorkspacePickerAdapter({ document: doc, preferences, works
       decorate(trigger,original,id);live.add(trigger);
     }
     for (const root of pending.keys()) if (!root.isConnected) pending.delete(root);
-    if (opening && (!opening.owner.trigger.isConnected || opening.owner.trigger.getAttribute('aria-expanded') === 'false')) opening = null;
-    if (opening) {
-      const candidates = [...doc.querySelectorAll('[role="menu"]')].filter(m => !opening.existing.has(m) && m.getBoundingClientRect().height > 0);
-      const valid = candidates.map(menu => ({menu,rows:menuRows(menu,items)})).filter(m => m.rows);
-      if (valid.length === 1) activeMenu = {...valid[0],owner:opening.owner};
-    }
-    if (activeMenu) {
-      const {menu,owner} = activeMenu;
-      const rows = menu.isConnected && owner.trigger.isConnected && owner.trigger.getAttribute('aria-expanded') === 'true' ? menuRows(menu,items) : null;
-      if (!rows) activeMenu = null;
-      else { activeMenu.rows = rows; for (const row of rows) {decorate(row.icon,row.original,row.id,true);live.add(row.icon);} }
+    if (opening && (!currentOwners.some(o => o.trigger === opening.owner.trigger) || !expanded.get(opening.owner.trigger))) opening = null;
+    for (const row of openRows(items) ?? []) {
+      rowIds.set(row.button, row.id);
+      decorate(row.icon,row.original,row.id,true);live.add(row.icon);
     }
     for (const target of records.keys()) if (!live.has(target) || !target.isConnected) restore(target);
     for (const trigger of expanded.keys()) if (!trigger.isConnected) expanded.delete(trigger);
@@ -98,17 +141,17 @@ export function createWorkspacePickerAdapter({ document: doc, preferences, works
     const owner = owners().find(o => o.trigger === button);
     if (owner) {
       // Reopening is not evidence that an owner-private pending selection has settled.
-      opening = {owner,existing:new Set(doc.querySelectorAll('[role="menu"]'))}; activeMenu = null;schedule();return;
+      opening = {owner,existing:new Set(doc.querySelectorAll('[role="menu"]'))};schedule();return;
     }
-    // Revalidate the complete current vector at the click boundary, not a saved positional index.
-    if (activeMenu) {
+    // Revalidate the current results at the click boundary, not a saved positional index.
+    if (opening && button.matches('[role="menuitem"]')) {
       const snapshot = workspaces.list.getSnapshot();
-      const rows = snapshot?.phase === 'ready' ? menuRows(activeMenu.menu,snapshot.items) : null;
+      const rows = snapshot?.phase === 'ready' ? openRows(snapshot.items) : null;
       const row = rows?.find(r => r.button === button);
       if (row && !button.disabled) {
-        const {root,trigger} = activeMenu.owner;
+        const {root,trigger} = opening.owner;
         pending.set(root,{id:row.id,sessionId:root.getAttribute('data-conversation-session')});restore(trigger);
-        opening = activeMenu = null;schedule();
+        opening = null;schedule();
       }
     }
   }
@@ -119,8 +162,8 @@ export function createWorkspacePickerAdapter({ document: doc, preferences, works
       return r.type !== 'childList' || [...r.addedNodes,...r.removedNodes].some(n => !(n instanceof win.Element && n.hasAttribute(OWNED)));
     })) schedule();
   });
-  observer.observe(doc.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-expanded','data-conversation-session','data-slot']});
+  observer.observe(doc.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-expanded','data-conversation-session','data-slot','title','role']});
   const unsub = [preferences.subscribe(schedule),workspaces.list.subscribe(schedule)];
   doc.addEventListener('click',onClick,true);scan();
-  return {dispose() {disposed=true;observer.disconnect();win.cancelAnimationFrame(frame);unsub.forEach(fn=>fn());doc.removeEventListener('click',onClick,true);for(const target of records.keys())restore(target);pending.clear();expanded.clear();knownMenus.clear();opening=activeMenu=null;}};
+  return {dispose() {disposed=true;observer.disconnect();win.cancelAnimationFrame(frame);unsub.forEach(fn=>fn());doc.removeEventListener('click',onClick,true);for(const target of records.keys())restore(target);pending.clear();expanded.clear();knownMenus.clear();opening=null;}};
 }
