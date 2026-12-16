@@ -7,7 +7,7 @@ import { detailFromReadme, writeDetailDocument } from '../scripts/readme.mjs';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const read = name => readFile(path.join(projectRoot, name));
-const readmes = { English: 'README.md', 简体中文: 'README.zh-CN.md', Русский: 'README.ru.md' };
+const readmes = { English: 'README.md', 中文: 'README.zh-CN.md', Русский: 'README.ru.md' };
 const expectedFiles = ['DETAIL.md', 'LICENSE', ...Object.values(readmes), 'THIRD_PARTY_NOTICES.md', 'client.js', 'cordis.patch.yml', 'icon.svg', 'index.js', 'locale/en.json', 'locale/ru.json', 'package.json'];
 
 test('README translations link to one another and share the original images and release links', async () => {

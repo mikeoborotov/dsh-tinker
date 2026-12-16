@@ -4,9 +4,9 @@
 
 # DSH Tinker
 
-[English](README.md) · **简体中文** · [Русский](README.ru.md)
+[English](README.md) · **中文** · [Русский](README.ru.md)
 
-一款让 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 日常使用更顺手的插件。为工作区设置图标，显示 AI 模型标志，给会话加旗标，自定义昵称和头像，让侧边栏更简洁。
+一款让 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 用起来更顺手的插件。为工作区设置图标，显示 AI 模型标志，给会话加旗标，自定义昵称和头像，让侧边栏更简洁。
 
 [![npm](https://img.shields.io/npm/v/dsh-tinker?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-tinker) [![下载量](https://img.shields.io/npm/d18m/dsh-tinker?logo=npm&label=downloads "过去 18 个月的下载量")](https://www.npmjs.com/package/dsh-tinker) [![MIT](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
 
@@ -28,7 +28,7 @@
 
 ### 模型标志
 
-输入框、模型选择器和会话列表都会显示模型标志。Tinker 也能识别部分通过订阅或路由平台使用的模型。如果模型未知或无法唯一确定，仍会显示通用 AI 图标。
+输入框、模型选择器和会话列表都会显示模型标志。Tinker 也能识别部分通过订阅或路由平台使用的模型。如果无法确定是哪款模型，仍会显示通用 AI 图标。
 
 <div align="center">
 
@@ -110,7 +110,7 @@
 
 <div align="center">
 
-![个人资料编辑器中显示自定义头像、显示名称和恢复 DeepSeek 账户信息的选项](docs/images/account-appearance.png)
+![在个人资料编辑器中，可以自定义显示名称和头像，也可以改回 DeepSeek 账户的名称和头像](docs/images/account-appearance.png)
 
 </div>
 
@@ -122,7 +122,7 @@
 
 <div align="center">
 
-![隐藏 DeepSeek Harness 标志后，新会话、插件、自动化任务等入口上移](docs/images/sidebar-branding.png)
+![隐藏 DeepSeek Harness 标志后，New Session 按钮和 Plugins、Automation tasks、More 菜单项上移](docs/images/sidebar-branding.png)
 
 </div>
 

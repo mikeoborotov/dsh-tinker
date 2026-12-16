@@ -4,7 +4,7 @@
 
 # DSH Tinker
 
-**English** · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
+**English** · [中文](README.zh-CN.md) · [Русский](README.ru.md)
 
 A plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Everyday usability upgrades - workspace icons, AI model logos, chat flags, profile styling, cleaner sidebar.
 

@@ -4,9 +4,9 @@
 
 # DSH Tinker
 
-[English](README.md) · [简体中文](README.zh-CN.md) · **Русский**
+[English](README.md) · [中文](README.zh-CN.md) · **Русский**
 
-Плагин для [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Добавляйте значки рабочих пространств, логотипы моделей ИИ и флажки чатов, меняйте оформление профиля и убирайте лишнее с боковой панели.
+Плагин для [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness): значки рабочих пространств, логотипы моделей ИИ, флажки для чатов, оформление профиля и больше места на боковой панели.
 
 [![npm](https://img.shields.io/npm/v/dsh-tinker?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-tinker) [![Загрузки](https://img.shields.io/npm/d18m/dsh-tinker?logo=npm&label=downloads "Загрузки за последние 18 месяцев")](https://www.npmjs.com/package/dsh-tinker) [![MIT](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
 
@@ -100,7 +100,7 @@
 
 <div align="center">
 
-![Вместо имени Sam и стандартного аватара в меню аккаунта отображаются имя Sam Rivera и закат в горах](docs/images/account-sidebar.png)
+![В строке аккаунта имя Sam сменилось на Sam Rivera, а стандартный аватар - на изображение заката в горах](docs/images/account-sidebar.png)
 
 </div>
 
@@ -110,7 +110,7 @@
 
 <div align="center">
 
-![В окне оформления профиля можно задать свой аватар и имя или вернуть данные аккаунта DeepSeek](docs/images/account-appearance.png)
+![В окне оформления профиля можно изменить имя и аватар или взять их из аккаунта DeepSeek](docs/images/account-appearance.png)
 
 </div>
 
@@ -122,7 +122,7 @@
 
 <div align="center">
 
-![После скрытия шапки DeepSeek Harness кнопка новой сессии, плагины, задачи автоматизации и другие пункты меню сдвинулись вверх](docs/images/sidebar-branding.png)
+![Без шапки DeepSeek Harness кнопка New Session и пункты Plugins, Automation tasks и More сдвинулись вверх](docs/images/sidebar-branding.png)
 
 </div>
 
