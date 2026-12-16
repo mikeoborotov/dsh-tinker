@@ -11,7 +11,7 @@ test.beforeEach(({ page }) => { const record = { errors: [], requests: [] }; run
 test.afterEach(({ page }) => { const record = runtime.get(page); expect(record.errors).toEqual([]); expect(record.requests.filter(url => url !== 'http://fixture.test/')).toEqual([]); });
 const words = {
   en: { title: 'Workspace appearance', emoji: 'Emoji', category: 'Emoji category', custom: 'Custom color' },
-  ru: { title: 'Оформление Workspace', emoji: 'Emoji', category: 'Категория emoji', custom: 'Свой цвет' },
+  ru: { title: 'Значок рабочего пространства', emoji: 'Эмодзи', category: 'Категория эмодзи', custom: 'Свой цвет' },
 };
 async function setup(page, { language = 'en', dark = true, width = 1280, height = 900, frame = 0, longName = false } = {}) {
   await page.setViewportSize({ width, height });
@@ -27,7 +27,7 @@ async function setup(page, { language = 'en', dark = true, width = 1280, height 
   await page.addScriptTag({ content: fixture.js });
   await page.evaluate(({ language, longName }) => { window.fixture.mount(); window.fixture.setLanguage(language); if (longName) window.fixture.setWorkspaces([{ workspaceId:'w1', title:'Protected long workspace name '.repeat(16), sessionIds:['s1'] }]); }, { language, longName });
   await page.evaluate(() => window.fixture.openWorkspaceMenu());
-  await page.getByRole('menuitem', { name: /^(Appearance|Оформление)$/ }).click();
+  await page.getByRole('menuitem', { name: language === 'ru' ? 'Изменить значок' : 'Appearance', exact: true }).click();
   await expect(page.getByRole('dialog', { name: words[language].title, exact: true })).toBeVisible();
 }
 async function evidence(info, name, data) {

@@ -9,23 +9,24 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { runInNewContext } from 'node:vm';
 import { buildClient } from './build.mjs';
-import { detailFromReadme } from './readme.mjs';
+import { DETAIL_DOCUMENTS, detailFromReadme } from './readme.mjs';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const execute = promisify(execFile);
 export const DEV_NAME = 'dsh-tinker-develop';
 export const DEV_TITLE = 'Tinker (develop)';
+const detailFiles = DETAIL_DOCUMENTS.map(doc => doc.detail);
 export const PACKAGE_FILES = [
-  'DETAIL.md', 'LICENSE', 'README.md', 'README.ru.md', 'README.zh-CN.md', 'THIRD_PARTY_NOTICES.md',
+  ...detailFiles, 'LICENSE', ...DETAIL_DOCUMENTS.map(doc => doc.readme), 'THIRD_PARTY_NOTICES.md',
   'client.js', 'cordis.patch.yml',
   'docs/images/account-appearance.png', 'docs/images/account-sidebar.png', 'docs/images/chat-flag.png',
   'docs/images/model-logos.png', 'docs/images/model-picker.png', 'docs/images/settings-features.png',
   'docs/images/sidebar-branding.png', 'docs/images/workspace-emoji.png', 'docs/images/workspace-icons.png',
   'docs/images/workspace-image.png', 'docs/images/workspace-sidebar.png',
-  'icon.svg', 'index.js', 'locale/en.json', 'locale/ru.json', 'package.json',
-];
-// Only the client and the detail document are generated in staging.
-const inputFiles = ['package-lock.json', ...PACKAGE_FILES.filter(name => name !== 'client.js' && name !== 'DETAIL.md')];
+  'icon.svg', 'index.js', ...DETAIL_DOCUMENTS.map(doc => doc.locale), 'package.json',
+].sort();
+// Only the client and the detail documents are generated in staging.
+const inputFiles = ['package-lock.json', ...PACKAGE_FILES.filter(name => name !== 'client.js' && !detailFiles.includes(name))];
 const preservedKeys = ['dsh-workspace-plus:v1', 'dsh-workspace-plus:v1:legacy-backup', 'dsh-workspace-plus:unread:v1', 'workspace-plus:unread-change'];
 const digest = (bytes, algorithm = 'sha256', encoding = 'hex') => createHash(algorithm).update(bytes).digest(encoding);
 const json = bytes => JSON.parse(bytes.toString('utf8'));
@@ -135,16 +136,17 @@ export function verifyDevPackage(files, version) {
   assert.equal(manifest.dsh.client.platform, 'web');
   assert.deepEqual(manifest.exports, { '.': './index.js', './client': './client.js', './package.json': './package.json', './locale/*.json': './locale/*.json' });
   assert.equal(files.get('cordis.patch.yml').toString(), '- insert:\n    - id: workspace-plus\n      name: ' + DEV_NAME + '\n      config: {}\n');
-  for (const name of ['README.md', 'README.zh-CN.md', 'README.ru.md', 'DETAIL.md']) {
-    assert.ok(manifest.files.includes(name), 'Missing documentation: ' + name);
-  }
-  for (const language of ['en', 'ru']) {
-    const { meta } = json(files.get('locale/' + language + '.json'));
+  for (const { locale, readme, detail, heading } of DETAIL_DOCUMENTS) {
+    for (const name of [readme, detail]) assert.ok(manifest.files.includes(name), 'Missing documentation: ' + name);
+    const { meta } = json(files.get(locale));
     assert.equal(meta.title, DEV_TITLE);
-    assert.equal(meta.detail, 'DETAIL.md', 'Locale detail must name the root Markdown document');
+    assert.ok(typeof meta.description === 'string' && meta.description.trim(), 'Missing description: ' + locale);
+    if (locale === 'locale/en.json') assert.equal(meta.description, manifest.description);
+    else assert.notEqual(meta.description, manifest.description, 'Expected localized description: ' + locale);
+    assert.equal(meta.detail, detail, 'Locale detail must name the root Markdown document: ' + locale);
     assert.ok(files.has(meta.detail), 'Locale detail document must exist');
+    assert.deepEqual(files.get(detail), detailFromReadme(files.get(readme), heading), 'Detail must match the full README suffix byte for byte: ' + detail);
   }
-  assert.deepEqual(files.get('DETAIL.md'), detailFromReadme(files.get('README.md')), 'Detail must match the full README suffix byte for byte');
   const client = files.get('client.js').toString();
   let registration;
   runInNewContext(client, { window: { __ModuleLoader__: { load(value) {
@@ -249,10 +251,10 @@ export async function packDev({ sourceRoot = projectRoot, npmCli, temporaryParen
     }
     await writeFile(path.join(stage, 'package.json'), jsonBytes(manifest));
     await writeFile(path.join(stage, 'cordis.patch.yml'), '- insert:\n    - id: workspace-plus\n      name: ' + DEV_NAME + '\n      config: {}\n');
-    for (const language of ['en', 'ru']) {
-      const locale = json(snapshot.get('locale/' + language + '.json'));
-      locale.meta.title = DEV_TITLE;
-      await writeFile(path.join(stage, 'locale', language + '.json'), jsonBytes(locale));
+    for (const { locale } of DETAIL_DOCUMENTS) {
+      const metadata = json(snapshot.get(locale));
+      metadata.meta.title = DEV_TITLE;
+      await writeFile(path.join(stage, locale), jsonBytes(metadata));
     }
     let entry = snapshot.get('src/client.jsx').toString();
     entry = replaceOnce(entry, '<h2>Tinker</h2>', '<h2>' + DEV_TITLE + '</h2>');
@@ -260,8 +262,10 @@ export async function packDev({ sourceRoot = projectRoot, npmCli, temporaryParen
     await writeFile(path.join(stage, 'src/client.jsx'), entry);
     const build = await buildClient({ root: stage, moduleId: DEV_NAME });
     const expected = new Map(await Promise.all(PACKAGE_FILES.map(async name => [name, await regularFile(path.join(stage, name))])));
-    assert.deepEqual(expected.get('README.md'), snapshot.get('README.md'), 'Staged README must match the source snapshot byte for byte');
-    assert.deepEqual(expected.get('DETAIL.md'), detailFromReadme(snapshot.get('README.md')), 'Staged detail must derive from the source README snapshot');
+    for (const { readme, detail, heading } of DETAIL_DOCUMENTS) {
+      assert.deepEqual(expected.get(readme), snapshot.get(readme), 'Staged README must match the source snapshot byte for byte: ' + readme);
+      assert.deepEqual(expected.get(detail), detailFromReadme(snapshot.get(readme), heading), 'Staged detail must derive from the source README snapshot: ' + detail);
+    }
     verifyDevPackage(expected, version);
     const packed = path.join(temporary, 'packed');
     await mkdir(packed);

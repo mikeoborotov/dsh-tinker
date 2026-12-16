@@ -6,7 +6,7 @@ let fixture;
 test.beforeAll(async()=>{fixture=await buildFixture();});
 const words={
  en:{title:'Workspace appearance',preview:'Preview in workspace list',type:'Select icon type',color:'Select icon color',icon:'Select icon',emoji:'Select emoji',paste:'Or paste your emoji',upload:'Upload image',modes:['Icon','Emoji','Image'],category:'Emoji category',search:'Search emoji',all:'All categories',cancel:'Cancel',save:'Save',close:'Close',reset:'Restore default'},
- ru:{title:'Оформление Workspace',preview:'Превью в списке Workspace',type:'Выберите тип иконки',color:'Выберите цвет иконки',icon:'Выберите иконку',emoji:'Выберите эмодзи',paste:'Или вставьте свой эмодзи',upload:'Загрузите изображение',modes:['Иконка','Emoji','Изображение'],category:'Категория emoji',search:'Поиск emoji',all:'Все категории',cancel:'Отмена',save:'Сохранить',close:'Закрыть',reset:'Восстановить по умолчанию'},
+ ru:{title:'Значок рабочего пространства',preview:'Вид на боковой панели',type:'Выберите тип значка',color:'Выберите цвет значка',icon:'Выберите значок',emoji:'Выберите эмодзи',paste:'Или вставьте свой эмодзи',upload:'Загрузите изображение',modes:['Значок','Эмодзи','Изображение'],category:'Категория эмодзи',search:'Поиск эмодзи',all:'Все категории',cancel:'Отмена',save:'Сохранить',close:'Закрыть',reset:'Восстановить по умолчанию'},
 };
 const pageErrors=new WeakMap();
 test.beforeEach(({page})=>{const errors=[];pageErrors.set(page,errors);page.on('pageerror',error=>errors.push(error.message));});
@@ -17,7 +17,7 @@ async function setup(page,{language='en',dark=true,viewport={width:1280,height:9
  await page.goto('http://fixture.test/');await page.addStyleTag({content:fixture.css});
  if(dark)await page.evaluate(()=>document.body.setAttribute('data-ds-dark-theme',''));
  await page.addScriptTag({content:fixture.js});await page.evaluate(({language,longName})=>{window.fixture.mount();window.fixture.setLanguage(language);if(longName)window.fixture.setWorkspaces([{workspaceId:'w1',title:'A protected workspace name '.repeat(18),sessionIds:['s1']}]);},{language,longName});
- await page.evaluate(()=>window.fixture.openWorkspaceMenu());await page.getByRole('menuitem',{name:/^(Appearance|Оформление)$/}).click();await expect(page.getByRole('dialog')).toBeVisible();
+ await page.evaluate(()=>window.fixture.openWorkspaceMenu());await page.getByRole('menuitem',{name:language==='ru'?'Изменить значок':'Appearance',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();
 }
 const category=(page,language='en')=>page.getByRole('button',{name:words[language].category,exact:true});
 const menu=page=>page.locator('.wsp-emoji-category-menu');
@@ -131,7 +131,7 @@ test('B late input composition ArrowDown is guarded once before category opening
 
 test('B category dismisses on kind, locale, reset, editor scroll and workspace removal without losing drafts',async({page})=>{
  await setup(page);await mode(page,1);await page.getByRole('searchbox',{name:'Search emoji',exact:true}).fill('rocket');await page.locator('#wsp-emoji').fill('🏠');await category(page).click();await page.evaluate(()=>window.fixture.setLanguage('ru'));await expect(menu(page)).toHaveCount(0);
- await category(page,'ru').click();await mode(page,0,'ru');await expect(menu(page)).toHaveCount(0);await mode(page,1,'ru');await expect(page.getByRole('searchbox',{name:'Поиск emoji',exact:true})).toHaveValue('rocket');await expect(page.locator('#wsp-emoji')).toHaveValue('🏠');
+ await category(page,'ru').click();await mode(page,0,'ru');await expect(menu(page)).toHaveCount(0);await mode(page,1,'ru');await expect(page.getByRole('searchbox',{name:'Поиск эмодзи',exact:true})).toHaveValue('rocket');await expect(page.locator('#wsp-emoji')).toHaveValue('🏠');
  await category(page,'ru').click();await page.getByRole('button',{name:words.ru.reset,exact:true}).click();await expect(menu(page)).toHaveCount(0);await expect(page.getByRole('button',{name:words.ru.reset,exact:true})).toBeFocused();
  await page.setViewportSize({width:800,height:360});await category(page,'ru').click();await page.locator('.wsp-appearance-editor').evaluate(node=>{node.scrollTop=node.scrollHeight;});await expect(menu(page)).toHaveCount(0);
  await category(page,'ru').click();await page.evaluate(()=>window.fixture.setWorkspaces([]));await expect(page.getByRole('dialog')).toHaveCount(0);await expect(menu(page)).toHaveCount(0);await expect(page.locator('[data-menu-backing]')).toHaveCount(0);

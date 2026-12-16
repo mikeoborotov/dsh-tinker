@@ -36,10 +36,10 @@ async function setup(page,options={}) {
 }
 async function menu(page,language='en') {
   await trigger(page).first().click();
-  await expect(page.getByRole('menuitem',{name:language==='en'?'Appearance':'Оформление',exact:true})).toBeVisible();
+  await expect(page.getByRole('menuitem',{name:language==='en'?'Appearance':'Имя и аватар',exact:true})).toBeVisible();
 }
 async function open(page,language='en') {
-  await menu(page,language);await page.getByRole('menuitem',{name:language==='en'?'Appearance':'Оформление',exact:true}).click();
+  await menu(page,language);await page.getByRole('menuitem',{name:language==='en'?'Appearance':'Имя и аватар',exact:true}).click();
   await expect(dialog(page)).toBeVisible();await expect(dialog(page)).toHaveAccessibleName(language==='en'?'DeepSeek Harness profile appearance':'Оформление профиля DeepSeek Harness');await expect(page.getByRole('menu')).toHaveCount(0);
 }
 async function save(page,name,language='en') { await input(page,language).fill(name);await dialog(page).getByRole('button',{name:language==='en'?'Save':'Сохранить',exact:true}).click();await expect(dialog(page)).toHaveCount(0); }
@@ -270,10 +270,37 @@ test('pending native close cannot reopen H after disable or plugin disposal',asy
   await expect(page.getByRole('menu')).toHaveCount(0);await expect(dialog(page)).toHaveCount(0);expect((await page.evaluate(()=>window.profileFixture.counters())).signout).toBe(0);
 });
 
+test('Chinese profile action is distinct from Settings and the open editor retranslates its error without losing the draft', async ({ page }) => {
+  await setup(page); await menu(page);
+  await page.evaluate(() => window.profileFixture.language('zh'));
+  await expect(page.getByRole('menuitem')).toHaveText(['设置Ctrl+,', '自定义昵称和头像', '意见反馈', '退出登录']);
+  await page.getByRole('menuitem', { name: '自定义昵称和头像', exact: true }).click();
+  const editor = dialog(page), field = editor.getByRole('textbox'), error = editor.getByRole('alert');
+  await expect(editor).toHaveAccessibleName('本地昵称和头像');
+  await expect(field).toHaveAccessibleName('昵称');
+  await expect(field).toHaveAttribute('placeholder', '昵称');
+  await expect(editor.locator('.wsp-profile-portrait')).toHaveAccessibleName('选择头像');
+  await field.fill('本地草稿');
+  await editor.locator('input[type="file"]').setInputFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') });
+  const imageError = '请选择 PNG、JPEG、WebP、GIF 或 AVIF 格式的图片。';
+  await expect(error).toHaveText(imageError);
+  await expect(field).toHaveAccessibleDescription(imageError);
+  await page.evaluate(() => window.profileFixture.language('ru'));
+  await expect(field).toHaveAccessibleName('Имя профиля');
+  await expect(error).toHaveText('Выберите изображение PNG, JPEG, WebP, GIF или AVIF.');
+  await expect(field).toHaveValue('本地草稿');
+  await page.evaluate(() => window.profileFixture.language('en'));
+  await expect(input(page)).toHaveValue('本地草稿');
+  await expect(field).toHaveAccessibleDescription('Choose a PNG, JPEG, WebP, GIF or AVIF image.');
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+  expect(await storage(page)).toBeNull();
+  expect(await page.evaluate(() => window.profileFixture.counters())).toEqual({ settings: 0, feedback: 0, signout: 0, signin: 0 });
+});
+
 test('RU native/menu translation updates while open and settings contains one toggle only',async({page})=>{
   await setup(page);await menu(page);await page.evaluate(()=>window.profileFixture.language('ru'));
-  await expect(page.getByRole('menuitem')).toHaveText(['НастройкиCtrl+,','Оформление','Обратная связь','Выйти']);
-  await page.getByRole('menuitem',{name:'Оформление',exact:true}).click();await expect(input(page,'ru')).toBeVisible();await expect(input(page,'ru')).toHaveAttribute('placeholder','Имя профиля');await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitem')).toHaveText(['НастройкиCtrl+,','Имя и аватар','Обратная связь','Выйти']);
+  await page.getByRole('menuitem',{name:'Имя и аватар',exact:true}).click();await expect(input(page,'ru')).toBeVisible();await expect(input(page,'ru')).toHaveAttribute('placeholder','Имя профиля');await page.keyboard.press('Escape');
   await menu(page,'ru');await page.getByRole('menuitem',{name:'Настройки',exact:false}).click();await expect(page.locator('#settings [role="switch"]')).toHaveCount(6);await expect(page.locator('#settings [data-wsp-profile-menu]')).toHaveCount(0);
 });
 

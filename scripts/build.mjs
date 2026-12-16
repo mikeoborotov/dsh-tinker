@@ -5,15 +5,55 @@ import { fileURLToPath } from 'node:url';
 import { writeDetailDocument } from './readme.mjs';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
-const icons = ['folder','code','terminal','server','database','network','cloud','cpu','bot','wrench','settings','shield','lock','key-round','home','briefcase','building-2','rocket','flask-conical','book-open','notebook','file-text','chart-no-axes-combined','wallet','calendar','mail','globe','layers','package','box','palette','image','music','video','coffee','star'];
-const ru = ['Папка','Код','Терминал','Сервер','База данных','Сеть','Облако','Процессор','Агент','Инструменты','Настройки','Защита','Замок','Ключ','Дом','Работа','Компания','Ракета','Исследование','Книга','Блокнот','Документ','График','Финансы','Календарь','Почта','Интернет','Слои','Пакет','Коробка','Палитра','Изображение','Музыка','Видео','Кофе','Звезда'];
+const icons = [
+  ['folder', 'Папка', '文件夹'],
+  ['code', 'Код', '代码'],
+  ['terminal', 'Терминал', '终端'],
+  ['server', 'Сервер', '服务器'],
+  ['database', 'База данных', '数据库'],
+  ['network', 'Сеть', '网络'],
+  ['cloud', 'Облако', '云'],
+  ['cpu', 'Процессор', '处理器'],
+  ['bot', 'Робот', '机器人', 'агент 智能体'],
+  ['wrench', 'Гаечный ключ', '扳手', 'инструменты 工具'],
+  ['settings', 'Шестерёнка', '齿轮', 'настройки 设置'],
+  ['shield', 'Щит', '盾牌', 'защита 安全'],
+  ['lock', 'Замок', '锁'],
+  ['key-round', 'Ключ', '钥匙'],
+  ['home', 'Дом', '房屋'],
+  ['briefcase', 'Портфель', '公文包', 'работа 工作'],
+  ['building-2', 'Здание', '办公楼', 'компания 公司'],
+  ['rocket', 'Ракета', '火箭'],
+  ['flask-conical', 'Колба', '锥形瓶', 'исследование 实验'],
+  ['book-open', 'Книга', '书本'],
+  ['notebook', 'Блокнот', '笔记本'],
+  ['file-text', 'Документ', '文档'],
+  ['chart-no-axes-combined', 'График', '图表'],
+  ['wallet', 'Кошелёк', '钱包', 'финансы 财务'],
+  ['calendar', 'Календарь', '日历'],
+  ['mail', 'Почта', '邮件'],
+  ['globe', 'Глобус', '地球仪', 'интернет 互联网'],
+  ['layers', 'Слои', '图层'],
+  ['package', 'Пакет', '包裹'],
+  ['box', 'Коробка', '盒子'],
+  ['palette', 'Палитра', '调色板'],
+  ['image', 'Пейзаж', '风景画', 'изображение 图片'],
+  ['music', 'Музыка', '音乐'],
+  ['video', 'Видео', '视频'],
+  ['coffee', 'Кофе', '咖啡'],
+  ['star', 'Звезда', '星星'],
+];
 
 // All generated files belong to root. Dev packaging supplies an isolated source snapshot.
 export async function buildClient({ root = projectRoot, moduleId = 'dsh-tinker' } = {}) {
   root = path.resolve(root);
   await writeDetailDocument(root);
   const lucideRoot = path.join(projectRoot, 'node_modules/lucide-static');
-  const rows = await Promise.all(icons.map(async (id, i) => ({ id, ru: ru[i], en: id.replaceAll('-', ' '), svg: (await readFile(path.join(lucideRoot, 'icons', id + '.svg'), 'utf8')).replace(/<\?xml[^>]*>/g, '').replace(/<!--[^]*?-->/g, '').trim() })));
+  const rows = await Promise.all(icons.map(async ([id, ru, zh, keywords]) => {
+    const raw = await readFile(path.join(lucideRoot, 'icons', id + '.svg'), 'utf8');
+    const svg = raw.replace(/<\?xml[^>]*>/g, '').replace(/<!--[^]*?-->/g, '').trim();
+    return { id, ru, zh, en: id.replaceAll('-', ' '), keywords, svg };
+  }));
   await mkdir(path.join(root, 'src'), { recursive: true });
   await mkdir(path.join(root, 'dist'), { recursive: true });
   await writeFile(path.join(root, 'src/workspace-icons.json'), JSON.stringify(rows));

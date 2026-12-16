@@ -23,7 +23,7 @@ async function mount(page, platform = 'web', variant = 'direct') {
   await page.addStyleTag({ content: fixture.css });
   await page.addScriptTag({ content: fixture.js });
   await page.evaluate(() => window.sidebarFixture.mount());
-  const setting = page.getByRole('switch', { name: 'Hide Deepseek Harness logo' });
+  const setting = page.getByRole('switch', { name: 'Hide DeepSeek Harness logo', exact: true });
   await setting.click();
   await expect(page.locator('[data-native-official]')).toBeVisible();
   await page.locator(logo).evaluate((row, variant) => {

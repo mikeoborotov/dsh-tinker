@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { detailFromReadme, writeDetailDocument } from '../scripts/readme.mjs';
@@ -8,7 +8,12 @@ import { detailFromReadme, writeDetailDocument } from '../scripts/readme.mjs';
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const read = name => readFile(path.join(projectRoot, name));
 const readmes = { English: 'README.md', 中文: 'README.zh-CN.md', Русский: 'README.ru.md' };
-const expectedFiles = ['DETAIL.md', 'LICENSE', ...Object.values(readmes), 'THIRD_PARTY_NOTICES.md', 'client.js', 'cordis.patch.yml', 'icon.svg', 'index.js', 'locale/en.json', 'locale/ru.json', 'package.json'];
+const documents = [
+  { language: 'en', readme: readmes.English, detail: 'DETAIL.md', heading: 'Features' },
+  { language: 'ru', readme: readmes.Русский, detail: 'DETAIL.ru.md', heading: 'Возможности' },
+  { language: 'zh', readme: readmes.中文, detail: 'DETAIL.zh-CN.md', heading: '功能' },
+];
+const expectedFiles = [...documents.map(doc => doc.detail), 'LICENSE', ...Object.values(readmes), 'THIRD_PARTY_NOTICES.md', 'client.js', 'cordis.patch.yml', 'icon.svg', 'index.js', 'locale/en.json', 'locale/ru.json', 'locale/zh.json', 'package.json'];
 
 test('README translations link to one another and share the original images and release links', async () => {
   const targets = text => [...text.matchAll(/\]\(([^\s)]+)/g)].map(m => m[1]).filter(href => !href.startsWith('README.'));
@@ -84,6 +89,16 @@ test('missing or non-H2 Features headings fail without a fallback', () => {
 test('multiple real Features headings are ambiguous even after another section', () => {
   for (const text of ['## Features\nFirst.\n## Features\nSecond.\n', '## Features\n\n## License\n\n   ## Features ##\n']) {
     assert.throws(() => detailFromReadme(Buffer.from(text)), /exactly one H2 Features.*found 2/);
+  }
+});
+
+test('translated headings must occur exactly once outside code, without an English fallback', () => {
+  for (const heading of ['Возможности', '功能']) {
+    const prefix = '## Features\r\n```md\r\n## ' + heading + '\r\n```\r\n';
+    const suffix = '## ' + heading + ' ##\r\n\n[MIT](LICENSE)\r\n';
+    assert.throws(() => detailFromReadme(Buffer.from(prefix), heading), /exactly one H2 .*found 0/);
+    assert.throws(() => detailFromReadme(Buffer.from(prefix + suffix + suffix), heading), /exactly one H2 .*found 2/);
+    assert.deepEqual(detailFromReadme(Buffer.from(prefix + suffix), heading), Buffer.from(suffix));
   }
 });
 
@@ -164,11 +179,15 @@ test('chat flags are distinct from native read status across package and UI desc
   assert.ok(readme.includes(manifest.description));
   assert.match(readme, /\*\*Flag for later\*\*/);
   assert.doesNotMatch(readme, /unread reminder/i);
-  for (const language of ['en', 'ru']) {
+  for (const { language, detail } of documents) {
     const { meta } = JSON.parse(await read('locale/' + language + '.json'));
     assert.equal(meta.title, 'Tinker');
-    assert.equal(meta.description, manifest.description);
-    assert.equal(meta.detail, 'DETAIL.md');
+    if (language === 'en') assert.equal(meta.description, manifest.description);
+    else {
+      assert.notEqual(meta.description, manifest.description);
+      assert.match(meta.description, language === 'ru' ? /\p{Script=Cyrillic}/u : /\p{Script=Han}/u);
+    }
+    assert.equal(meta.detail, detail);
     assert.equal(path.posix.dirname(meta.detail), '.', 'Root detail keeps LICENSE and notice links relative to the package root');
     assert.ok(!meta.detail.includes('\\') && !/^[A-Za-z][A-Za-z\d+.-]*:/.test(meta.detail));
     assert.ok(meta.detail.split('/').every(segment => segment && segment !== '.' && segment !== '..'));
@@ -189,7 +208,8 @@ test('all eleven screenshots in the detail document are local PNGs packaged with
     assert.equal((await read(name)).subarray(0, 8).toString('hex'), '89504e470d0a1a0a', name);
   }
   const manifest = JSON.parse(await read('package.json'));
-  const files = manifest.files.flatMap(name => name === 'locale' ? ['locale/en.json', 'locale/ru.json'] : [name]);
+  const locales = (await readdir(path.join(projectRoot, 'locale'))).map(name => 'locale/' + name);
+  const files = manifest.files.flatMap(name => name === 'locale' ? locales : [name]);
   assert.deepEqual([...files, 'package.json'].sort(), [...expectedFiles, ...paths].sort());
 });
 
@@ -198,13 +218,15 @@ test('the executing documentation helper participates in the dev snapshot', asyn
   assert.match(source, /for \(const name of \['scripts\/build\.mjs', 'scripts\/pack-dev\.mjs', 'scripts\/readme\.mjs'\]\) files\.set/);
 });
 
-test('current README yields a Features suffix with root-relative license and notices intact', async () => {
-  const readme = await read('README.md');
-  const detail = detailFromReadme(readme);
-  assert.deepEqual(await read('DETAIL.md'), detail);
-  assert.match(detail.toString(), /^## Features\r?\n/);
-  assert.ok(detail.length < readme.length);
-  assert.deepEqual(detail, readme.subarray(readme.length - detail.length));
-  assert.match(detail.toString(), /\[MIT\]\(LICENSE\)/);
-  assert.match(detail.toString(), /\[THIRD_PARTY_NOTICES\.md\]\(THIRD_PARTY_NOTICES\.md\)/);
+test('each current README yields its exact Features suffix with root-relative license and notices intact', async () => {
+  for (const doc of documents) {
+    const readme = await read(doc.readme);
+    const detail = detailFromReadme(readme, doc.heading);
+    assert.deepEqual(await read(doc.detail), detail, doc.detail);
+    assert.equal(detail.toString().split(/\r?\n/, 1)[0], '## ' + doc.heading);
+    assert.ok(detail.length < readme.length);
+    assert.deepEqual(detail, readme.subarray(readme.length - detail.length));
+    assert.match(detail.toString(), /\[MIT\]\(LICENSE\)/);
+    assert.match(detail.toString(), /\[THIRD_PARTY_NOTICES\.md\]\(THIRD_PARTY_NOTICES\.md\)/);
+  }
 });

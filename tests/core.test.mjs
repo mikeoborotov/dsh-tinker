@@ -57,6 +57,7 @@ for (const failAt of [LEGACY_BACKUP_KEY, STORAGE_KEY]) test(`migration failure a
   storage.setItem = (key, value) => { if (key === failAt) throw new Error('quota'); set(key, value); };
   const p = createPreferences(storage, ids);
   assert.match(p.getSnapshot().error, /could not be migrated: quota/);
+  assert.equal(p.getSnapshot().errorKey, 'migrationFailed');
   assert.equal(p.getSnapshot().features.composer, false);
   assert.equal(p.appearance('one'), undefined); assert.equal(storage.getItem(STORAGE_KEY), raw); assert.equal(p.backup(), raw);
   assert.throws(() => p.save('new', emoji)); assert.throws(() => p.toggle('sessions', false));
@@ -67,6 +68,7 @@ test('migration refuses to overwrite a different original recovery copy', () => 
   const storage = memory(), raw = legacy(storage); storage.setItem(LEGACY_BACKUP_KEY, 'older original');
   const p = createPreferences(storage, ids);
   assert.match(p.getSnapshot().error, /different pre-upgrade recovery copy/);
+  assert.equal(p.getSnapshot().errorKey, 'migrationConflict');
   assert.equal(storage.getItem(STORAGE_KEY), raw); assert.equal(storage.getItem(LEGACY_BACKUP_KEY), 'older original');
 });
 
@@ -75,6 +77,7 @@ test('expanded v1 images above 2 MB fail without modifying original storage or b
   const raw = legacy(storage, { shared: largeImage }, Object.fromEntries(Array.from({ length: 24 }, (_, i) => ['workspace' + i, 'shared'])));
   const p = createPreferences(storage, ids);
   assert.match(p.getSnapshot().error, /Settings exceed 2 MB/); assert.equal(p.appearance('workspace0'), undefined);
+  assert.equal(p.getSnapshot().errorKey, 'settingsSize');
   assert.equal(storage.getItem(STORAGE_KEY), raw); assert.equal(storage.getItem(LEGACY_BACKUP_KEY), null);
 });
 

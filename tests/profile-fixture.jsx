@@ -15,6 +15,7 @@ import { useStore } from '../src/use-store.js';
 
 const nativeCopy = {
   en: { menu:'Account menu', settings:'Settings', contact:'Feedback', signout:'Sign out', signin:'Sign in', more:'More', generic:'Signed in to DeepSeek' },
+  zh: { menu:'账号菜单', settings:'设置', contact:'意见反馈', signout:'退出登录', signin:'登录', more:'更多', generic:'已登录 DeepSeek' },
   ru: { menu:'Меню аккаунта', settings:'Настройки', contact:'Обратная связь', signout:'Выйти', signin:'Войти', more:'Ещё', generic:'Вошёл в DeepSeek' },
 };
 const state = createStore({ language:'en', wide:true, signedIn:true, name:'Native Alice', image:null, generic:false, known:true, mounted:true, duplicate:false, menuKind:'native', competing:false, remount:0, menuRemount:0, delayClose:0, busy:false, settingsOpen:false });

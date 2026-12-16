@@ -68,7 +68,7 @@ test('localized Archive and Finder keep native nodes and callbacks on disposal',
   await open(page, { lang: 'ru', reveal: 'menu.finder' });
   await page.clock.runFor(64);
   expect(await page.getByRole('menuitem').allTextContents()).toEqual([
-    'Переименовать', 'Оформление', 'Показать в Finder', 'Архивировать все сеансы', 'Удалить рабочую область',
+    'Переименовать', 'Изменить значок', 'Показать в Finder', 'Архивировать все сеансы', 'Удалить рабочую область',
   ]);
   await page.evaluate(() => window.archiveMenu.dispose());
   await expect(page.locator('[data-wsp-menu], [data-wsp-menu-wrapper]')).toHaveCount(0);

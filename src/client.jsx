@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives';
-import { createPreferences, createStore } from './store.js';
+import { createPreferences, createStore, storageErrorKey } from './store.js';
 import { ICON_IDS } from './icons.js';
 import { createDOMAdapter, attachComposerIcon } from './adapters.js';
 import { nativeWorkspaceMenuLabels } from './appearance-menu.js';
@@ -10,7 +10,7 @@ import { CSS } from './styles.js';
 import { dictionaries } from './locales.js';
 import { AppearanceDialog } from './appearance-dialog.jsx';
 import { useStore } from './use-store.js';
-import { createUnreadStore, observeSessionOpenings, UNREAD_STORAGE_KEY, UNREAD_CHANGE_EVENT } from './unread.js';
+import { createUnreadStore, flagFailure, observeSessionOpenings, UNREAD_STORAGE_KEY, UNREAD_CHANGE_EVENT } from './unread.js';
 import { registerSidebarFeatures, SESSION_ACTION_CSS } from './session-actions.jsx';
 import { BRANDING_CSS } from './sidebar-branding.js';
 import { createProfilePreferences, PROFILE_STORAGE_KEY } from './profile-store.js';
@@ -50,7 +50,10 @@ function Settings({ prefs, profilePrefs, reminders, t }) {
     setActiveTab(tabs[next]);
     tabRefs.current[next]?.focus();
   }
-  async function safe(fn) { try { await fn(); setError(''); } catch (e) { setError(String(e.code ?? '').startsWith('profile') ? t(e.code) : e.message); } }
+  async function safe(fn, fallback) {
+    try { await fn(); setError(''); }
+    catch (e) { setError(String(e.code ?? '').startsWith('profile') ? e.code : storageErrorKey(e, fallback)); }
+  }
   const feature = key => <SettingsFeature key={key} label={t(key)} description={t(key + 'Description')} checked={state.features[key]} onChange={next => safe(() => prefs.toggle(key, next))} />;
   return <section className="wsp-panel">
     <h2>Tinker</h2>
@@ -59,8 +62,8 @@ function Settings({ prefs, profilePrefs, reminders, t }) {
         id={`${tabsId}-${tab}-tab`} aria-controls={`${tabsId}-${tab}-panel`} aria-selected={activeTab === tab} tabIndex={activeTab === tab ? 0 : -1}
         onClick={() => setActiveTab(tab)} onKeyDown={event => onTabKeyDown(event, index)}>{t(tab + 'Tab')}</button>)}
     </div>
-    {(state.error || error) && <div role="alert" className="wsp-error">{error || state.error}</div>}
-    {(unreadState.error || unreadState.lastError) && <div role="alert" className="wsp-error">{t('unreadRecovery')} {unreadState.error || unreadState.lastError}</div>}
+    {(state.error || error) && <div role="alert" className="wsp-error">{t(error || state.errorKey)}</div>}
+    {(unreadState.error || unreadState.lastError) && <div role="alert" className="wsp-error">{flagFailure(t, unreadState)}</div>}
     <div className="wsp-settings-tabpanel" role="tabpanel" id={`${tabsId}-features-panel`} aria-labelledby={`${tabsId}-features-tab`} hidden={activeTab !== 'features'} tabIndex={0}>
       <section className="wsp-settings-group">
         <h3>{t('settingsAppearance')}</h3><div className="wsp-settings-card">
@@ -77,15 +80,15 @@ function Settings({ prefs, profilePrefs, reminders, t }) {
       <section className="wsp-settings-recovery">
         <h3>{t('recoveryTitle')}</h3>
         <p>{t('recoveryHint')}</p><p>{t('recoveryScope')}</p><p>{t('recoverySource')}</p>
-        {(state.error || state.recoveryAvailable) ? <div className="wsp-row"><Button size="sm" variant="outline" onClick={() => safe(() => download(prefs.backup(), 'tinker-recovery.json'))}>{t('backup')}</Button>
+        {(state.error || state.recoveryAvailable) ? <div className="wsp-row"><Button size="sm" variant="outline" onClick={() => safe(() => download(prefs.backup(), 'tinker-recovery.json'), 'backupFailed')}>{t('backup')}</Button>
           {state.error && <><Button size="sm" onClick={() => safe(() => prefs.retry())}>{t('retry')}</Button><Button size="sm" onClick={() => safe(() => { if (window.confirm(t('resetConfirm'))) prefs.resetAll(); })}>{t('resetAll')}</Button></>}
         </div> : <p>{t('recoveryEmpty')}</p>}
       </section>
       {(unreadState.error || unreadState.lastError) && <section className="wsp-settings-unread-recovery" aria-labelledby={`${tabsId}-unread-recovery-title`}>
         <h3 id={`${tabsId}-unread-recovery-title`}>{t('unreadRecoveryTitle')}</h3>
-        <div className="wsp-row"><Button size="sm" variant="outline" onClick={() => safe(() => download(reminders.backup(), 'tinker-unread-recovery.json'))}>{t('backup')}</Button>
-          <Button size="sm" onClick={() => safe(() => reminders.refresh())}>{t('retry')}</Button>
-          <Button size="sm" onClick={() => safe(() => { if (window.confirm(t('unreadResetConfirm'))) return reminders.resetAll(); })}>{t('resetAll')}</Button></div>
+        <div className="wsp-row"><Button size="sm" variant="outline" onClick={() => safe(() => download(reminders.backup(), 'tinker-unread-recovery.json'), 'backupFailed')}>{t('backup')}</Button>
+          <Button size="sm" onClick={() => safe(() => reminders.refresh())}>{t('retryFlags')}</Button>
+          <Button size="sm" onClick={() => safe(() => { if (window.confirm(t('unreadResetConfirm'))) return reminders.resetAll(); }, 'unreadFailed')}>{t('resetFlags')}</Button></div>
       </section>}
     </div>
   </section>;

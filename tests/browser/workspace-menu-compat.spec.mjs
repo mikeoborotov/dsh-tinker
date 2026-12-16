@@ -159,7 +159,7 @@ test('native keyboard, cancel, workspace id and reopen remain correct', async ({
 test('locale and known reordered native contributions keep native order around semantic Rename', async ({ page }) => {
   await mount(page, { lang: 'ru', reordered: true, finder: true });
   await open(page);
-  await expect(page.getByRole('menuitem')).toHaveText(['Удалить рабочую область', 'Переименовать', 'Оформление', 'Показать в Finder']);
+  await expect(page.getByRole('menuitem')).toHaveText(['Удалить рабочую область', 'Переименовать', 'Изменить значок', 'Показать в Finder']);
 });
 
 test('terminal Rename without a following native sibling retains the existing safe Delete fallback', async ({ page }) => {
@@ -234,7 +234,7 @@ test('activation rechecks a workspace removed before the next observer frame', a
 test('legacy native namespace works when optional reveal namespace is unavailable', async ({ page }) => {
   await mount(page, { variant: 'legacy', lang: 'ru', missingRevealNamespace: true });
   await open(page);
-  await expect(page.getByRole('menuitem')).toHaveText(['Переименовать', 'Оформление', 'Удалить рабочую область']);
+  await expect(page.getByRole('menuitem')).toHaveText(['Переименовать', 'Изменить значок', 'Удалить рабочую область']);
 });
 
 test('known async contributions retain native identity; unknown late contributions remove only our row', async ({ page }) => {

@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Button, Menu, IconChevronDownOutlineRegular, IconFolderCloseRegular, observeComposition } from '@deepseek-ai/dsh-client-ui-primitives';
 import { ICONS, ICON_IDS, PALETTE, fillAppearance } from './icons.js';
-import { validateAppearance } from './store.js';
+import { storageErrorKey, validateAppearance } from './store.js';
 import { useStore } from './use-store.js';
 import { EMOJI_GROUPS, normalizeSearch, searchEmoji } from './emoji-catalog.js';
 import { IMAGE_ACCEPT, imageData } from './image-upload.js';
@@ -51,9 +51,10 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
   const colorTrigger = useRef(null), colorDialog = useRef(null), colorBaseline = useRef(null);
   const [dragging, setDragging] = useState(false);
   const uploadGeneration = useRef(0), dragDepth = useRef(0), uploadInput = useRef(null), compositionObserver = useRef(null);
-  const language = String(lang ?? t('language')), russian = language.startsWith('ru'), targetAvailable = Boolean(workspace);
+  const language = String(lang ?? t('language')), targetAvailable = Boolean(workspace);
+  const catalogLanguage = t('language'); // Follow the resolved dictionary, including the host's fallback chain.
   categoryState.current = { open: categoryOpen, kind, language, targetId: target.id, available: targetAvailable };
-  const categoryItems = [{ id: 'all', label: t('allEmoji') }, ...EMOJI_GROUPS.map(group => ({ id: group.id, label: russian ? group.ru : group.en }))];
+  const categoryItems = [{ id: 'all', label: t('allEmoji') }, ...EMOJI_GROUPS.map(group => ({ id: group.id, label: group[catalogLanguage] ?? group.en }))];
   function measureCategoryWidth() {
     const width = categoryTrigger.current?.getBoundingClientRect().width;
     if (Number.isFinite(width) && width > 0) setCategoryWidth(width);
@@ -144,23 +145,28 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
   }, [categoryOpen, kind, language, target.id, targetAvailable]);
   const matchingIcons = useMemo(() => {
     const terms = normalizeSearch(iconQuery).split(' ').filter(Boolean);
-    return ICONS.filter(icon => terms.every(term => normalizeSearch(`${icon.id} ${icon.en} ${icon.ru}`).includes(term)));
+    return ICONS.filter(icon => {
+      const text = normalizeSearch([icon.id, icon.en, icon.ru, icon.zh, icon.keywords].join(' '));
+      return terms.every(term => text.includes(term));
+    });
   }, [iconQuery]);
   const matchingEmoji = useMemo(() => searchEmoji(emojiQuery, emojiGroup), [emojiQuery, emojiGroup]);
   let valid = true;
   if (!restoring) try { validateAppearance(appearance, ICON_IDS); } catch { valid = false; }
   const canSave = !loading && valid;
-  function run(fn) { try { fn(); close(); } catch (reason) { setError(reason.message); } }
+  function run(fn) { try { fn(); close(); } catch (reason) { setError(storageErrorKey(reason)); } }
   const save = () => { if (canSave) run(() => restoring ? prefs.resetWorkspace(target.id) : prefs.save(target.id, appearance)); };
   async function upload(files) {
     if (!files?.length) return;
     const generation = ++uploadGeneration.current; setRestoring(false); setDragging(false); dragDepth.current = 0;
-    if (files.length !== 1) { setLoading(false); setError(t('imageOneFile')); return; }
+    if (files.length !== 1) { setLoading(false); setError('imageOneFile'); return; }
     setLoading(true); setError('');
     try {
       const data = await imageData(files[0]);
       if (generation === uploadGeneration.current) setAppearance({ kind: 'image', data });
-    } catch (reason) { if (generation === uploadGeneration.current) setError(t(reason.message) ?? reason.message); }
+    } catch (reason) {
+      if (generation === uploadGeneration.current) setError(['imageType', 'imageSize', 'imageFileSize'].includes(reason.message) ? reason.message : 'imageDecode');
+    }
     finally { if (generation === uploadGeneration.current) setLoading(false); }
   }
   return <Modal open title={t('changeAppearance')} closeLabel={t('close')} onClose={close}
@@ -250,8 +256,8 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
               </Button>} />
           </div>
           <div className="wsp-choice-grid wsp-emoji-grid" role="group" aria-label={t('emojiCatalog')}>
-            {matchingEmoji.slice(0, emojiLimit).map(item => <Button key={item.emoji} className="wsp-choice wsp-emoji-choice" title={russian ? item.ru : item.en}
-              aria-label={russian ? item.ru : item.en} aria-pressed={appearance.emoji === item.emoji} onClick={() => setAppearance({ kind: 'emoji', emoji: item.emoji })}>{item.emoji}</Button>)}
+            {matchingEmoji.slice(0, emojiLimit).map(item => <Button key={item.emoji} className="wsp-choice wsp-emoji-choice" title={item[catalogLanguage] ?? item.en}
+              aria-label={item[catalogLanguage] ?? item.en} aria-pressed={appearance.emoji === item.emoji} onClick={() => setAppearance({ kind: 'emoji', emoji: item.emoji })}>{item.emoji}</Button>)}
           </div>
           {matchingEmoji.length === 0 ? <p className="wsp-help" role="status">{t('noResults')}</p> : <div className="wsp-results-row">
             <span className="wsp-help">{Math.min(emojiLimit, matchingEmoji.length)} / {matchingEmoji.length}</span>
@@ -267,7 +273,7 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
             onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = hasFiles(event) ? 'copy' : 'none'; }}
             onDragLeave={event => { if (hasFiles(event)) { dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false); } }}
             onDrop={event => { event.preventDefault(); event.stopPropagation(); setDragging(false); dragDepth.current = 0;
-              if (event.dataTransfer.files.length) upload(event.dataTransfer.files); else { uploadGeneration.current++; setLoading(false); setError(t('imageDropFiles')); }
+              if (event.dataTransfer.files.length) upload(event.dataTransfer.files); else { uploadGeneration.current++; setLoading(false); setError('imageDropFiles'); }
             }}>
             <span className="wsp-drop-title">{t('dropImage')}</span>
             <span className="wsp-help">{t('orChooseImage')}</span>
@@ -277,7 +283,7 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
             <span className="wsp-help">{t('imageHint')}</span>
           </div>
         </div>}
-        {error && <div role="alert" className="wsp-error">{error}</div>}
+        {error && <div role="alert" className="wsp-error">{t(error)}</div>}
       </div>
     </div>
   </Modal>;

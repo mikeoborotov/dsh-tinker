@@ -75,6 +75,6 @@ window.sidebarFixture = {
   status(id,value){nativeStatus.set(state=>({...state,[id]:value}));},
   setLanguage(value){language=value;slotChanges.set(n=>n+1);},
   toggle(key,enabled){const prefs=createPreferences(localStorage,ICON_IDS);prefs.toggle(key,enabled);},
-  failWrites(){const original=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key===UNREAD_STORAGE_KEY)throw new Error('QuotaExceededError');return original.call(this,key,value);};},
+  failWrites(){const original=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key===UNREAD_STORAGE_KEY)throw new DOMException('Quota exceeded','QuotaExceededError');return original.call(this,key,value);};},
   corruptUnread(){localStorage.setItem(UNREAD_STORAGE_KEY,'{broken');},
 };

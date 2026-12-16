@@ -23,7 +23,7 @@ test('public package, lock, patch and compiled factory share the Tinker identity
   assert.match(patch, /^\s+- id: workspace-plus\s*$/m); // Persistent host instance, not the module name.
   assert.match(patch, /^\s+name: dsh-tinker\s*$/m);
   for (const target of Object.values(pkg.exports).filter(target => !target.includes('*'))) await access(file(target));
-  for (const language of ['en', 'ru']) {
+  for (const language of ['en', 'ru', 'zh']) {
     assert.equal((await json('locale/' + language + '.json')).meta.title, 'Tinker');
     assert.equal(pkg.exports['./locale/*.json'], './locale/*.json');
   }

@@ -96,7 +96,7 @@ The blue flag stays until you reopen the chat, even after a restart. Flags donâ€
 
 ### Account appearance
 
-Open **Appearance** in the bottom-left account menu. Change or reset your display name and avatar separately. Your DeepSeek account stays unchanged.
+Open **Appearance** in the bottom-left account menu. Change your display name and avatar separately. **Reset to DeepSeek account details** restores both. Your DeepSeek account stays unchanged.
 
 <div align="center">
 

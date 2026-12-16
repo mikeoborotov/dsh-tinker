@@ -1,4 +1,4 @@
-import { createStore } from './store.js';
+import { createStore, storageError, storageErrorKey } from './store.js';
 
 export const UNREAD_STORAGE_KEY = 'dsh-workspace-plus:unread:v1';
 export const UNREAD_CHANGE_EVENT = 'workspace-plus:unread-change';
@@ -7,10 +7,16 @@ const validId = id => typeof id === 'string' && id.length > 0 && id.length <= 20
   && !['__proto__', 'prototype', 'constructor'].includes(id);
 const empty = () => ({ version: 1, unread: Object.create(null) });
 
+export function flagFailure(t, state, writeKey = state.lastErrorKey) {
+  const summary = state.error ? 'unreadRecovery' : 'unreadFailed';
+  const key = state.error ? state.errorKey : writeKey;
+  return key && key !== summary ? `${t(summary)} ${t(key)}` : t(summary);
+}
+
 function validate(value) {
   if (value?.version !== 1 || !value.unread || typeof value.unread !== 'object' || Array.isArray(value.unread))
     throw new Error('Invalid chat flags');
-  if (Object.keys(value.unread).length > 10000) throw new Error('Too many chat flags');
+  if (Object.keys(value.unread).length > 10000) throw storageError('flagsLimit', 'Too many chat flags');
   const unread = Object.create(null);
   for (const [id, marked] of Object.entries(value.unread)) {
     if (!validId(id) || marked !== true) throw new Error('Invalid chat flag');
@@ -24,36 +30,40 @@ export function createUnreadStore(storage, { locks = globalThis.navigator?.locks
   const store = createStore({ ...empty(), error: null, lastError: null });
   function read() {
     const raw = storage.getItem(UNREAD_STORAGE_KEY);
-    if (raw && new TextEncoder().encode(raw).length > MAX_BYTES) throw new Error('Chat flags exceed 1 MB');
+    if (raw && new TextEncoder().encode(raw).length > MAX_BYTES) throw storageError('flagsLimit', 'Chat flags exceed 1 MB');
     return raw ? validate(JSON.parse(raw)) : empty();
+  }
+  function readFailed(reason) {
+    store.set({ ...store.getSnapshot(), error: reason.message, errorKey: storageErrorKey(reason, 'unreadRecovery') });
   }
   function refresh() {
     try { store.set({ ...read(), error: null, lastError: null }); }
-    catch (reason) { store.set({ ...store.getSnapshot(), error: reason.message }); }
+    catch (reason) { readFailed(reason); }
   }
   refresh();
   let errorSequence = 0;
-  function signal(error = null) {
+  function signal(error = null, errorKey) {
     if (typeof window !== 'undefined' && storage === window.localStorage)
-      window.dispatchEvent(new window.CustomEvent(UNREAD_CHANGE_EVENT, { detail: { source: store, error } }));
+      window.dispatchEvent(new window.CustomEvent(UNREAD_CHANGE_EVENT, { detail: { source: store, error, errorKey } }));
   }
   function reportError(reason, notify = true) {
-    store.set({ ...store.getSnapshot(), lastError: reason.message, errorSequence: ++errorSequence });
-    if (notify) signal(reason.message);
+    const lastErrorKey = storageErrorKey(reason, 'unreadFailed');
+    store.set({ ...store.getSnapshot(), lastError: reason.message, lastErrorKey, errorSequence: ++errorSequence });
+    if (notify) signal(reason.message, lastErrorKey);
   }
   async function mutate(operation) {
     // Web Locks serialize the entire read/validate/modify/write across same-origin
     // windows. Reading just before a whole-map write without this lock is NOT atomic.
-    if (!locks?.request) throw new Error('Chat flags require Web Locks in a secure browser context.');
+    if (!locks?.request) throw storageError('flagsLocks', 'Chat flags require Web Locks in a secure browser context.');
     return locks.request(UNREAD_STORAGE_KEY, async () => {
       let next;
       try { next = read(); }
-      catch (reason) { store.set({ ...store.getSnapshot(), error: reason.message }); throw reason; }
+      catch (reason) { readFailed(reason); throw reason; }
       const changed = operation(next.unread);
       if (changed) {
         next = validate(next);
         const raw = JSON.stringify(next);
-        if (new TextEncoder().encode(raw).length > MAX_BYTES) throw new Error('Chat flags exceed 1 MB');
+        if (new TextEncoder().encode(raw).length > MAX_BYTES) throw storageError('flagsLimit', 'Chat flags exceed 1 MB');
         storage.setItem(UNREAD_STORAGE_KEY, raw);
       }
       store.set({ ...next, error: null, lastError: null });
@@ -77,11 +87,14 @@ export function createUnreadStore(storage, { locks = globalThis.navigator?.locks
     onChange(event) {
       if (event.detail?.source === store) return;
       refresh();
-      if (typeof event.detail?.error === 'string') reportError({ message: event.detail.error }, false);
+      if (typeof event.detail?.error === 'string') {
+        const key = ['flagsLimit', 'flagsLocks', 'storageFull'].includes(event.detail.errorKey) ? event.detail.errorKey : 'unreadFailed';
+        reportError(storageError(key, event.detail.error), false);
+      }
     },
     backup() { return storage.getItem(UNREAD_STORAGE_KEY) ?? '{}'; },
     async resetAll() {
-      if (!locks?.request) throw new Error('Chat flags require Web Locks in a secure browser context.');
+      if (!locks?.request) throw storageError('flagsLocks', 'Chat flags require Web Locks in a secure browser context.');
       return locks.request(UNREAD_STORAGE_KEY, async () => {
         storage.removeItem(UNREAD_STORAGE_KEY);
         store.set({ ...empty(), error: null, lastError: null });

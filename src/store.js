@@ -5,6 +5,15 @@ export const DEFAULT_FEATURES = Object.freeze({ workspaces: true, composer: true
 export const MAX_SETTINGS_BYTES = 2 * 1024 * 1024;
 export const MAX_IMAGE_LENGTH = 180000;
 
+// Store diagnostics stay independent of the current UI language.
+export function storageError(key, message) {
+  return Object.assign(new Error(message), { translationKey: key });
+}
+export function storageErrorKey(reason, fallback = 'settingsWrite') {
+  if (reason?.name === 'QuotaExceededError') return 'storageFull';
+  return reason?.translationKey ?? fallback;
+}
+
 export function createStore(initial) {
   let state = initial;
   const listeners = new Set();
@@ -46,7 +55,7 @@ function featuresOf(input) {
 }
 
 export function validateSettings(input, iconIds) {
-  if (!input || input.version !== 2) throw new Error('Unsupported settings version');
+  if (!input || input.version !== 2) throw storageError('settingsVersion', 'Unsupported settings version');
   if (!isRecord(input.appearances)) throw new Error('Invalid workspace appearances');
   // Never silently discard legacy fields in an incorrectly labelled v2 document.
   if (Object.hasOwn(input, 'profiles') || Object.hasOwn(input, 'bindings')) throw new Error('Legacy fields require version 1 migration');
@@ -79,7 +88,7 @@ function migrateLegacy(input, iconIds) {
 
 function serialize(settings) {
   const raw = JSON.stringify(settings);
-  if (new TextEncoder().encode(raw).length > MAX_SETTINGS_BYTES) throw new Error('Settings exceed 2 MB');
+  if (new TextEncoder().encode(raw).length > MAX_SETTINGS_BYTES) throw storageError('settingsSize', 'Settings exceed 2 MB');
   return raw;
 }
 
@@ -102,21 +111,24 @@ export function createPreferences(storage, iconIds) {
           const migrated = serialize(settings);
           // Preserve ALL original bytes, including unused saved appearances, outside the active schema.
           // If either write fails, the original primary key is untouched and nothing is published.
-          if (backup !== null && backup !== raw) throw new Error('A different pre-upgrade recovery copy already exists');
+          if (backup !== null && backup !== raw) throw storageError('migrationConflict', 'A different pre-upgrade recovery copy already exists');
           if (backup === null) storage.setItem(LEGACY_BACKUP_KEY, raw);
           recoveryAvailable = true;
           storage.setItem(STORAGE_KEY, migrated);
-        } catch (reason) { throw new Error('Saved appearances could not be migrated: ' + reason.message); }
+        } catch (reason) {
+          const key = reason.name === 'QuotaExceededError' ? 'migrationFull' : storageErrorKey(reason, 'migrationFailed');
+          throw storageError(key, 'Saved appearances could not be migrated: ' + reason.message);
+        }
       } else {
         settings = validateSettings(input, iconIds);
         serialize(settings);
       }
       return Object.freeze({ ...settings, error: null, recoveryAvailable });
-    } catch (reason) { return Object.freeze({ ...fallback, error: reason.message, recoveryAvailable }); }
+    } catch (reason) { return Object.freeze({ ...fallback, error: reason.message, errorKey: storageErrorKey(reason, 'settingsRead'), recoveryAvailable }); }
   }
   const state = createStore(load());
   function commit(next, recovery = false) {
-    if (state.getSnapshot().error && !recovery) throw new Error('Saved settings are unavailable. Retry or save a recovery copy before resetting.');
+    if (state.getSnapshot().error && !recovery) throw storageError('settingsRead', 'Saved settings are unavailable. Retry or save a recovery copy before resetting.');
     next = validateSettings(next, iconIds);
     const raw = serialize(next);
     storage.setItem(STORAGE_KEY, raw); // Publish only after a successful durable write.

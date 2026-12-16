@@ -44,6 +44,16 @@ test('actual client Cordis child injection waits, withdraws, reprovides and disp
   await services.dispose();await sessions.dispose();await root.fiber.dispose();
 });
 
+test('flag shortcut follows the active language and remains searchable by local flag names',()=>{
+  const f=fixture();
+  let label='稍后查看';
+  const command=createUnreadShortcut(f.ctx,{...f.options,t:key=>key==='markUnread'?label:key});
+  assert.equal(command.label(),'稍后查看');
+  label='Отметить на потом';
+  assert.equal(command.label(),label);
+  for(const term of ['flag chat','флажок чата','会话旗标','标记会话']) assert.ok(command.aliases.includes(term));
+});
+
 test('stable command and defaults pass the real lower-bound SDK definition validator',()=>{
   const f=fixture(),command=createUnreadShortcut(f.ctx,f.options);
   assert.equal(command.id,'workspace-plus.session.mark-unread');assert.equal(UNREAD_COMMAND_ID,command.id);

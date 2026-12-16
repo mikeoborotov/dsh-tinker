@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import enMetadata from '../locale/en.json' with { type:'json' };
 import ruMetadata from '../locale/ru.json' with { type:'json' };
+import zhMetadata from '../locale/zh.json' with { type:'json' };
+import icons from '../src/workspace-icons.json' with { type:'json' };
 const rootPath=fileURLToPath(new URL('../',import.meta.url));
 const source=await readFile(new URL('../src/client.jsx',import.meta.url),'utf8');
 const registration=source.match(/ctx\.slots\.inject\('settings\.section\.icon',[\s\S]*?SettingsSectionIcon\)\);/)?.[0];
@@ -31,10 +33,50 @@ test('exact native Switch and lower optional SlotRegistry fixture hashes stay po
     for(const file of data.files){const bytes=await readFile(new URL(file.path,base));assert.equal(bytes.length,file.bytes);assert.equal(createHash('sha256').update(bytes).digest('hex'),file.sha256);}
   }
 });
-test('Settings description reuses plugin metadata and preserves pending profile Appearance copy',()=>{
-  assert.equal(dictionaries.en.settingsDescription,enMetadata.meta.description);assert.equal(dictionaries.ru.settingsDescription,ruMetadata.meta.description);
-  assert.equal(dictionaries.en.profileCustomize,'Appearance');assert.equal(dictionaries.ru.profileCustomize,'Оформление');
+test('all Tinker dictionaries include every string, metadata description and searchable icon name',()=>{
+  assert.equal(icons.length,36);
+  for(const [language,metadata] of Object.entries({en:enMetadata,ru:ruMetadata,zh:zhMetadata})) {
+    const dict=dictionaries[language];
+    assert.equal(dict.language,language);
+    assert.equal(dict.settingsDescription,metadata.meta.description);
+    assert.deepEqual(Object.keys(dict).sort(),Object.keys(dictionaries.en).sort());
+    const script={en:/[a-z]/i,ru:/\p{Script=Cyrillic}/u,zh:/\p{Script=Han}/u}[language];
+    for (const [key,value] of Object.entries(dict)) if(key!=='language') assert.match(value,script,language+': '+key);
+    for(const icon of icons) assert.equal(dict['icon.'+icon.id],icon[language]);
+    assert.equal(dict.markUnread,dict.unread);
+    assert.ok(dict.profileFeatureDescription.includes(dict.profileCustomize));
+    assert.ok(dict.workspacesDescription.includes(dict.appearance));
+  }
+  assert.equal(dictionaries.en.profileCustomize,'Appearance');assert.equal(dictionaries.ru.profileCustomize,'Имя и аватар');
   assert.equal(dictionaries.en.profileDialogTitle,'DeepSeek Harness profile appearance');assert.equal(dictionaries.ru.profileDialogTitle,'Оформление профиля DeepSeek Harness');
+});
+
+test('all READMEs and plugin detail documents use the actual menu and reset labels in the right sections',async()=>{
+  for(const [language,suffix] of [['en',''],['ru','.ru'],['zh','.zh-CN']]) {
+    const dict=dictionaries[language];
+    for (const name of ['README','DETAIL']) {
+      const file=`${name}${suffix}.md`;
+      const text=await readFile(new URL('../'+file,import.meta.url),'utf8');
+      const sections=text.split(/^### /m);
+      for (const [section,key] of [[2,'appearance'],[3,'markUnread'],[4,'profileCustomize'],[4,'profileReset']]) {
+        assert.ok(sections[section].includes('**'+dict[key]+'**'),file+': '+key);
+      }
+    }
+  }
+});
+
+test('Russian and Chinese commands stay distinct from neighboring Harness actions and read-status shortcuts',()=>{
+  for(const [language,workspace,account,chat] of [
+    ['ru',['Переименовать','Показать в папке','Показать в Finder','Архивировать все сеансы','Удалить рабочую область'],['Настройки','Обратная связь','Выйти'],['Отметить как прочитанное','Отметить как непрочитанное','Переключить прочитано/не прочитано']],
+    ['zh',['重命名','在文件夹显示','在 Finder 中显示','归档所有会话','删除工作区'],['设置','意见反馈','退出登录'],['标为已读','标为未读','切换已读/未读']],
+  ]) {
+    const {appearance,profileCustomize,markUnread}=dictionaries[language];
+    assert.equal(new Set([appearance,profileCustomize,markUnread]).size,3);
+    for(const [label,neighbors] of [[appearance,workspace],[profileCustomize,account],[markUnread,chat]]) assert.ok(!neighbors.includes(label),label);
+    const dict=dictionaries[language];
+    const labels=icons.map(icon=>dict['icon.'+icon.id]);
+    assert.equal(new Set([...labels,dict.icon,dict.emoji,dict.image]).size,icons.length+3);
+  }
 });
 test('production optional icon registration waits on the old SDK, renders current 16px owner props, and cleans up',async()=>{
   assert.ok(registration,'the production call must use the public optional icon inject path');

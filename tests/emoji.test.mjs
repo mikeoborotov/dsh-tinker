@@ -41,39 +41,49 @@ test('Unicode-only standard sequences include tones, professions, families, keyc
   for (const component of ['🏻', '🏼', '🏽', '🏾', '🏿', '🦰', '🦱', '🦳', '🦲']) assert(!known.has(component));
   const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   for (const entry of EMOJI) {
-    assert.deepEqual(Object.keys(entry), ['emoji', 'en', 'ru', 'keywords', 'group']);
+    assert.deepEqual(Object.keys(entry), ['emoji', 'en', 'ru', 'zh', 'keywords', 'group']);
     assert.equal([...segmenter.segment(entry.emoji)].length, 1, `Not one Unicode emoji grapheme: ${entry.emoji}`);
     assert(/^[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}0-9#*\u200D\uFE0F\u20E3\u{E0020}-\u{E007F}]+$/u.test(entry.emoji));
     assert(!/https?:|<svg|data:|twemoji/iu.test(entry.emoji));
   }
 });
 
-test('all entries have pinned bilingual CLDR labels and pre-normalized searchable keywords', () => {
+test('all entries have pinned EN/RU/ZH CLDR labels and pre-normalized searchable keywords', () => {
   assert.equal(EMOJI_SOURCE.cldrVersion, '38.1');
   assert.equal(EMOJI_SOURCE.cldrCommit, '367b79b4a86a9cb12314158897d950268dc77b02');
-  assert.equal(EMOJI_SOURCE.sources.length, 5);
+  assert.equal(EMOJI_SOURCE.sources.length, 7);
+  for (const file of ['annotations/zh.xml', 'annotationsDerived/zh.xml'])
+    assert(EMOJI_SOURCE.sources.some(source => source.file === file));
   assert.equal(EMOJI_SOURCE.license.spdx, 'Unicode-DFS-2016');
   for (const source of EMOJI_SOURCE.sources) {
     assert.match(source.sha256, /^[a-f0-9]{64}$/u);
     assert(source.url.startsWith('https://unicode.org/') || source.url.startsWith(`https://raw.githubusercontent.com/unicode-org/cldr/${EMOJI_SOURCE.cldrCommit}/`));
   }
+  for (const group of EMOJI_GROUPS) assert.match(group.zh, /\p{Script=Han}/u);
   for (const entry of EMOJI) {
-    assert(entry.en.trim() && entry.ru.trim());
+    assert(entry.en.trim() && entry.ru.trim() && entry.zh.trim());
     assert(/[а-яё]/iu.test(entry.keywords));
+    assert.match(entry.keywords, /\p{Script=Han}/u);
     assert.equal(entry.keywords, normalizeSearch(entry.keywords));
     assert.equal(entry.keywords, normalizeKeywords(entry.keywords));
     assert(entry.keywords.includes(normalizeSearch(entry.en)));
     assert(entry.keywords.includes(normalizeSearch(entry.ru)));
+    assert(entry.keywords.includes(normalizeSearch(entry.zh)));
   }
   assert.equal(EMOJI.find(e => e.emoji === '🚀').en, 'rocket');
   assert.equal(EMOJI.find(e => e.emoji === '🚀').ru, 'ракета');
-  // Official Russian CLDR names may be acronyms; do not fabricate translations.
+  assert.equal(EMOJI.find(e => e.emoji === '🚀').zh, '火箭');
+  assert.equal(EMOJI.find(e => e.emoji === '👩🏽‍💻').zh, '女程序员: 中等肤色');
+  // Official CLDR names may be acronyms; do not fabricate translations.
   assert.equal(EMOJI.find(e => e.emoji === '💿').ru, 'CD');
+  assert.equal(EMOJI.find(e => e.emoji === '🧬').zh, 'DNA');
 });
 
-test('search finds EN/RU names, synonyms and derived annotations across the whole catalog', () => {
+test('search finds EN/RU/ZH names, synonyms and derived annotations across the whole catalog', () => {
   for (const [query, emoji] of [
     ['rocket', '🚀'], ['РАКЕТА', '🚀'], ['space', '🚀'], ['космос', '🚀'],
+    ['火箭', '🚀'], ['太空', '🚀'], ['太空 rocket ракета', '🚀'],
+    ['开发人员 中等肤色', '👩🏽‍💻'], ['旗: 中国', '🇨🇳'],
     ['computer', '💻'], ['компьютер', '💻'], ['hedgehog', '🦔'], ['колючки', '🦔'],
     ['file', '📁'], ['документы', '📁'], ['tea', '🫖'], ['чайник', '🫖'],
     ['developer woman medium skin', '👩🏽‍💻'], ['разработчик женщина средний', '👩🏽‍💻'],
@@ -166,7 +176,7 @@ test('checked-in data validates offline and serialization is reproducible', asyn
   assert(offline.searchEmoji('ракета').some(entry => entry.emoji === '🚀'));
 });
 
-test('validation rejects dataset tampering, missing bilingual labels and version changes', () => {
+test('validation rejects dataset tampering, missing localized labels and version changes', () => {
   for (const mutate of [
     d => { d.metadata.emojiVersion = '14.0'; },
     d => { d.metadata.maxEmojiVersion = '15.0'; },
@@ -174,6 +184,8 @@ test('validation rejects dataset tampering, missing bilingual labels and version
     d => { d.entries.pop(); },
     d => { d.entries[0].emoji = '🫠'; },
     d => { d.entries[0].ru = ''; },
+    d => { d.entries[0].zh = ''; },
+    d => { d.groups[0].zh = ''; },
     d => { d.entries[0].keywords = 'NOT NORMALIZED'; },
     d => { d.entries[0].group = 'unknown-category'; },
   ]) {

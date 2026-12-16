@@ -33,8 +33,20 @@ async function setup(page, { dark = true, language = 'en', seed, quotaKey } = {}
 }
 async function open(page) {
   await page.evaluate(() => window.fixture.openWorkspaceMenu());
-  await page.getByRole('menuitem', { name: /^(Appearance|Оформление)$/ }).click();
+  await page.getByRole('menuitem', { name: /^(Appearance|Изменить значок)$/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
+}
+async function openChinese(page) {
+  await setup(page);
+  await page.evaluate(() => {
+    window.fixture.setLanguage('zh', { passLang: false });
+    window.fixture.openWorkspaceMenu();
+  });
+  await expect(page.getByRole('menuitem')).toHaveText(['重命名', '自定义图标', '删除工作区']);
+  await page.getByRole('menuitem', { name: '自定义图标', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '工作区图标', exact: true });
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 const storage = page => page.evaluate(() => localStorage.getItem('dsh-workspace-plus:v1'));
 const state = async page => JSON.parse(await storage(page));
@@ -53,7 +65,7 @@ async function drop(page, data, selector = '.wsp-image-dropzone') {
 }
 async function imageMode(page) { await page.getByRole('button', { name: 'Image', exact: true }).click(); }
 
-for (const language of ['en', 'ru']) test(`Tinker settings and reset confirmation use the public product name (${language})`, async ({ page }, testInfo) => {
+for (const language of ['en', 'ru']) test(`Tinker settings identify the plugin and the reset confirmation names its scope (${language})`, async ({ page }, testInfo) => {
   await setup(page, { language, dark: language === 'ru' });
   await expect(page.getByRole('heading', { name: 'Tinker', exact: true })).toBeVisible();
   await expect(page.getByRole('switch')).toHaveCount(6);
@@ -72,7 +84,7 @@ for (const language of ['en', 'ru']) test(`Tinker settings and reset confirmatio
   });
   await page.locator('#settings').getByRole('tab', { name: language === 'en' ? 'Recovery' : 'Восстановление', exact: true }).click();
   await page.locator('#settings .wsp-settings-recovery').getByRole('button', { name: language === 'en' ? 'Reset plugin settings' : 'Сбросить настройки плагина', exact: true }).click();
-  expect(await confirmation).toBe(language === 'en' ? 'Reset all Tinker settings? Save a recovery copy first.' : 'Сбросить все настройки Tinker? Сначала сохраните копию для восстановления.');
+  expect(await confirmation).toBe(language === 'en' ? 'Reset workspace icons and five feature switches? Save a recovery copy first.' : 'Сбросить значки рабочих пространств и пять переключателей? Сначала сохраните копию для восстановления.');
   expect(await storage(page)).toBe('{invalid');
 });
 
@@ -144,11 +156,85 @@ test('full emoji catalog is bounded in DOM but searches all 3512 entries and bot
   expect((await state(page)).appearances.w1).toEqual({ kind: 'emoji', emoji: '🚀' });
 });
 
+test('Chinese icon and emoji searches retain the category, query and draft across slot translations', async ({ page }) => {
+  const dialog = await openChinese(page);
+  await expect(dialog.getByRole('button', { name: '保存', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '取消', exact: true })).toBeVisible();
+  await expect(dialog.getByText('选择图标', { exact: true })).toBeVisible();
+  const icons = dialog.getByRole('searchbox', { name: '搜索图标', exact: true });
+  await expect(icons).toHaveAttribute('placeholder', '搜索图标');
+  await icons.fill('文件夹');
+  await expect(dialog.getByRole('button', { name: '文件夹', exact: true })).toHaveAttribute('title', '文件夹');
+  await icons.fill('终端');
+  await expect(dialog.locator('.wsp-choice-grid button')).toHaveAccessibleName('终端');
+
+  await dialog.getByRole('button', { name: '表情符号', exact: true }).click();
+  const search = dialog.getByRole('searchbox', { name: '搜索表情符号', exact: true });
+  const category = dialog.getByRole('button', { name: '表情分类', exact: true });
+  await search.fill('火箭');
+  await category.click();
+  await expect(page.getByRole('menuitem')).toHaveText(Array(10).fill(/\p{Script=Han}/u));
+  await page.getByRole('menuitem', { name: '旅行与地点', exact: true }).click();
+  await expect(category).toHaveAccessibleDescription('旅行与地点');
+  const rocket = dialog.getByRole('button', { name: '火箭', exact: true });
+  await expect(rocket).toHaveText('🚀');
+  await expect(rocket).toHaveAttribute('title', '火箭');
+  await rocket.click();
+  for (const [language, group, label] of [['ru', 'Путешествия и места', 'ракета'], ['en', 'Travel & Places', 'rocket']]) {
+    await page.evaluate(language => window.fixture.setLanguage(language, { passLang: false }), language);
+    await expect(page.locator('.wsp-category-trigger')).toHaveAccessibleDescription(group);
+    await expect(page.getByRole('searchbox')).toHaveValue('火箭');
+    await expect(page.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#wsp-emoji')).toHaveValue('🚀');
+  }
+  expect(await storage(page)).toBeNull();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  expect((await state(page)).appearances.w1).toEqual({ kind: 'emoji', emoji: '🚀' });
+});
+
+test('Chinese color controls and validation expose translated accessible names and errors', async ({ page }) => {
+  const dialog = await openChinese(page);
+  await dialog.getByRole('button', { name: '自定义颜色', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: '自定义颜色', exact: true });
+  await expect(picker.getByRole('slider', { name: /\p{Script=Han}/u })).toHaveCount(4);
+  await expect(picker.locator('.wsp-color-plane')).toHaveAttribute('aria-valuetext', /饱和度.*%.*亮度.*%/);
+  const hex = picker.getByRole('textbox', { name: 'HEX', exact: true });
+  await hex.fill('#12');
+  await hex.press('Enter');
+  await expect(hex).toHaveAttribute('aria-invalid', 'true');
+  await expect(hex).toHaveAccessibleDescription('请输入十六进制颜色值，例如 #4176e6。');
+  await picker.getByRole('button', { name: '取消', exact: true }).click();
+  await dialog.getByRole('button', { name: '取消', exact: true }).click();
+  expect(await storage(page)).toBeNull();
+});
+
+test('Chinese image errors follow language changes at 390px and Russian icon synonyms remain searchable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 620 });
+  const dialog = await openChinese(page);
+  await expect(dialog.getByRole('button', { name: '风景画', exact: true })).toHaveCount(1);
+  await dialog.getByRole('button', { name: '图片', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: '保存', exact: true })).toBeInViewport();
+  await dialog.locator('#wsp-upload').setInputFiles({ name: 'wrong.png', mimeType: 'image/png', buffer: Buffer.from('not an image') });
+  const alert = page.getByRole('dialog').getByRole('alert');
+  await expect(alert).toHaveText('请选择 PNG、JPEG、WebP、GIF 或 AVIF 格式的图片。');
+  await page.evaluate(() => window.fixture.setLanguage('ru'));
+  await expect(alert).toHaveText('Выберите изображение PNG, JPEG, WebP, GIF или AVIF.');
+  await page.getByRole('button', { name: 'Значок', exact: true }).click();
+  const search = page.getByRole('searchbox', { name: 'Поиск значков' });
+  await search.fill('изображение');
+  await expect(page.locator('.wsp-choice-grid button')).toHaveAccessibleName('Пейзаж');
+  for (const query of ['кошелек', 'финансы', '钱包', 'wallet']) {
+    await search.fill(query);
+    await expect(page.locator('.wsp-choice-grid button')).toHaveAccessibleName('Кошелёк');
+  }
+  expect(await storage(page)).toBeNull();
+});
+
 test('Russian localization and custom/manual emoji remain available', async ({ page }) => {
   await setup(page, { language: 'ru' }); await open(page);
-  await expect(page.getByRole('heading', { name: 'Оформление Workspace', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Emoji', exact: true }).click();
-  await page.getByRole('searchbox', { name: 'Поиск emoji' }).fill('rocket');
+  await expect(page.getByRole('heading', { name: 'Значок рабочего пространства', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Эмодзи', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Поиск эмодзи', exact: true }).fill('rocket');
   await expect(page.locator('.wsp-emoji-grid').getByRole('button', { name: 'ракета', exact: true })).toHaveAttribute('title', 'ракета');
   await page.locator('#wsp-emoji').fill('not-emoji'); await expect(page.getByRole('button', { name: 'Сохранить', exact: true })).toBeDisabled();
   await page.locator('#wsp-emoji').fill('🫨'); // Newer manual/saved emoji are not restricted to the conservative picker catalog.
@@ -178,14 +264,15 @@ test('legacy appearances migrate once with no profile/name/advanced or transfer 
 for (const quotaKey of [key, key + ':legacy-backup']) test(`migration quota at ${quotaKey} preserves v1 bytes and Retry completes without reset`, async ({ page }) => {
   const seed = { version: 1, profiles: { shared: { kind: 'emoji', emoji: '📚' } }, bindings: { w1: 'shared', w2: 'shared' }, features: { composer: false } };
   await setup(page, { seed, quotaKey });
-  await expect(page.locator('#settings [role=alert]')).toContainText('Saved appearances could not be migrated: Quota exceeded');
+  const migrationFull = 'Not enough space to upgrade saved workspace icons. Free up space and try again.';
+  await expect(page.locator('#settings [role=alert]')).toHaveText(migrationFull);
   await expect(page.locator('.wsp-workspace-icon')).toHaveCount(0);
   await expect(page.getByRole('switch', { name: 'In the model picker', exact: true })).toHaveAttribute('aria-checked', 'false');
   await expect(page.locator('.wsp-composer-icon')).toHaveCount(0);
   expect(await storage(page)).toBe(JSON.stringify(seed));
   await page.evaluate(() => window.restoreStorageWrites());
   await page.locator('#settings').getByRole('tab', { name: 'Recovery', exact: true }).click();
-  await expect(page.locator('#settings [role=alert]')).toContainText('Saved appearances could not be migrated: Quota exceeded');
+  await expect(page.locator('#settings [role=alert]')).toHaveText(migrationFull);
   await page.locator('#settings .wsp-settings-recovery').getByRole('button', { name: 'Retry reading saved settings', exact: true }).click();
   await expect(page.locator('#settings [role=alert]')).toHaveCount(0);
   await expect(page.locator('.wsp-workspace-icon')).toHaveText('📚');
@@ -396,7 +483,7 @@ test('failed durable Save keeps dialog open and does not publish the draft', asy
   await setup(page, { seed }); await open(page); await page.getByRole('button', { name: 'Emoji', exact: true }).click(); await page.locator('#wsp-emoji').fill('🏠');
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Quota exceeded', 'QuotaExceededError'); }; });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('Quota exceeded'); await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText('Not enough local storage. Free up space and try again.'); await expect(page.getByRole('dialog')).toBeVisible();
   expect(await state(page)).toEqual(seed); await expect(page.locator('.wsp-workspace-icon svg')).toHaveCount(1);
 });
 
@@ -440,15 +527,16 @@ test('failed durable reset Save leaves original appearance and bytes intact', as
   await page.getByRole('button', { name: 'Restore default', exact: true }).click();
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Quota exceeded', 'QuotaExceededError'); }; });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible(); await expect(page.getByRole('alert')).toHaveText('Quota exceeded');
+  await expect(page.getByRole('dialog')).toBeVisible(); await expect(page.getByRole('alert')).toHaveText('Not enough local storage. Free up space and try again.');
   await expect(page.locator('.wsp-workspace-icon')).toHaveText('📚'); expect(await state(page)).toEqual(seed);
 });
 
 test('corrupted storage shows recovery-only controls, no portable transfer inputs', async ({ page }) => {
   await setup(page, { seed: { version: 999 } });
-  await expect(page.locator('#settings [role=alert]')).toContainText('Unsupported settings version');
+  const settingsVersion = 'Unsupported settings version. Use a compatible version of Tinker.';
+  await expect(page.locator('#settings [role=alert]')).toHaveText(settingsVersion);
   await page.locator('#settings').getByRole('tab', { name: 'Recovery', exact: true }).click();
-  await expect(page.locator('#settings [role=alert]')).toContainText('Unsupported settings version');
+  await expect(page.locator('#settings [role=alert]')).toHaveText(settingsVersion);
   await expect(page.getByRole('button', { name: 'Save recovery copy' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry reading saved settings' })).toBeVisible();
   await expect(page.locator('#settings input[type=file]')).toHaveCount(0);
@@ -458,7 +546,7 @@ test('corrupted storage shows recovery-only controls, no portable transfer input
 
 test('390px narrow and short viewports keep footer reachable without horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 620 }); await setup(page, { language: 'ru' }); await open(page);
-  await page.getByRole('button', { name: 'Emoji', exact: true }).click();
+  await page.getByRole('button', { name: 'Эмодзи', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Сохранить', exact: true })).toBeInViewport();
   const layout = await page.evaluate(() => ({ width: innerWidth, documentWidth: document.documentElement.scrollWidth,
     dialog: { width: document.querySelector('[role=dialog]').clientWidth, scrollWidth: document.querySelector('[role=dialog]').scrollWidth },
