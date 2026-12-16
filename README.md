@@ -36,6 +36,7 @@ See model logos in the composer, picker and chat list. This includes supported s
 
 <details>
 <summary>Examples: Choosing a model in the composer</summary>
+<br>
 
 <div align="center">
 
@@ -65,6 +66,7 @@ Open **Appearance** in the workspace menu. Pick an icon and color, use an emoji 
 
 <details>
 <summary>Examples: Adding an emoji or image</summary>
+<br>
 
 <div align="center">
 
@@ -102,6 +104,7 @@ Open **Appearance** in the bottom-left account menu. Change or reset your displa
 
 <details>
 <summary>Examples: Changing your name and avatar</summary>
+<br>
 
 <div align="center">
 
