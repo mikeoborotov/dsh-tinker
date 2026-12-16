@@ -173,7 +173,7 @@ test('Compatibility points to the latest release and the history instead of dupl
 test('chat flags are distinct from native read status across package and UI descriptions', async () => {
   const manifest = JSON.parse(await read('package.json'));
   assert.equal(manifest.name, 'dsh-tinker');
-  assert.equal(manifest.version, '0.3.0');
+  assert.equal(manifest.version, '0.3.1');
   assert.equal(manifest.description, 'Everyday usability upgrades - workspace icons, AI model logos, chat flags, profile styling, cleaner sidebar.');
   const readme = (await read('README.md')).toString();
   assert.ok(readme.includes(manifest.description));
