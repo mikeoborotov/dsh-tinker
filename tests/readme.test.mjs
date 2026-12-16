@@ -7,7 +7,22 @@ import { detailFromReadme, writeDetailDocument } from '../scripts/readme.mjs';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const read = name => readFile(path.join(projectRoot, name));
-const expectedFiles = ['DETAIL.md', 'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'client.js', 'cordis.patch.yml', 'icon.svg', 'index.js', 'locale/en.json', 'locale/ru.json', 'package.json'];
+const readmes = { English: 'README.md', 简体中文: 'README.zh-CN.md', Русский: 'README.ru.md' };
+const expectedFiles = ['DETAIL.md', 'LICENSE', ...Object.values(readmes), 'THIRD_PARTY_NOTICES.md', 'client.js', 'cordis.patch.yml', 'icon.svg', 'index.js', 'locale/en.json', 'locale/ru.json', 'package.json'];
+
+test('README translations link to one another and share the original images and release links', async () => {
+  const targets = text => [...text.matchAll(/\]\(([^\s)]+)/g)].map(m => m[1]).filter(href => !href.startsWith('README.'));
+  const original = targets((await read(readmes.English)).toString());
+  for (const [language, file] of Object.entries(readmes)) {
+    const text = (await read(file)).toString().replaceAll('\r\n', '\n');
+    const navigation = Object.entries(readmes).map(([label, href]) =>
+      label === language ? `**${label}**` : `[${label}](${href})`).join(' · ');
+    assert.ok(text.includes('# DSH Tinker\n\n' + navigation + '\n'), file);
+    assert.deepEqual(targets(text), original, file);
+    assert.match(text, /```text\n +dsh-tinker\n +```/);
+    assert.ok(text.includes('`Ctrl+Alt+U`'), file);
+  }
+});
 
 test('LF detail starts at Features and retains every trailing byte', () => {
   const prefix = Buffer.from('# Tinker\n\n## Install\n\nInstall first.\n\n');

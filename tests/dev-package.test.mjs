@@ -14,6 +14,7 @@ import { detailFromReadme } from '../scripts/readme.mjs';
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const read = name => readFile(path.join(projectRoot, name));
 const screenshots = PACKAGE_FILES.filter(name => name.startsWith('docs/images/'));
+const translations = ['README.zh-CN.md', 'README.ru.md'];
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const require = createRequire(import.meta.url);
 const fixtureReadme = Buffer.from([
@@ -72,7 +73,7 @@ async function fixture(run) {
     await mkdir(path.join(root, 'src'));
     await mkdir(path.join(root, 'locale'));
     await mkdir(path.join(root, 'docs/images'), { recursive: true });
-    for (const name of screenshots) await writeFile(path.join(root, name), await read(name));
+    for (const name of [...screenshots, ...translations]) await writeFile(path.join(root, name), await read(name));
     for (const name of ['package-lock.json', 'cordis.patch.yml', 'index.js', 'icon.svg', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'locale/en.json', 'locale/ru.json']) await writeFile(path.join(root, name), await read(name));
     const manifest = JSON.parse(await read('package.json'));
     manifest.scripts = { prepack: 'node -e "require(\'fs\').writeFileSync(\'LIFECYCLE_RAN\',\'bad\');process.exit(73)"' };
@@ -132,7 +133,7 @@ test('dev tgz is a fresh real npm package with matching metadata, factory, local
   assert.equal(sha256(bytes), result.sha256);
   const files = readPackageTarball(bytes);
   assert.equal(screenshots.length, 11);
-  for (const name of screenshots) assert.deepEqual(files.get(name), await read(name), name);
+  for (const name of [...screenshots, ...translations]) assert.deepEqual(files.get(name), await read(name), name);
   assert.deepEqual([...files.keys()].sort(), PACKAGE_FILES);
   const manifest = verifyDevPackage(files, result.version);
   assert.equal(manifest.name, DEV_NAME);

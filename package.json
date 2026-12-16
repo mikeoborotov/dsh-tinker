@@ -23,6 +23,8 @@
     "icon.svg",
     "locale",
     "README.md",
+    "README.zh-CN.md",
+    "README.ru.md",
     "DETAIL.md",
     "docs/images/account-appearance.png",
     "docs/images/account-sidebar.png",

@@ -16,7 +16,8 @@ const execute = promisify(execFile);
 export const DEV_NAME = 'dsh-tinker-develop';
 export const DEV_TITLE = 'Tinker (develop)';
 export const PACKAGE_FILES = [
-  'DETAIL.md', 'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'client.js', 'cordis.patch.yml',
+  'DETAIL.md', 'LICENSE', 'README.md', 'README.ru.md', 'README.zh-CN.md', 'THIRD_PARTY_NOTICES.md',
+  'client.js', 'cordis.patch.yml',
   'docs/images/account-appearance.png', 'docs/images/account-sidebar.png', 'docs/images/chat-flag.png',
   'docs/images/model-logos.png', 'docs/images/model-picker.png', 'docs/images/settings-features.png',
   'docs/images/sidebar-branding.png', 'docs/images/workspace-emoji.png', 'docs/images/workspace-icons.png',
@@ -134,7 +135,9 @@ export function verifyDevPackage(files, version) {
   assert.equal(manifest.dsh.client.platform, 'web');
   assert.deepEqual(manifest.exports, { '.': './index.js', './client': './client.js', './package.json': './package.json', './locale/*.json': './locale/*.json' });
   assert.equal(files.get('cordis.patch.yml').toString(), '- insert:\n    - id: workspace-plus\n      name: ' + DEV_NAME + '\n      config: {}\n');
-  assert.ok(manifest.files.includes('README.md') && manifest.files.includes('DETAIL.md'), 'Both documentation files must be included');
+  for (const name of ['README.md', 'README.zh-CN.md', 'README.ru.md', 'DETAIL.md']) {
+    assert.ok(manifest.files.includes(name), 'Missing documentation: ' + name);
+  }
   for (const language of ['en', 'ru']) {
     const { meta } = json(files.get('locale/' + language + '.json'));
     assert.equal(meta.title, DEV_TITLE);
