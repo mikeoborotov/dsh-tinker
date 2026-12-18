@@ -1,0 +1,122 @@
+{
+  "commit": "d98f5d68519215da48f3002da2cb9c9d2068d81d",
+  "typescript": {
+    "version": "6.0.3",
+    "integrity": "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
+  },
+  "esbuildSHA256": "c7bee37877d0aa6a046e52783fa0a2cf1a9ce5579d68bb3083bda99d4bff18ef",
+  "sources": {
+    "package.json": "f93c13dc7fc663450874254613e920811da1c6923227b01010a7eb8f8a664418",
+    "tsconfig.base.json": "9c13a49afb46d0ce292369d0d765eeadd0ae503c2d875792652ac38f6c6d0108",
+    "tsconfig.host.json": "aa3108c1076152376f2d6d2b1c98cd41c2899b7f352fd16740a447a65c48ed2a",
+    "tsconfig.json": "9eb420010dfd10daaa1a5374ce018fd691b1ba56a4bea60f2ebd8d548ffdffa4",
+    "tsconfig.node.base.json": "a8e7a7bb980a5ac0e7d06053cf462b928291dde20b9b616d3c1f6bc894749122",
+    "vendor/cordis/LICENSE": "034fb52b1d57360ecbae6cb1632a88f86fd7c3d3f5631a5f082710203dda0be7",
+    "vendor/cordis/bin.js": "cf84978c7e4165bf090b0d50c34c1986d06577f2ada27c902660783a142c3f81",
+    "vendor/cordis/package.json": "f2f434042ae760e4a19a792873a174c9c69b5a984d0a3a196a0b5cfc42e1f2f1",
+    "vendor/cordis/src/context.ts": "bafba86b1ee343789a430f675b7834741fefa4cc6ba2c7067e2bda5fe45049fe",
+    "vendor/cordis/src/events.ts": "5be223a4f8a1c7edddfc9b1509d2b52a2d98e5ec645d72d26c0d00820ea380f8",
+    "vendor/cordis/src/fiber.ts": "927bb4933683120ba99c62e8801d2f9da6acf812fbbeac7608d777a664824540",
+    "vendor/cordis/src/index.ts": "071fb226e9a21556625e4391b28e6641b9b34b1cd402155246e0437993d8b740",
+    "vendor/cordis/src/logger.ts": "c380b67eadaf97506c92ca37b92706897da280c912ce14d01a68d53b9d7e3141",
+    "vendor/cordis/src/reflect.ts": "b1d01770568cb7d5074ce2b7ac4f39cdd77cbf9178b9d8cd9cbf48b4e292f305",
+    "vendor/cordis/src/registry.ts": "ae425a8ebe6768d5334958628591d8956d3c92d36eb6ca59b4aafde020a44163",
+    "vendor/cordis/src/service.ts": "219ffc1d78d00006552e245c46c0fdb5bba9b9c560c6c222b9c6dced131519bf",
+    "vendor/cordis/src/utils.ts": "65d3b72f52344a6e5df182c59558ff60a5dc27fc0c58f05b1056d764a763e096",
+    "vendor/cordis/tsconfig.json": "ca3c3312e5e28d31777f8863037da2e342b587f524aed8a376d2f096dbda57a9",
+    "vendor/cosmokit/LICENSE": "034fb52b1d57360ecbae6cb1632a88f86fd7c3d3f5631a5f082710203dda0be7",
+    "vendor/cosmokit/package.json": "7a1ed1aa96cb336f397efbc62bcc24d85828ad9e1892323fa15d94721d1e9711",
+    "vendor/cosmokit/src/array.ts": "cf4de899ecffd66a90d8cef6f4c7d127d31f77f776d8e173d41c30d2d7632cf7",
+    "vendor/cosmokit/src/index.ts": "1087da74b9c461984e547d524ee766eebcf329a78e4720bff5b60a004ccf6e8c",
+    "vendor/cosmokit/src/misc.ts": "117617943074ea57c15f216905dacd2f6d1c4c2ff16586f97a7a7a87dbf2141f",
+    "vendor/cosmokit/src/string.ts": "5564272b3e15e49235cbe3a8b453f27306baf282d23a893982841670f65d3c04",
+    "vendor/cosmokit/src/time.ts": "49957c4608465a1fbd738186a92c47fffcd1fc4ba59dbf89524f8a773fe16fe2",
+    "vendor/cosmokit/src/types.ts": "cc49c12e4a637f7b0754ff78a8299e9c42fa40ee8c678550af0c538a80146a92",
+    "vendor/cosmokit/src/volatile.ts": "937433215595f89da249ec7cabb89e331ff4135a40c6686a95666d2095315e55",
+    "vendor/cosmokit/tsconfig.json": "a747d0d38c24a5efc4d4db7750e62c0d10f62ee951b5b8cde156ca50cdbbc402",
+    "vendor/group/LICENSE": "034fb52b1d57360ecbae6cb1632a88f86fd7c3d3f5631a5f082710203dda0be7",
+    "vendor/group/package.json": "30f68079e1da306deec57272552301a3ca170079ecfcf600cc683f92071a36a0",
+    "vendor/group/src/index.ts": "e3679df2068439b6624ef2b247f1e28db0de769f4986db3bd3da077f0d2269e6",
+    "vendor/group/tsconfig.json": "f2c2a090fed5785c724eb88195712f8d22b9f811ee8998c5fda93e13fc394e8b",
+    "vendor/include/LICENSE": "034fb52b1d57360ecbae6cb1632a88f86fd7c3d3f5631a5f082710203dda0be7",
+    "vendor/include/package.json": "5e5cc48fb26a301cce6d369a9b5da29e638c896693a3730ddb8eb2f98d362e0c",
+    "vendor/include/src/index.ts": "2d6963d255577e05a573d2b34a6d08893f2c12d1f600439c560139f82b832c44",
+    "vendor/include/src/journal.ts": "219b874ab6a7045fb5065fdbd114fe307eae89e68ab5a59d25aff9b53710187d",
+    "vendor/include/src/patch.ts": "34f28bb64d95d6be58fd649e43cfeec7b6cf0d037b0c77374b4245c8e1149d5b",
+    "vendor/include/tsconfig.json": "e389562c9879bc4db6fdfe7fd8c2189c7fb62cb36cec4bf8621ed3cca138bddb",
+    "vendor/loader/LICENSE": "034fb52b1d57360ecbae6cb1632a88f86fd7c3d3f5631a5f082710203dda0be7",
+    "vendor/loader/package.json": "ab6b44d86747ab7f09756f7d2c0a93c60d1b913f565d2e5d00449edadf3c2b1b",
+    "vendor/loader/src/config/diff.ts": "6025a6b9798a0a16af017bb7d8d6394bbe345685b2ace56b15975add5843edb3",
+    "vendor/loader/src/config/entry.ts": "4765d3dacf697bbae179f02fd3c0c773f610ffa9755ebbab76ac98109af99ef3",
+    "vendor/loader/src/config/group.ts": "ba4e3c0858ea0fac040d68f08109c1bb9c3c9afb018b546cfbee1163b6dcc90d",
+    "vendor/loader/src/config/isolate.ts": "70c7f8050a4fdc65031e956c5dae0a751d793ebdb51e5c955312666603c977a3",
+    "vendor/loader/src/config/tree.ts": "2c1ae3996ea24cb897d6aa9847e5029d3679b95ddd475595de93106917d265af",
+    "vendor/loader/src/config/utils.ts": "2a8aa40037dac0e236add9f55c7fcb0212ff1fb930b4d52c19b633456a666a1e",
+    "vendor/loader/src/index.ts": "292272bdd09519d71e697fb161ce98f0547c690dc1c1bd83e4df0610ea6d4542",
+    "vendor/loader/src/internal.ts": "35a50d597fed58656a11e3c5294fdf99524ed8c106739b4fab522a288eefa877",
+    "vendor/loader/src/resolve.ts": "daf04397ec5f762fcc1dd8db1c4a0f247a8e2ed486d3fc231e9c776f27467550",
+    "vendor/loader/tsconfig.json": "3f2c18a1ce52d335d7151317ecc9b7984692e79f15a5336dfdafe80f03a5d6d0",
+    "vendor/schemastery/LICENSE": "034fb52b1d57360ecbae6cb1632a88f86fd7c3d3f5631a5f082710203dda0be7",
+    "vendor/schemastery/package.json": "0229c7870c40fe6c33b8b3224ea835c5c5cb2194503d596d0b56121ec71c5ae0",
+    "vendor/schemastery/src/index.ts": "a6647b515659cf439b701fa9f9574c9c310ce3872d26a13a81e9fa4d02ba10ad",
+    "vendor/schemastery/tsconfig.json": "502837186bc6a4781ef5e994b70ffd00e6cce62113271114affd5638fca0d61a",
+    "vendor/timer/LICENSE": "034fb52b1d57360ecbae6cb1632a88f86fd7c3d3f5631a5f082710203dda0be7",
+    "vendor/timer/locale/en.json": "505addd893209c5dbafd803d606e2eeb9dd314227809a2423d3989a6e2de075c",
+    "vendor/timer/locale/zh.json": "47d342f019cb00e2b037f98008270e6b89b15ab575aa4987766c4c85de6ec6f2",
+    "vendor/timer/package.json": "22978e72e93c4431909d862ca18e63562189ab177bf660b417bf10f557c222c5",
+    "vendor/timer/src/index.ts": "abea90efa55dadef02ea7ef7810d5f1a578bacf1db78f0d376548efdde4875cc",
+    "vendor/timer/tsconfig.json": "36c0a6aa2cbb0c19886002c3a1f65baa874f7ac33518872558301e2980900d7d"
+  },
+  "outputs": {
+    "cosmokit": {
+      "name": "@deepseek-ai/cosmokit",
+      "version": "1.9.0",
+      "entries": {
+        "lib/index.js": "950fbdfa5d3f0e4ad98a540ff5e077a85a7604421d06bff8ccfd2f036a1de97c"
+      }
+    },
+    "cordis": {
+      "name": "@deepseek-ai/cordis",
+      "version": "4.1.0",
+      "entries": {
+        "lib/index.js": "a668c922e3f555216e6ca794f32e5ae3a46354b64441dde7d1176b3d93f6d57a"
+      }
+    },
+    "schemastery": {
+      "name": "@deepseek-ai/schemastery",
+      "version": "3.19.0",
+      "entries": {
+        "lib/index.js": "e8b0d4fba6d427fae6038954c50b70cbcbbe397be655759ced4a3b78cbbe6e23",
+        "lib/index.mjs": "e8b0d4fba6d427fae6038954c50b70cbcbbe397be655759ced4a3b78cbbe6e23"
+      }
+    },
+    "loader": {
+      "name": "@deepseek-ai/cordis-plugin-loader",
+      "version": "1.1.0",
+      "entries": {
+        "lib/index.js": "1091696955bce32fb85cf5d5e51363e614e23f8e6cb982ebf80be57b5645a144"
+      }
+    },
+    "group": {
+      "name": "@deepseek-ai/cordis-plugin-group",
+      "version": "1.1.0",
+      "entries": {
+        "lib/index.js": "27cce87479d7c5cfdb9bc3f21869303d4c057100f5ca306e33ce34721eaaa82f"
+      }
+    },
+    "include": {
+      "name": "@deepseek-ai/cordis-plugin-include",
+      "version": "1.1.0",
+      "entries": {
+        "lib/index.js": "1da4cdc67b46e51eeb3134fe0dcb528b9ffd0a550ecf8365b37e3eb818d62b09"
+      }
+    },
+    "timer": {
+      "name": "@deepseek-ai/cordis-plugin-timer",
+      "version": "1.2.0",
+      "entries": {
+        "lib/index.js": "8a030b0aad522b0bc3d84b665d963f40221c86c3af97d1ff9ccc157bf5c3f1b0"
+      }
+    }
+  }
+}
