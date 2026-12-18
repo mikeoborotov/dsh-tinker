@@ -150,11 +150,11 @@ test('the helper imports only Node built-ins and exposes generation without a bu
   assert.doesNotMatch(source, /import\s*\(|\b(?:buildClient|packDev|execFile|spawn)\b/);
 });
 
-test('manifest and lockfile admit only alpha.1 and rc.1 through rc.4 in the DSH 0.3 series', async () => {
+test('manifest and lockfile start at DSH 0.2.0-rc.1 and admit only alpha.1 and rc.1 through rc.4 in 0.3', async () => {
   const manifest = JSON.parse(await read('package.json'));
   const lock = JSON.parse(await read('package-lock.json'));
   const supported = [
-    '>=0.2.0-rc.2 <=0.2.3-alpha.4',
+    '>=0.2.0-rc.1 <=0.2.3-alpha.4',
     '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4',
   ];
   assert.deepEqual(manifest.engines, { dsh: supported.join(' || ') });

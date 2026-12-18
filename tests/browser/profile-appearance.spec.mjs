@@ -214,6 +214,7 @@ test('unknown source classes and multiple launchers restore native projection in
 // Change only the native DOM, not the fixture bundle (which includes the adapter).
 const webAccount={menu:'yHnPSG',picture:'ZCYJYW_image'};
 const earlyDesktopAccount={menu:'ET65mq',picture:'_2OCXSG_image',legacy:true};
+const firstDesktopAccount={menu:'_8mDnW',picture:'M9Exdq_image',legacy:true};
 async function setupAccountBuild(page,build) {
   await setup(page,{native:{image:png}});
   await page.locator('[data-slot="settings.launcher"]').evaluate((slot,{menu,picture,legacy,image})=>{
@@ -226,7 +227,7 @@ async function setupAccountBuild(page,build) {
   },{...build,image:png});
 }
 
-for(const [distribution,build] of [['npm Web',webAccount],['Desktop 0.2.0-rc.2',earlyDesktopAccount]]) {
+for(const [distribution,build] of [['npm Web',webAccount],['Desktop 0.2.0-rc.2',earlyDesktopAccount],['Desktop 0.2.0-rc.1',firstDesktopAccount]]) {
   test(`${distribution} launcher projects name and avatar, opens Appearance and restores native content`,async({page})=>{
     await setupAccountBuild(page,build);await trigger(page).click();
     await expect.poll(async()=>({
@@ -240,6 +241,14 @@ for(const [distribution,build] of [['npm Web',webAccount],['Desktop 0.2.0-rc.2',
     await expect(trigger(page).locator(`.${build.menu}_label`)).toHaveText('Native Alice');await expect(trigger(page).locator(`.${build.picture}`)).toBeVisible();
   });
 }
+
+test('Desktop 0.2.0-rc.1 rejects an avatar from the rc.2 build',async({page})=>{
+  await setupAccountBuild(page,firstDesktopAccount);
+  await expect(customName(page)).toHaveText('Local');
+  await trigger(page).locator('.M9Exdq_image').evaluate(node=>{node.className='_2OCXSG_image';});
+  await expect(page.locator('[data-wsp-profile-owned],[data-wsp-profile-native-hidden]')).toHaveCount(0);
+  await expect(trigger(page).locator('._8mDnW_label')).toBeVisible();
+});
 
 for(const [part,foreign] of [['yHnPSG_avatar','ET65mq_avatar'],['ZCYJYW_image','zSpNNG_image'],['yHnPSG_anchor','yHnPSG_anchor _5Qcc8a_anchor']]) {
   test(`npm Web rejects a mixed ${part} even while its menu is open`,async({page})=>{

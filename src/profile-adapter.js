@@ -30,7 +30,8 @@ const COPY = [
 const ACCOUNT_BUILDS = [
   ['_5Qcc8a', 'zSpNNG_image'], // Windows Desktop 0.2.2-rc.1 and 0.3.0-rc.2
   ['ET65mq', '_2OCXSG_image'], // Windows Desktop 0.2.0-rc.2
-  ['yHnPSG', 'ZCYJYW_image'], // npm Web 0.2.0-rc.2 and 0.3.0-rc.2
+  ['_8mDnW', 'M9Exdq_image'], // Windows Desktop 0.2.0-rc.1
+  ['yHnPSG', 'ZCYJYW_image'], // npm Web 0.2.0-rc.1, 0.2.0-rc.2 and 0.3.0-rc.2
 ].map(([prefix, image]) => ({
   root: `${prefix}_root`, anchor: `${prefix}_anchor`, trigger: `${prefix}_trigger`,
   avatar: `${prefix}_avatar`, label: `${prefix}_label`, image,

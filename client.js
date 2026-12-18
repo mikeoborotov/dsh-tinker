@@ -723,6 +723,12 @@ function providerGroups(section, menu, kind, groups) {
     if (!name2 || normalize(heading2?.textContent) !== name2) return [];
     return groups.filter((group) => normalize(group.name) === name2);
   }
+  if (!section.hasAttribute("data-menu-group")) {
+    const heading2 = section.firstElementChild;
+    if (heading2?.tagName !== "DIV" || heading2.id !== headingId) return [];
+    const ownerId = menu.id.slice(0, -5);
+    return groups.filter((group) => headingId === `${ownerId}-${group.id}`);
+  }
   const heading = section.querySelector(":scope > [data-menu-group-heading]");
   const name = normalize(heading?.textContent);
   const named = groups.filter((group) => normalize(group.name) === name || group.id === name);
@@ -759,12 +765,15 @@ function attachModelMenuIcons(marker, directory) {
     if (menu !== observedMenu) {
       menuObserver.disconnect();
       observedMenu = menu;
-      if (menu) menuObserver.observe(menu, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["title", "aria-labelledby", "aria-label", "role", "class", "hidden"] });
+      if (menu) menuObserver.observe(menu, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["id", "title", "aria-labelledby", "aria-label", "role", "class", "hidden", "data-menu-group"] });
     }
     const seen = /* @__PURE__ */ new Set();
     if (menu && menu.getAttribute("role") && !menu.hidden) {
       const groups = directory.getSnapshot().groups ?? [];
       let selector = owner.kind === "codex" ? 'section.codexModelSelectGroup[role="group"]' : 'section[data-menu-group][role="group"]';
+      if (owner.kind === "native" && menu.matches('div[role="menu"][id$="-menu"]')) {
+        selector += ', :scope > div.scrollable > section[role="group"][aria-labelledby]:not([data-menu-group])';
+      }
       if (owner.kind === "codex" && menu.matches('.codexModelSelectMenu[role="group"]')) {
         selector += ', :scope > div.codexModelSelectGroups[role="menu"] > section[role="group"][aria-label]';
       }
@@ -772,6 +781,7 @@ function attachModelMenuIcons(marker, directory) {
         if (section.hidden) continue;
         if (owner.kind === "codex" && !section.classList.contains("codexModelSelectGroup") && !section.querySelector(":scope > div.codexModelSelectGroupTitle")) continue;
         const candidates = providerGroups(section, menu, owner.kind, groups);
+        if (owner.kind === "native" && !section.hasAttribute("data-menu-group") && !candidates.length) continue;
         const buttons = owner.kind === "codex" ? section.querySelectorAll(':scope > button.codexModelSelectOption[role="menuitemradio"]') : section.querySelectorAll(':scope > button[role="menuitemradio"][title]');
         for (const button of buttons) {
           if (button.hidden) continue;
@@ -6806,8 +6816,10 @@ var ACCOUNT_BUILDS = [
   // Windows Desktop 0.2.2-rc.1 and 0.3.0-rc.2
   ["ET65mq", "_2OCXSG_image"],
   // Windows Desktop 0.2.0-rc.2
+  ["_8mDnW", "M9Exdq_image"],
+  // Windows Desktop 0.2.0-rc.1
   ["yHnPSG", "ZCYJYW_image"]
-  // npm Web 0.2.0-rc.2 and 0.3.0-rc.2
+  // npm Web 0.2.0-rc.1, 0.2.0-rc.2 and 0.3.0-rc.2
 ].map(([prefix, image]) => ({
   root: `${prefix}_root`,
   anchor: `${prefix}_anchor`,

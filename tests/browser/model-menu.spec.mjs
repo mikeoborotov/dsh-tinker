@@ -39,6 +39,33 @@ test('subscription list has logos for subscription/API/routed models; checkmarks
  await page.evaluate(()=>{window.clicked=0;document.querySelector('.codexModelSelectOption').onclick=()=>window.clicked++;});
  await page.locator('.codexModelSelectOption').first().click();expect(await page.evaluate(()=>clicked)).toBe(1);
 });
+// dsh-v0.2.0-rc.1 ModelSelect.tsx:437-471, before the shared MenuGroup markers.
+function firstNativeSection(provider, label) {
+  const id = `picker-${provider}`;
+  return `<section role="group" aria-labelledby="${id}"><div id="${id}">Localized name</div>
+    <button type="button" role="menuitemradio" aria-checked="false" title="${label}"><span><span>${label}</span></span><span></span></button></section>`;
+}
+test('native 0.2.0-rc.1 maps duplicate model names by provider id and removes stale icons',async({page})=>{
+  const groups = [{id:'deepseek-account',models:[{id:'deepseek-v4.1',name:'Default'}]},
+    {id:'router',models:[{id:'anthropic/claude',name:'Default'}]}];
+  const sections = groups.map(group=>firstNativeSection(group.id,'Default')).join('');
+  await setup(page,'native',`<div class="scrollable">${sections}</div>`,groups);
+  expect(await menuVendors(page)).toEqual(['DeepSeek','Anthropic']);
+  await page.locator('#picker-menu button').first().click();
+  expect(await page.evaluate(()=>window.syntheticClicks)).toBe(1);
+  await page.locator('#picker-router').evaluate(heading=>{heading.id='stale';});
+  await expect.poll(()=>menuVendors(page)).toEqual(['DeepSeek']);
+  await page.evaluate(()=>window.dir.set([]));
+  await expect.poll(()=>menuVendors(page)).toEqual([]);
+});
+test('native 0.2.0-rc.1 ignores unowned groups, mismatched headings and effort options',async({page})=>{
+  const valid = firstNativeSection('router','Claude');
+  const foreign = firstNativeSection('unknown','Claude') + valid.replaceAll('picker-router','other-router')
+    + valid.replace('id="picker-router"','id="wrong"');
+  await setup(page,'native',`<div class="scrollable">${foreign}</div><div>${valid}</div>
+    <button role="menuitemradio" title="Claude">High</button>`);
+  await expect(page.locator('.wsp-model-menu-icon')).toHaveCount(0);
+});
 test('native portaled list supports search/reordering and keeps status cells',async({page})=>{
  await setup(page,'native',nativeSection('Router',['Gemini','Claude']));
  expect(await page.locator('#picker-menu .wsp-model-menu-icon').evaluateAll(items=>items.map(el=>el.dataset.vendor))).toEqual(['Google','Anthropic']);
