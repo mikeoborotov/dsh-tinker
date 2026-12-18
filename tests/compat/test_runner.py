@@ -4,10 +4,12 @@ import json
 from pathlib import Path
 import shutil
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 import desktop
+import npm_web
 import run
 import web
 
@@ -52,6 +54,91 @@ class Stand(unittest.TestCase):
         rows = [dict(version=run.WEB, kind='npm+tag'), dict(version=run.PNPM_SOURCE, error='missing')]
         run.summarize(self.root, rows)
         self.assertEqual([r['status'] for r in rows], ['failed', 'blocked'])
+
+    def test_published_series_02(self):
+        # A missing catalog entry must not silently reduce the regression matrix.
+        versions = run.series_versions('0.2')
+        expected = [f'0.2.{minor}-{stage}.{n}' for minor, stage, numbers in [
+            (0, 'rc', range(1, 3)), (1, 'alpha', range(1, 6)), (1, 'rc', range(1, 6)),
+            (2, 'alpha', range(2, 4)), (2, 'rc', range(1, 6)), (3, 'alpha', range(1, 5)),
+        ] for n in numbers]
+        self.assertEqual(versions, expected)
+        sources = run.catalog()
+        self.assertEqual(sources[run.WEB], 'npm+tag')
+        self.assertEqual(sources[run.PNPM_SOURCE], 'desktop')
+        self.assertEqual(sum(sources[v] == 'npm' for v in versions), 8)
+
+    def test_wrong_distribution_rejected(self):
+        with patch.object(desktop, 'prepare', return_value={'kind': 'npm'}):
+            result = run.prepare(run.PNPM_SOURCE, self.root, False, 'desktop')
+        self.assertIn('Unexpected DSH distribution', result['error'])
+
+    def test_exact_npm_releases_and_cache_pins(self):
+        for version in npm_web.VERSIONS:
+            with self.subTest(version=version):
+                packages, spec = npm_web._lock(version)
+                scope = 'node_modules/@deepseek-ai/dsh'
+                self.assertEqual(packages[scope]['version'], version)
+                # A nested third-party dependency is not itself a DSH package.
+                versions = {pkg['version'] for key, pkg in packages.items()
+                            if key.rsplit('node_modules/', 1)[-1].startswith('@deepseek-ai/dsh')}
+                self.assertEqual(versions, {version})
+                self.assertRegex(spec['treeSha256'], r'^[0-9a-f]{64}$')
+
+    def test_pnpm_must_be_verified_before_npm(self):
+        version = npm_web.VERSIONS[0]
+        with patch.object(npm_web, 'prepare') as load:
+            result = run.prepare_all([version], run.catalog(), self.root, True, 2)
+            load.assert_not_called()
+            self.assertIn('Missing verified pnpm carrier', result[version]['error'])
+            self.assertIn('offline', result[run.PNPM_SOURCE]['error'])
+
+    def test_carrier_is_prepared_only_once(self):
+        version = npm_web.VERSIONS[0]
+        hit = dict(hit=True, downloadBytes=0)
+        with patch.object(desktop, 'prepare', return_value=dict(hit, pnpm='verified')) as carrier, \
+             patch.object(npm_web, 'prepare', return_value=dict(hit, kind='npm')) as load:
+            result = run.prepare_all([version, run.PNPM_SOURCE], run.catalog(), self.root, True, 1)
+            carrier.assert_called_once_with(run.PNPM_SOURCE, self.root, True)
+            load.assert_called_once_with(version, self.root, True, pnpm='verified')
+            self.assertEqual(result[version]['pnpm'], 'verified')
+
+    def test_npm_offline_miss_and_corrupt_tree(self):
+        version = npm_web.VERSIONS[0]
+        with patch.object(npm_web, '_payloads', side_effect=AssertionError) as fetch:
+            with self.assertRaisesRegex(RuntimeError, 'offline'):
+                npm_web.prepare(version, self.root, True)
+            (self.root/version).mkdir()
+            (self.root/version/'changed').touch()
+            for offline in (False, True):
+                with self.assertRaisesRegex(RuntimeError, 'tree mismatch'):
+                    npm_web.prepare(version, self.root, offline)
+            fetch.assert_not_called()
+
+    def test_upgrade_requires_verified_predecessor_and_fresh_never_uses_it(self):
+        version, previous = '0.2.2-alpha.2', '0.2.1-rc.4'
+        args = SimpleNamespace(archive=None, sha256=None, versions=[version], series=None,
+                               offline=True, workers=1, fresh=False)
+        prepared = {version: dict(version=version, kind='npm', hit=True, downloadBytes=0, exe='node'),
+                    previous: dict(error='cache miss', downloadBytes=None)}
+        with patch.dict('os.environ', LOCALAPPDATA=str(self.root)), \
+             patch.object(run, 'artifact', return_value=dict(sha256='test', version='test')), \
+             patch.object(run, 'prepare_all') as prepare, patch.object(run, 'browser_tests', return_value=1) as tests:
+            prepare.return_value = {v: row.copy() for v, row in prepared.items()}
+            self.assertEqual(run.run(args), 1)
+            self.assertEqual(prepare.call_args.args[0], [version, previous])
+            tests.assert_not_called()
+            summary = next(self.root.rglob('summary.json'))
+            data = json.loads(summary.read_bytes())
+            self.assertEqual(data['versions'][0]['status'], 'blocked')
+            self.assertEqual(data['versions'][0]['upgradeFrom'], previous)
+            self.assertEqual(data['exitCode'], 1)
+            args.fresh = True
+            prepare.return_value = {version: prepared[version].copy()}
+            self.assertEqual(run.run(args), 1)
+            self.assertEqual(prepare.call_args.args[0], [version])
+            plan = json.loads((tests.call_args.args[0]/'plan.json').read_bytes())
+            self.assertNotIn('upgradeFrom', plan['versions'][0])
 
     def test_cleanup_refuses_unknown_directory(self):
         keep = self.root/'keep'

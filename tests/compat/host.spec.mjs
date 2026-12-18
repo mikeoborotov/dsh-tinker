@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { harness } from './host.mjs';
-import { exercise, verifyRestart } from './ui.mjs';
+import { acknowledgeOnPrevious, exercise, verifyRestart } from './ui.mjs';
 
 const folder = process.env.COMPAT_REPORT;
 const { versions, artifact } = JSON.parse(fs.readFileSync(path.join(folder, 'plan.json'), 'utf8'));
@@ -37,12 +37,29 @@ for (const runtime of versions) {
     const result = { version: runtime.version, edge: browser.version(), hosts: [], stage: 'install' };
     const host = harness(runtime, artifact, result);
     try {
+      if (runtime.upgradeFrom) {
+        result.stage = 'onboarding';
+        await test.step(`Acknowledge Preview Notice on stock ${runtime.upgradeFrom} before upgrading`, async () => {
+          const previous = await host.start({ previous: true });
+          const setup = await browser.newPage({ serviceWorkers: 'block' });
+          try {
+            const issues = await guard(setup, previous.baseURL);
+            await acknowledgeOnPrevious(setup, previous);
+            expect(issues).toEqual([]);
+          } finally {
+            await setup.close();
+            await host.stop();
+          }
+        });
+        result.stage = 'install';
+      }
       await test.step('Offline install and file verification', () => host.install());
       result.stage = 'boot';
       const first = await test.step('Start isolated Host', () => host.start());
       const issues = await guard(page, first.baseURL);
       result.stage = 'interface';
       const saved = await exercise(page, first);
+      result.webRelease = await page.evaluate(() => window.__DSH_BOOT__?.release?.version ?? null);
       result.recordCount = saved.count;
       result.stateSha256 = saved.digest;
       expect(issues).toEqual([]);

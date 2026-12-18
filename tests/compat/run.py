@@ -20,6 +20,28 @@ REPO = HERE.parents[1]
 WEB = '0.2.3-alpha.1'
 PNPM_SOURCE = '0.2.3-alpha.2'
 PILOT = [f'0.2.3-alpha.{i}' for i in range(1, 5)]
+# The stock 0.2.2-alpha.2 settings service rejects a first-run acknowledgement
+# even without Tinker. Test the upgrade path, not a forged acknowledgement.
+UPGRADES = {'0.2.2-alpha.2': '0.2.1-rc.4'}
+
+
+def catalog():
+    from desktop import DESKTOP
+    from npm_web import VERSIONS
+    sources = {v: 'desktop' for v in DESKTOP}
+    for version in [*VERSIONS, WEB]:
+        if version in sources:
+            raise ValueError(f'Ambiguous source for {version}')
+        sources[version] = 'npm+tag' if version == WEB else 'npm'
+    return sources
+
+
+def series_versions(series):
+    def key(version):
+        base, _, suffix = version.partition('-')
+        name, _, number = suffix.partition('.')
+        return (*map(int, base.split('.')), {'alpha': 0, 'rc': 1, '': 2}[name], int(number or 0))
+    return sorted((v for v in catalog() if v.startswith(series + '.')), key=key)
 
 
 def write(path, data):
@@ -53,22 +75,52 @@ def artifact(path, expected):
     return dict(archive=str(path), sha256=sha, version=manifest['version'], files=files)
 
 
-def prepare(version, cache, offline):
+def prepare(version, cache, offline, kind, pnpm=None):
     start = monotonic()
     try:
-        if version == WEB:
+        if kind == 'npm+tag':
             from web import prepare as load
+        elif kind == 'npm':
+            from npm_web import prepare as load
         else:
             from desktop import prepare as load
-        runtime = load(version, cache, offline)
+        if kind != 'desktop' and not pnpm:
+            raise RuntimeError('Missing verified pnpm carrier')
+        runtime = load(version, cache, offline, **({'pnpm': pnpm} if kind == 'npm' else {}))
+        if kind != 'desktop':
+            runtime['pnpm'] = pnpm
         runtime.setdefault('kind', 'desktop')
+        if runtime['kind'] != kind:
+            raise RuntimeError('Unexpected DSH distribution')
         if offline and (not runtime['hit'] or runtime['downloadBytes'] != 0):
             raise RuntimeError('Offline cache contract failed')
     except Exception as exc:
         # Never silently skip a missing runtime, or mark an infrastructure failure as a plugin failure.
-        runtime = dict(error=type(exc).__name__ + ': ' + str(exc)[:300], hit=False, downloadBytes=None)
+        runtime = dict(kind=kind, error=type(exc).__name__ + ': ' + str(exc)[:300], hit=False, downloadBytes=None)
     runtime.update(version=version, seconds=round(monotonic() - start, 2))
+    print(version, kind, runtime.get('error', 'cache hit' if runtime['hit'] else 'prepared'),
+          runtime['seconds'], 's', flush=True)
     return runtime
+
+
+def prepare_all(requested, sources, cache, offline, workers):
+    pending = requested.copy()
+    prepared = {}
+    pnpm = None
+    if any(sources[v] != 'desktop' for v in requested):
+        # A cold npm preflight must never execute an unverified pnpm, even if its
+        # carrier would normally come last in version order. Verify it only once.
+        carrier = prepare(PNPM_SOURCE, cache, offline, 'desktop')
+        prepared[PNPM_SOURCE] = carrier
+        pnpm = carrier.get('pnpm')
+        if PNPM_SOURCE in pending:
+            pending.remove(PNPM_SOURCE)
+    # Schedule the double-tree verification first; keep report rows in request order.
+    pending.sort(key=lambda v: v != WEB)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for entry in pool.map(lambda v: prepare(v, cache, offline, sources[v], pnpm), pending):
+            prepared[entry['version']] = entry
+    return prepared
 
 
 def browser_tests(report, scratch, workers, count):
@@ -151,6 +203,10 @@ def summarize(report, rows):
 
 def run(args):
     start = monotonic()
+    sources = catalog()
+    requested = series_versions(args.series) if args.series else list(dict.fromkeys(args.versions))
+    if not requested or set(requested) - sources.keys():
+        raise ValueError('Select a nonempty series or exact pinned DSH versions')
     plugin = artifact(args.archive, args.sha256)
     root = Path(os.environ['LOCALAPPDATA']).resolve() / 'TinkerQA'
     for folder in [root, root/'versions', root/'runs', root/'profiles']:
@@ -160,13 +216,10 @@ def run(args):
     report = root/'runs'/datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     report.mkdir()
     print('Local report:', report, flush=True)
-    requested = list(dict.fromkeys(args.versions))
-    needed = requested.copy()
-    if WEB in needed and PNPM_SOURCE not in needed:
-        needed.append(PNPM_SOURCE)  # use only its bundled pnpm, never its DSH code
-    print('Preparing:', ', '.join(needed), flush=True)
-    with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        prepared = dict(zip(needed, pool.map(lambda v: prepare(v, root/'versions', args.offline), needed)))
+    print('Requested:', ', '.join(requested), flush=True)
+    upgrades = {} if args.fresh else {v: UPGRADES[v] for v in requested if v in UPGRADES}
+    needed = list(dict.fromkeys([*requested, *upgrades.values()]))
+    prepared = prepare_all(needed, sources, root/'versions', args.offline, args.workers)
     elapsed = round(monotonic() - start, 2)
     scratch = Path(tempfile.mkdtemp(prefix='qa-', dir=root/'profiles'))
     versions, rows = [], []
@@ -176,23 +229,27 @@ def run(args):
     try:
         for v in requested:
             entry = prepared[v]
-            if v == WEB:
-                if 'pnpm' in prepared[PNPM_SOURCE]:
-                    entry['pnpm'] = prepared[PNPM_SOURCE]['pnpm']
-                else:
-                    entry.setdefault('error', 'Missing verified pnpm carrier')
+            if v in upgrades:
+                previous = prepared[upgrades[v]]
+                entry['upgradeFrom'] = upgrades[v]
+                if 'error' in previous:
+                    entry.setdefault('error', f"Cannot prepare {upgrades[v]} for the upgrade: {previous['error']}")
+                elif 'error' not in entry:
+                    if previous['exe'] != entry['exe'] or previous['kind'] != entry['kind'] or entry['kind'] != 'npm':
+                        raise ValueError('Expected two npm releases using the same Node runtime')
+                    entry['previousCli'] = previous['cli']
             row = {k: entry[k] for k in ('version', 'kind', 'hit', 'source', 'sha256', 'downloadBytes',
-                                         'treeSha256', 'sourceTag', 'stockFailure', 'downloadSeconds',
+                                         'treeSha256', 'sourceTag', 'stockFailure', 'downloadSeconds', 'upgradeFrom',
                                          'seconds', 'error') if k in entry}
             rows.append(row)
             if 'error' not in entry:
                 versions.append(dict(entry, home=str(scratch/v)))
-            print(v, entry.get('error', 'cache hit' if entry['hit'] else 'prepared'), flush=True)
         write(report/'plan.json', dict(versions=versions, artifact=plugin))
         t = monotonic()
         code = browser_tests(report, scratch, args.workers, len(versions)) if versions else 1
-        summary.update(testSeconds=round(monotonic()-t, 2), exitCode=code)
+        summary.update(testSeconds=round(monotonic()-t, 2), playwrightExitCode=code)
         summarize(report, rows)
+        summary['exitCode'] = int(bool(code) or any(row['status'] != 'passed' for row in rows))
     finally:
         try:
             remove_profiles(root/'profiles', scratch)
@@ -202,7 +259,7 @@ def run(args):
     for row in rows:
         print(row['version'], row['status'], row.get('stage', 'browser'), row.get('testSeconds', '-'))
     print('Seconds:', summary['totalSeconds'], 'including preparation:', elapsed)
-    return int(bool(code) or any(row['status'] != 'passed' for row in rows))
+    return summary['exitCode']
 
 
 if __name__ == '__main__':
@@ -211,7 +268,10 @@ if __name__ == '__main__':
     parser.add_argument('archive', type=Path)
     parser.add_argument('--sha256', help='Expected digest; defaults to adjacent .sha256 file')
     parser.add_argument('--offline', action='store_true', help='Require verified cache hits')
-    parser.add_argument('--versions', nargs='+', default=PILOT)
+    parser.add_argument('--fresh', action='store_true', help='Require first-run onboarding on the target, even on 0.2.2-alpha.2')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--versions', nargs='+', default=PILOT, help='Exact versions (default: four 0.2.3 alphas)')
+    group.add_argument('--series', choices=['0.2'], help='Run all pinned versions of the series')
     parser.add_argument('--workers', type=int, choices=[1, 2, 3, 4], default=2)
     args = parser.parse_args()
     if sys.platform != 'win32' or sys.version_info < (3, 12) or not __debug__:

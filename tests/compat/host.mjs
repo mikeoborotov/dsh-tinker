@@ -71,7 +71,7 @@ export function harness(runtime, artifact, result) {
     install() {
       assert.equal(digest(artifact.archive), artifact.sha256);
       const add = spawnSync(exe, ['--expose-internals', path.join(import.meta.dirname, 'install.mjs'),
-        cli, pnpm, artifact.archive], { ...options, timeout: 65_000, encoding: 'utf8' });
+        cli, pnpm, artifact.archive, runtime.version], { ...options, timeout: 65_000, encoding: 'utf8' });
       if (add.error) throw add.error;
       if (add.status !== 0) {
         const note = (add.stdout + add.stderr).match(/EntryValidationError|ERR_[A-Z_]+|incompatible|requires DSH|ENOENT|EACCES/i);
@@ -89,12 +89,14 @@ export function harness(runtime, artifact, result) {
       }
       result.filesVerified = Object.keys(artifact.files).length;
     },
-    async start() {
+    async start({ previous = false } = {}) {
       assert.ok(!child);
-      child = spawn(exe, ['--expose-internals', cli, '--profile', 'web', '--host', '127.0.0.1',
+      const entry = previous ? runtime.previousCli : cli;
+      const version = previous ? runtime.upgradeFrom : runtime.version;
+      child = spawn(exe, ['--expose-internals', entry, '--profile', 'web', '--host', '127.0.0.1',
         '--port', port ?? '0', '--no-open'], { ...options, stdio: ['ignore', 'pipe', 'ignore'] });
       exited = new Promise(resolve => child.once('close', resolve));
-      const host = { pid: child.pid, closed: false };
+      const host = { version, pid: child.pid, closed: false };
       result.hosts.push(host);
       const target = await bootstrap(child);
       const url = new URL(target);
@@ -104,7 +106,7 @@ export function harness(runtime, artifact, result) {
       assert.deepEqual(rows.filter(r => r[1] === url.host).map(r => r[4]), [String(child.pid)]);
       assert.ok(rows.every(r => r[4] !== String(child.pid) || r[1] === url.host));
       host.port = Number(port);
-      return { baseURL: url.origin, target, version: runtime.version, workspace: options.cwd };
+      return { baseURL: url.origin, target, version, workspace: options.cwd, upgradeFrom: runtime.upgradeFrom };
     },
     async stop() {
       if (!child) return;

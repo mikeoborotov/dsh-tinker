@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 VERSION = '0.2.3-alpha.1'
+TREE_SHA256 = '0ac41dd64250f048dab156c7e55169e5ed418d5b68dc25b958e168b239ffe3ca'
 LOCK = Path(__file__).with_name('web-lock.json')
 TAG = Path(__file__).with_name('web-tag.json')
 CLI = Path('node_modules/@deepseek-ai/dsh/lib/bin.js')
@@ -34,6 +35,9 @@ def _check(ok, message):
 
 
 def _sha(path):
+    # Checkouts can use CRLF, but the cached lock and recorded input hashes use LF.
+    if path in (LOCK, TAG):
+        return hashlib.sha256(path.read_bytes().replace(b'\r\n', b'\n')).hexdigest()
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
@@ -82,7 +86,7 @@ def _install(stock, node, env):
     lock = json.loads(LOCK.read_bytes())['packages']
     stock.mkdir()
     (stock / 'package.json').write_text(json.dumps({**lock.pop(''), 'private': True}), encoding='utf8')
-    shutil.copyfile(LOCK, stock / 'package-lock.json')
+    (stock / 'package-lock.json').write_bytes(LOCK.read_bytes().replace(b'\r\n', b'\n'))
     # Seed only verified tarballs from the ordinary npm cache; npm writes to a private cache.
     imported = 0
     missing = set()
@@ -206,7 +210,7 @@ def prepare(version: str, cache: Path, offline: bool) -> dict:
     if hit:
         meta = json.loads((root / 'proof.json').read_bytes())
         _check(meta['lockSHA256'] == _sha(LOCK) and meta['tagSHA256'] == _sha(TAG)
-               and meta['stockFailure'] == ERROR and meta['sha256'] == _digest(root / 'release'),
+               and meta['stockFailure'] == ERROR and meta['sha256'] == TREE_SHA256 == _digest(root / 'release'),
                'Web cache changed; inspect it before re-preparing')
     else:
         _check(not offline, 'Web cache miss in offline mode')
@@ -214,6 +218,7 @@ def prepare(version: str, cache: Path, offline: bool) -> dict:
         with tempfile.TemporaryDirectory(prefix='.web-', dir=cache) as tmp:
             work = Path(tmp)
             meta = _prepare(work, node, tag)
+            _check(meta['sha256'] == TREE_SHA256, 'Unexpected alpha.1 Web tree; inspect the pinned inputs')
             ready = work / 'ready'
             ready.mkdir()
             (ready / 'proof.json').write_text(json.dumps(meta, indent=2), encoding='utf8')
@@ -223,4 +228,4 @@ def prepare(version: str, cache: Path, offline: bool) -> dict:
             'stockCli': str(root / 'release/stock' / CLI), 'kind': 'npm+tag', 'hit': hit,
             'source': f'{REGISTRY}@deepseek-ai/dsh/-/dsh-{version}.tgz',
             'sourceTag': 'https://github.com/deepseek-ai/deepseek-harness/tree/' + tag['commit'],
-             'downloadBytes': 0 if hit else meta['payloadBytes']}
+            'downloadBytes': 0 if hit else meta['payloadBytes']}

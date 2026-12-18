@@ -28,7 +28,10 @@ async function checkBoot(page, version) {
     plugins: window.__DSH_BOOT__?.entries?.map(entry => entry.id).filter(id => id.includes('dsh-tinker')),
   }));
   expect(boot.plugins).toEqual(['dsh-tinker']);
-  expect(boot.version).toBe(version);
+  // The first five releases predate Web release metadata. install.mjs checks
+  // the actual CLI package for every distribution, including those five.
+  const legacyBoot = /^0\.2\.(0-rc\.[12]|1-alpha\.[123])$/.test(version);
+  expect(boot.version).toBe(legacyBoot ? undefined : version);
   await checkLogo(page, true);
   await expect(button(page, 'New session')).toBeVisible();
   await expect(button(page, 'Plugins')).toBeVisible();
@@ -125,7 +128,7 @@ async function customize(page, { version, workspace }, { name, hex, rgb }) {
     { key: settingsKey, id })).toBe(hex);
 }
 
-async function checkPicker(page) {
+async function checkPicker(page, searchable) {
   await button(page, 'Choose workspace').click();
   const icons = page.locator('.wsp-workspace-picker-menu-icon');
   const icon = name => page.getByRole('menuitem').filter({ hasText: name }).locator('.wsp-workspace-picker-menu-icon');
@@ -135,12 +138,16 @@ async function checkPicker(page) {
   }
   await checkBoth();
   const search = page.getByRole('searchbox');
-  await search.fill('tes');
-  await expect(icons).toHaveCount(1);
-  await expect(icon('test')).toHaveCSS('color', workspaces[0].rgb);
-  await search.clear();
-  await checkBoth();
-  await search.press('Escape');
+  if (searchable) {
+    await search.fill('tes');
+    await expect(icons).toHaveCount(1);
+    await expect(icon('test')).toHaveCSS('color', workspaces[0].rgb);
+    await search.clear();
+    await checkBoth();
+  } else {
+    await expect(search).toHaveCount(0);
+  }
+  await page.keyboard.press('Escape');
   await expect(icons).toHaveCount(0);
 }
 
@@ -164,18 +171,35 @@ async function checkRetained(page, version, snapshot) {
   expect(await storageSnapshot(page)).toEqual(snapshot);
 }
 
+const preview = page => page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /Preview Notice/i }) });
+
+async function acknowledge(page) {
+  const notice = preview(page);
+  await button(notice, 'Continue').click({ timeout: 15000 });
+  await expect(notice).toBeHidden();
+}
+
+export async function acknowledgeOnPrevious(page, options) {
+  await openHost(page, options);
+  const boot = await page.evaluate(() => ({
+    version: window.__DSH_BOOT__.release.version,
+    tinker: window.__DSH_BOOT__.entries.filter(entry => entry.id.includes('dsh-tinker')).length,
+  }));
+  expect(boot).toEqual({ version: options.version, tinker: 0 });
+  await acknowledge(page);
+}
+
 export async function exercise(page, options) {
-  await test.step('Open the clean DSH profile and verify the installed Tinker entry', async () => {
+  await test.step(options.upgradeFrom ? 'Verify Tinker on the upgraded profile' : 'Open the clean DSH profile and verify the installed Tinker entry', async () => {
     await openHost(page, options);
-    const notice = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /Preview Notice/i }) });
-    await button(notice, 'Continue').click({ timeout: 15000 });
-    await expect(notice).toBeHidden();
+    if (!options.upgradeFrom) await acknowledge(page);
     // This optional overlay can arrive asynchronously, including on a later navigation.
     const setup = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /Get started/i }) });
     await page.addLocatorHandler(setup, async dialog => {
       await dialog.getByRole('button', { name: /^(Close|Configure later)$/ }).first().click();
     });
     await checkBoot(page, options.version);
+    await expect(preview(page)).toBeHidden();
     expect((await storageSnapshot(page)).count).toBe(0);
   });
   await test.step('Check six switches, Recovery, and restoring and hiding the logo', () => checkSettings(page));
@@ -183,7 +207,9 @@ export async function exercise(page, options) {
     await test.step(`Create ${workspace.name} and save ${workspace.hex} through Appearance`,
       () => customize(page, options, workspace));
   }
-  await test.step('Check both workspace icons before, during and after search', () => checkPicker(page));
+  const searchable = !/^0\.2\.[012]-/.test(options.version);
+  await test.step(searchable ? 'Check both workspace icons before, during and after search'
+    : 'Check both workspace icons in the picker without search', () => checkPicker(page, searchable));
   const snapshot = await test.step('Seed three retention fixtures alongside the saved workspace settings', async () => {
     await page.evaluate(records => {
       for (const [key, value] of Object.entries(records)) localStorage.setItem(key, JSON.stringify(value));
