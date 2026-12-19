@@ -28,14 +28,15 @@ export const CSS = `
 .wsp-settings-unread-recovery{margin-top:16px}
 .wsp-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 /* Modal, its header/X and footer Buttons come from the host's public native primitives.
-   Never put wsp-panel on that shell: its broad settings selectors override native controls. */
-.wsp-appearance-dialog{width:min(760px,100%);height:620px;max-height:100%;font:inherit;color:var(--dsw-alias-label-primary)}
+   Never put wsp-panel on that shell: its broad settings selectors override native controls.
+   Both editors use the dialog role to outrank native Modal styles even when they load last. */
+.wsp-appearance-dialog[role="dialog"]{width:min(760px,100%);height:620px;max-height:100%;font:inherit;color:var(--dsw-alias-label-primary)}
 .wsp-appearance-content{flex:1;min-height:0;overflow:hidden}
 .wsp-appearance-content>:first-child{flex-shrink:0}
 .wsp-appearance-content>:last-child{flex:1;min-height:0;overflow:hidden}
 .wsp-appearance-body{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;height:100%;min-height:0;font-size:14px;line-height:22px}
 .wsp-appearance-body *{box-sizing:border-box}
-.wsp-appearance-context{display:flex;flex-direction:column;gap:28px;min-width:0;min-height:0;padding-right:24px;border-right:1px solid var(--dsw-alias-border-l3);overflow-y:auto;overscroll-behavior:contain}
+.wsp-appearance-context{display:flex;flex-direction:column;gap:28px;min-width:0;min-height:0;padding:0 24px 2px 2px;border-right:1px solid var(--dsw-alias-border-l3);overflow-y:auto;scroll-padding-block:2px;overscroll-behavior:contain}
 .wsp-preview-divider{width:100%;margin:0;border:0;border-top:1px solid var(--dsw-alias-border-l3);flex:none}
 .wsp-kind-section>.wsp-field-label{margin-bottom:6px}
 .wsp-kind-tabs{display:flex;flex-direction:column;gap:5px;width:100%}
@@ -43,8 +44,9 @@ export const CSS = `
 .wsp-kind-choice>svg{flex:none}
 .wsp-kind-choice>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wsp-kind-tabs button[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l4)}
-.wsp-appearance-editor{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-.wsp-mode-panel{display:flex;flex:1;flex-direction:column;gap:12px;min-width:0;min-height:0}
+/* Keep the 2px input ring and its 2px offset inside the scrollport without narrowing the fields. */
+.wsp-appearance-editor{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;margin-inline:-4px;padding:0 4px 4px;overflow-y:auto;scroll-padding-block:5px;overscroll-behavior:contain}
+.wsp-mode-panel{display:flex;flex:1 0 auto;flex-direction:column;gap:12px;min-width:0;min-height:0}
 .wsp-mode-panel>*{flex-shrink:0}
 .wsp-mode-panel>.wsp-field-label{margin-bottom:-6px}
 .wsp-search-category{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
@@ -80,10 +82,12 @@ export const CSS = `
 .wsp-color-picker-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 0;flex:none}
 .wsp-color-picker-header h3{margin:0;font-size:14px;line-height:22px;font-weight:600}
 .wsp-color-picker-header .wsp-color-close{width:28px;height:28px;padding:0;color:var(--dsw-alias-label-secondary)}
-.wsp-color-picker-content{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:20px;padding:14px 16px 16px;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-.wsp-color-plane{position:relative;min-width:0;height:248px;border-radius:12px;corner-shape:round;background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),var(--wsp-hue);overflow:hidden;cursor:crosshair;touch-action:none;outline:none}
+/* Only scroll the controls: focusing HEX must not move the plane under the pointer. */
+.wsp-color-picker-content{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:20px;padding:14px 16px 16px;min-height:0}
+.wsp-color-plane{position:relative;min-width:0;height:248px;max-height:100%;border-radius:12px;corner-shape:round;background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),var(--wsp-hue);overflow:hidden;cursor:crosshair;touch-action:none;outline:none}
 .wsp-color-handle{position:absolute;width:14px;height:14px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #0006;transform:translate(-50%,-50%);pointer-events:none}
-.wsp-color-controls{display:flex;flex-direction:column;gap:13px;min-width:0}
+.wsp-color-controls{display:flex;flex-direction:column;gap:13px;min-width:0;min-height:0;margin:-6px;padding:6px;overflow-y:auto;scroll-padding-block:6px;overscroll-behavior:contain}
+@media(max-height:378px){.wsp-color-controls{gap:7px}}
 .wsp-color-channel{display:flex;flex-direction:column;gap:7px;min-width:0}
 .wsp-color-channel>span{display:flex;justify-content:space-between;gap:8px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary)}
 .wsp-color-channel output{font-size:10px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
@@ -99,7 +103,7 @@ export const CSS = `
 .wsp-color-error{margin:7px 0 0;color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:16px}
 .wsp-color-picker-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:.5px solid var(--dsw-alias-border-l3);flex:none}
 @media(max-width:520px){.wsp-color-picker-content{gap:14px;padding-left:14px;padding-right:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.wsp-color-current{width:28px;height:34px}.wsp-color-hex-row{gap:6px}.wsp-color-hex{padding:7px 8px;font-size:12px}.wsp-color-channel>span{font-size:10px}}
-.wsp-choice-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:40px;align-content:start;gap:6px;flex:1;min-height:80px;overflow-y:auto;overscroll-behavior:contain;padding:2px}
+.wsp-choice-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:40px;align-content:start;gap:6px;flex:1 0 80px;min-height:80px;overflow-y:auto;overscroll-behavior:contain;padding:2px;scroll-padding-block:2px}
 .wsp-choice-grid .wsp-choice{height:40px;min-width:0;width:100%;padding:0}
 .wsp-choice[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l4)}
 .wsp-choice .wsp-icon{width:22px;height:22px;flex-basis:22px}
@@ -118,8 +122,9 @@ export const CSS = `
 .wsp-hidden-file{display:none}
 .wsp-error{color:var(--dsw-alias-state-error-primary);margin:10px 0}
 /* The profile editor uses the native Modal shell, not the broad wsp-panel settings rules. */
-.wsp-profile-dialog{width:min(388px,100%);max-height:100%;font:inherit;color:var(--dsw-alias-label-primary)}
-.wsp-profile-content{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.wsp-profile-dialog[role="dialog"]{width:min(388px,100%);max-height:100%;font:inherit;color:var(--dsw-alias-label-primary)}
+/* Borrow the 2px ring + 3px offset from the footer gap without moving the controls. */
+.wsp-profile-content{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:5px;margin-bottom:-5px;scroll-padding-block:5px}
 .wsp-profile-content>p{font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary)}
 .wsp-profile-body{display:flex;flex-direction:column;align-items:center;gap:23px;font-size:14px;line-height:22px;min-width:0;padding:3px 0 0}
 .wsp-profile-body *{box-sizing:border-box}

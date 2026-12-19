@@ -15,7 +15,7 @@ const copy = {
   },
   ru: {
     workspace: { rename: 'Переименовать', 'delete.workspace': 'Удалить рабочую область', 'menu.archiveAllSessions': 'Архивировать все сеансы' },
-    'open-in-app': { 'menu.reveal': 'Показать в папке', 'menu.finder': 'Показать в Finder' }, appearance: 'Оформление',
+    'open-in-app': { 'menu.reveal': 'Показать в папке', 'menu.finder': 'Показать в Finder' }, appearance: 'Изменить значок',
   },
 };
 

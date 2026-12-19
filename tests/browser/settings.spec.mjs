@@ -22,11 +22,13 @@ async function expectDownload(page,scope,filename,raw) {
   const download=page.waitForEvent('download');await scope.getByRole('button',{name:'Save recovery copy',exact:true}).click();const file=await download;
   expect(file.suggestedFilename()).toBe(filename);expect(await readFile(await file.path())).toEqual(Buffer.from(raw,'utf8'));
 }
-const sharedResetConfirm='Reset all Tinker settings? Save a recovery copy first.';
-const unreadResetConfirm='Remove only chat flags? Appearance and chats will not change.';
-async function resetRecovery(page,scope,confirmMessage,accept=true) {
+const sharedResetConfirm={name:'Reset plugin settings',message:'Reset workspace icons and five feature switches? Save a recovery copy first.'};
+const unreadResetConfirm={name:'Remove chat flags',message:'Remove only chat flags? Appearance and chats will not change.'};
+const settingsRead='Could not read Tinker settings. Save a recovery copy before resetting.';
+const unreadRecoveryError='Chat flags could not be read. Back up before resetting.';
+async function resetRecovery(page,scope,{name,message},accept=true) {
   const confirmation=page.waitForEvent('dialog').then(async dialog=>{const message=dialog.message();if(accept)await dialog.accept();else await dialog.dismiss();return message;});
-  await scope.getByRole('button',{name:'Reset plugin settings',exact:true}).click();expect(await confirmation).toBe(confirmMessage);
+  await scope.getByRole('button',{name,exact:true}).click();expect(await confirmation).toBe(message);
 }
 async function expectSelected(page,name,language='en') {
   const other=name==='features'?'recovery':'features';
@@ -44,7 +46,7 @@ async function mount(page,{language='en',dark=true,records={},trackStorage=false
   },{dark,records,trackStorage});
   await page.addScriptTag({content:fixture.js});await page.evaluate(language=>window.settingsFixture.mount(language),language);await expect(panel(page).getByRole('heading',{name:'Tinker',exact:true})).toBeVisible();
 }
-const labels={en:['Workspace appearance','Profile appearance','Hide Deepseek Harness logo','In the model picker','Beside chats','Flag for later'],ru:['Оформление Workspaces','Оформление профиля','Скрывать логотип Deepseek Harness','В выборе модели','Рядом с чатами','Отметить на потом']};
+const labels={en:['Workspace appearance','Profile appearance','Hide DeepSeek Harness logo','In the model picker','Beside chats','Flag for later'],ru:['Значки рабочих пространств','Оформление профиля','Скрыть логотип DeepSeek Harness','В меню выбора модели','В списке чатов','Отметить на потом']};
 for(const language of ['en','ru'])test(`approved A grouped settings without metadata description ${language}`,async({page},testInfo)=>{
   await mount(page,{language});await expect(panel(page).locator('.wsp-settings-description')).toHaveCount(0);for(const metadata of [enMetadata,ruMetadata])await expect(panel(page)).not.toContainText(metadata.meta.description);
   const list=panel(page).getByRole('tablist',{name:tabs[language].label,exact:true});await expect(list.getByRole('tab')).toHaveText([tabs[language].features,tabs[language].recovery]);await expect(list).toHaveClass(/\bwsp-settings-tabs\b/);
@@ -60,18 +62,47 @@ for(const language of ['en','ru'])test(`approved A grouped settings without meta
   for(const name of labels[language])await expect(panel(page).getByRole('switch',{name,exact:true})).toHaveAttribute('aria-checked','true');
   const descriptions=await panel(page).locator('.wsp-settings-feature-description').allTextContents();expect(descriptions).toHaveLength(6);expect(descriptions.every(text=>text.length>0&&!text.endsWith('.'))).toBe(true);
   if(language==='en')expect(descriptions).toEqual(['Adds "Appearance" option to set custom workspace icons','Adds "Appearance" option to set local profile name and picture','Keep navigation without the sidebar brand','Show logos in the selector and model list','Show the selected model logo beside each chat in left sidebar','A local flag stays across restarts until you reopen the chat. It does not change read status in DSH']);
-  else expect(descriptions.at(-1)).toBe('Локальный флажок сохраняется после перезапуска до следующего открытия чата. Статус прочтения в DSH не меняется');
+  else expect(descriptions.at(-1)).toBe('Флажок хранится на этом устройстве даже после перезапуска и исчезает при следующем открытии чата. Статус прочтения не меняется');
   await expect(panel(page).getByRole('combobox')).toHaveCount(0);await expect(panel(page).getByRole('button',{name:/Import|Export|Save$/})).toHaveCount(0);
   await expect(panel(page)).not.toContainText(/prototype|demo only|6\/6|Compatible with/i);
   await panel(page).screenshot({path:testInfo.outputPath(`settings-${language}.png`)});
   await tab(page,'recovery',language).click();await expectSelected(page,'recovery',language);await expect(panel(page).getByRole('switch')).toHaveCount(0);
   await expect(panel(page).locator('.wsp-settings-description')).toHaveCount(0);for(const metadata of [enMetadata,ruMetadata])await expect(panel(page)).not.toContainText(metadata.meta.description);
   await expect(sharedRecovery(page).getByRole('heading',{level:3})).toHaveText(language==='en'?'Advanced: recovery copy':'Дополнительно: копия для восстановления');
-  const copy=language==='en'?['A limited recovery copy, not a full backup','Includes Workspace appearance and five feature settings only. Profile appearance and chat flags are separate and are not included.','Copy may contain data saved before an update. No import is available.']:['Копия для восстановления, не полный бэкап','Только оформление Workspaces и состояния пяти переключателей. Оформление профиля и флажки чатов хранятся отдельно и в копию не входят.','Копия может содержать данные, сохранённые до обновления. Импорта нет.'];
+  const copy=language==='en'?['A limited recovery copy, not a full backup','Includes Workspace appearance and five feature settings only. Profile appearance and chat flags are separate and are not included.','Copy may contain data saved before an update. No import is available.']:['В копию входят не все настройки.','В ней только значки рабочих пространств и состояния пяти переключателей. Оформление профиля и флажки чатов хранятся отдельно.','Копия может содержать данные, сохранённые до обновления. Импортировать её в Tinker нельзя.'];
   expect((await sharedRecovery(page).locator('p').allTextContents()).slice(0,3)).toEqual(copy);for(let index=0;index<3;index++)await expect(sharedRecovery(page).locator('p').nth(index)).toBeVisible();
   await expect(sharedRecovery(page).getByText(language==='en'?'No recovery copy is available.':'Копия для восстановления недоступна.',{exact:true})).toBeVisible();
   await expect(sharedRecovery(page).getByRole('button')).toHaveCount(0);await expect(unreadRecovery(page)).toHaveCount(0);await expect(tabpanel(page,'features',language).getByRole('switch',{includeHidden:true})).toHaveCount(6);await panel(page).screenshot({path:testInfo.outputPath(`settings-recovery-${language}.png`)});
 });
+test('Chinese settings and flag recovery follow the active locale without resetting the tab or touching storage', async ({ page }) => {
+  const seed = { [UNREAD_STORAGE_KEY]: '{broken' };
+  await mount(page, { language: 'zh', records: seed, trackStorage: true });
+  const settings = panel(page), list = settings.getByRole('tablist'), alert = settings.getByRole('alert');
+  await expect(list).toHaveAccessibleName('Tinker 设置');
+  await expect(list.getByRole('tab')).toHaveText(['功能', '恢复']);
+  const features = settings.getByRole('tabpanel', { name: '功能', exact: true });
+  await expect(features.getByRole('heading', { name: '外观', exact: true })).toBeVisible();
+  await expect(features.getByRole('switch', { name: /\p{Script=Han}/u })).toHaveCount(6);
+  for (const name of ['工作区图标', '本地昵称和头像', '隐藏 DeepSeek Harness 标志', '模型选择器', '会话列表', '稍后查看']) {
+    await expect(features.getByRole('switch', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
+  }
+  await expect(features.locator('.wsp-settings-feature-description')).toHaveText(Array(6).fill(/\p{Script=Han}/u));
+  await expect(alert).toHaveText('无法读取会话旗标。重置前请先保存副本。');
+  await list.getByRole('tab', { name: '恢复', exact: true }).click();
+  await expect(settings.getByRole('tabpanel', { name: '恢复', exact: true })).toBeVisible();
+  await expect(unreadRecovery(page)).toHaveAccessibleName('会话旗标');
+  await expect(unreadRecovery(page).getByRole('button')).toHaveText(['保存恢复副本', '重新读取会话旗标', '移除会话旗标']);
+  await page.evaluate(() => window.fixture.setLanguage('ru'));
+  await expectSelected(page, 'recovery', 'ru');
+  await expect(alert).toHaveText('Не удалось прочитать флажки чатов. Сохраните копию перед сбросом.');
+  await expect(unreadRecovery(page).getByRole('button')).toHaveText(['Сохранить копию для восстановления', 'Загрузить флажки ещё раз', 'Удалить флажки чатов']);
+  await page.evaluate(() => window.fixture.setLanguage('en'));
+  await expectSelected(page, 'recovery');
+  await expect(alert).toHaveText(unreadRecoveryError);
+  expect(await records(page)).toEqual(seed);
+  expect(await page.evaluate(() => window.settingsStorageWrites)).toEqual([]);
+});
+
 for(const language of ['en','ru'])test(`settings tabs expose stable ARIA relationships and full keyboard navigation ${language}`,async({page})=>{
   await mount(page,{language,records:{[LEGACY_BACKUP_KEY]:'{"version":1,"profiles":{},"bindings":{}}'},trackStorage:true});const before=await records(page);
   const list=panel(page).getByRole('tablist',{name:tabs[language].label,exact:true});
@@ -118,8 +149,9 @@ test('Workspace entry is absent from Settings; controls persist through their or
 });
 test('failed shared preference write leaves the native controlled switch and saved bytes unchanged; retry works',async({page})=>{
   await mount(page);await page.evaluate(key=>window.settingsFixture.failWrites(key),STORAGE_KEY);const control=panel(page).getByRole('switch',{name:'Workspace appearance',exact:true});await control.click();
-  await expect(control).toHaveAttribute('aria-checked','true');await expect(panel(page).getByRole('alert')).toContainText('fixture quota');expect(await page.evaluate(key=>localStorage.getItem(key),STORAGE_KEY)).toBeNull();
-  await tab(page,'recovery').click();await expect(panel(page).getByRole('alert')).toContainText('fixture quota');await expect(panel(page).getByRole('alert')).toBeVisible();await expect(sharedRecovery(page).getByRole('button')).toHaveCount(0);
+  const settingsWrite='Could not save Tinker settings. Check browser storage and try again.';
+  await expect(control).toHaveAttribute('aria-checked','true');await expect(panel(page).getByRole('alert')).toHaveText(settingsWrite);expect(await page.evaluate(key=>localStorage.getItem(key),STORAGE_KEY)).toBeNull();
+  await tab(page,'recovery').click();await expect(panel(page).getByRole('alert')).toHaveText(settingsWrite);await expect(panel(page).getByRole('alert')).toBeVisible();await expect(sharedRecovery(page).getByRole('button')).toHaveCount(0);
   await tab(page,'features').click();await expect(control).toHaveAttribute('aria-checked','true');expect(await page.evaluate(key=>localStorage.getItem(key),STORAGE_KEY)).toBeNull();
   await page.evaluate(()=>window.settingsFixture.restoreWrites());await control.click();await expect(control).toHaveAttribute('aria-checked','false');await expect(panel(page).getByRole('alert')).toHaveCount(0);
 });
@@ -154,6 +186,7 @@ test('profile read error and its retry remain in Features, not Recovery',async({
 test('corrupt shared data uses existing raw recovery/reset and preserves separate profile/unread records',async({page})=>{
   const profile=JSON.stringify({version:1,enabled:true,name:'Keep me',image:null}),unread=JSON.stringify({version:1,unread:{other:true}}),raw='{invalid';
   await mount(page,{records:{[STORAGE_KEY]:raw,[PROFILE_STORAGE_KEY]:profile,[UNREAD_STORAGE_KEY]:unread}});const before=await records(page);await expect(panel(page).getByRole('alert')).toBeVisible();
+  await expect(panel(page).getByRole('alert')).toHaveText(settingsRead);
   await tab(page,'recovery').click();const recovery=sharedRecovery(page);await expect(panel(page).getByRole('alert')).toBeVisible();await expect(recovery.getByRole('button')).toHaveCount(3);await expect(unreadRecovery(page)).toHaveCount(0);await expectDownload(page,recovery,'tinker-recovery.json',raw);
   await recovery.getByRole('button',{name:'Retry reading saved settings',exact:true}).click();expect(await records(page)).toEqual(before);
   await resetRecovery(page,recovery,sharedResetConfirm,false);expect(await records(page)).toEqual(before);await resetRecovery(page,recovery,sharedResetConfirm);
@@ -164,19 +197,20 @@ test('unread error retains its separate recovery download and retry/reset contro
   const shared='{"version":2,"appearances":{},"features":{"composer":false}}',profile='{"version":1,"enabled":false,"name":"Keep me","image":null}',raw='{bad-unread';
   await mount(page,{records:{[STORAGE_KEY]:shared,[PROFILE_STORAGE_KEY]:profile,[UNREAD_STORAGE_KEY]:raw}});const before=await records(page);await expect(panel(page).getByRole('alert')).toContainText('Chat flags could not be read');await expect(unreadRecovery(page)).toBeHidden();
   await tab(page,'recovery').click();const recovery=unreadRecovery(page);await expect(panel(page).getByRole('alert')).toContainText('Chat flags could not be read');await expect(panel(page).getByRole('alert')).toBeVisible();await expect(sharedRecovery(page).getByRole('button')).toHaveCount(0);await expectDownload(page,recovery,'tinker-unread-recovery.json',raw);
-  await expect(recovery.getByRole('button',{name:'Retry reading saved settings',exact:true})).toBeVisible();await expect(recovery.getByRole('button',{name:'Reset plugin settings',exact:true})).toBeVisible();await recovery.getByRole('button',{name:'Retry reading saved settings',exact:true}).click();expect(await records(page)).toEqual(before);
+  await expect(recovery.getByRole('button',{name:'Retry reading chat flags',exact:true})).toBeVisible();await expect(recovery.getByRole('button',{name:'Remove chat flags',exact:true})).toBeVisible();await recovery.getByRole('button',{name:'Retry reading chat flags',exact:true}).click();expect(await records(page)).toEqual(before);
   await resetRecovery(page,recovery,unreadResetConfirm,false);expect(await records(page)).toEqual(before);await resetRecovery(page,recovery,unreadResetConfirm);await expect(recovery).toHaveCount(0);await expect(panel(page).getByRole('alert')).toHaveCount(0);expect(await records(page)).toEqual({[STORAGE_KEY]:shared,[PROFILE_STORAGE_KEY]:profile});
 });
 test('combined shared and unread corruption keeps scoped downloads, retries and resets independent',async({page},testInfo)=>{
   const shared='\r\n{bad-shared: "сохранить"}\n',unread=' {bad-unread\r\n',legacy='old recovery bytes\r\n',profile='{"version":1,"enabled":false,"name":"Keep me","image":null}';
-  await mount(page,{records:{[STORAGE_KEY]:shared,[UNREAD_STORAGE_KEY]:unread,[LEGACY_BACKUP_KEY]:legacy,[PROFILE_STORAGE_KEY]:profile}});const before=await records(page),alerts=panel(page).getByRole('alert');await expect(alerts).toHaveCount(2);const messages=await alerts.allTextContents();
+  await mount(page,{records:{[STORAGE_KEY]:shared,[UNREAD_STORAGE_KEY]:unread,[LEGACY_BACKUP_KEY]:legacy,[PROFILE_STORAGE_KEY]:profile}});const before=await records(page),alerts=panel(page).getByRole('alert');await expect(alerts).toHaveCount(2);const messages=[settingsRead,unreadRecoveryError];await expect(alerts).toHaveText(messages);
   await tab(page,'recovery').click();await expect(alerts).toHaveText(messages);for(let index=0;index<2;index++)await expect(alerts.nth(index)).toBeVisible();const sharedControls=sharedRecovery(page),unreadControls=unreadRecovery(page);
   await expect(sharedControls).toHaveCount(1);await expect(unreadControls).toHaveCount(1);await expect(sharedControls.getByRole('button')).toHaveCount(3);await expect(unreadControls.getByRole('button')).toHaveCount(3);
   const unreadHeading=unreadControls.getByRole('heading',{name:'Chat flags',level:3,exact:true});await expect(unreadHeading).toBeVisible();const headingId=await unreadHeading.getAttribute('id');expect(headingId).toBeTruthy();await expect(unreadControls).toHaveAttribute('aria-labelledby',headingId);await panel(page).screenshot({path:testInfo.outputPath('settings-combined-recovery-en.png')});
   await page.evaluate(()=>window.fixture.setLanguage('ru'));await expectSelected(page,'recovery','ru');const ruHeading=unreadControls.getByRole('heading',{name:'Флажки чатов',level:3,exact:true});await expect(ruHeading).toBeVisible();await expect(ruHeading).toHaveAttribute('id',headingId);await panel(page).screenshot({path:testInfo.outputPath('settings-combined-recovery-ru.png')});
   await page.evaluate(()=>window.fixture.setLanguage('en'));await expectSelected(page,'recovery');await expect(alerts).toHaveText(messages);
   await expectDownload(page,sharedControls,'tinker-recovery.json',shared);await expectDownload(page,unreadControls,'tinker-unread-recovery.json',unread);expect(await records(page)).toEqual(before);
-  for(const controls of [sharedControls,unreadControls])await controls.getByRole('button',{name:'Retry reading saved settings',exact:true}).click();expect(await records(page)).toEqual(before);await expect(alerts).toHaveText(messages);
+  await sharedControls.getByRole('button',{name:'Retry reading saved settings',exact:true}).click();
+  await unreadControls.getByRole('button',{name:'Retry reading chat flags',exact:true}).click();expect(await records(page)).toEqual(before);await expect(alerts).toHaveText(messages);
   await resetRecovery(page,sharedControls,sharedResetConfirm,false);expect(await records(page)).toEqual(before);await resetRecovery(page,sharedControls,sharedResetConfirm);await expect(alerts).toHaveCount(1);await expect(alerts).toContainText('Chat flags could not be read');await expect(sharedControls.getByRole('button')).toHaveCount(1);await expect(unreadControls.getByRole('button')).toHaveCount(3);
   const afterShared=await records(page);expect(afterShared[UNREAD_STORAGE_KEY]).toBe(unread);expect(afterShared[PROFILE_STORAGE_KEY]).toBe(profile);expect(afterShared[LEGACY_BACKUP_KEY]).toBe(legacy);expect(JSON.parse(afterShared[STORAGE_KEY])).toEqual({version:2,appearances:{},features:{workspaces:true,composer:true,sessions:true,unread:true,branding:true}});
   await expectDownload(page,sharedControls,'tinker-recovery.json',legacy);await expectDownload(page,unreadControls,'tinker-unread-recovery.json',unread);await resetRecovery(page,unreadControls,unreadResetConfirm,false);expect(await records(page)).toEqual(afterShared);await resetRecovery(page,unreadControls,unreadResetConfirm);await expect(unreadControls).toHaveCount(0);await expect(alerts).toHaveCount(0);

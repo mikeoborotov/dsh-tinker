@@ -127,6 +127,17 @@ test('a stale window cannot overwrite newly corrupt storage before its event', a
 test('missing secure-context Web Locks fails explicitly without unlocked writes', async () => {
   const disk=storage(), reminders=createUnreadStore(disk,{locks:null});
   await assert.rejects(reminders.markUnread('s1'),/Web Locks/); assert.equal(disk.getItem(UNREAD_STORAGE_KEY),null);
+  await reminders.markUnread('s1').catch(reason=>reminders.reportError(reason));
+  assert.equal(reminders.getSnapshot().lastErrorKey,'flagsLocks');
+});
+
+test('flag failures share translation keys, not display text, and accept old event payloads',()=>{
+  const reminders=createUnreadStore(storage());
+  for(const [errorKey,expected] of [['storageFull','storageFull'],['flagsLimit','flagsLimit'],[undefined,'unreadFailed'],['resetConfirm','unreadFailed']]) {
+    reminders.onChange({detail:{error:'raw diagnostic',errorKey}});
+    assert.equal(reminders.getSnapshot().lastErrorKey,expected);
+    assert.equal(reminders.getSnapshot().lastError,'raw diagnostic');
+  }
 });
 
 for (const fail of [false,true]) test(`a queued ${fail?'failed':'successful'} old-owner write notifies the current owner without event loops`, async () => {

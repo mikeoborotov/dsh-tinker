@@ -16,6 +16,13 @@ async function attach(page) {
 }
 const row = (page,id='s1') => page.locator(`[data-row-key="session:${id}"]`);
 const reminder = (page,id='s1') => row(page,id).getByRole('img',{name:'Flagged for later',exact:true});
+const quotaFailure = 'Could not save the flag. Not enough local storage. Free up space and try again.';
+async function expectFailureToast(page, message) {
+  // The native Toast portals to the body; settings and the row also expose alerts.
+  const toast = page.locator('body > [role="alert"]');
+  await expect(toast).toBeVisible();
+  await expect(toast).toHaveText(message);
+}
 async function mark(page,id='s1') { await row(page,id).hover(); await row(page,id).getByRole('button',{name:'Flag for later',exact:true}).click(); }
 
 test('a saved v1 record appears as a theme-aware flag without rewriting storage', async({page})=>{
@@ -66,7 +73,7 @@ test('failed native menu write restores focus and shows a native failure toast, 
   await mount(page);await page.evaluate(()=>window.sidebarFixture.failWrites());await row(page,'s2').hover();
   const anchor=row(page,'s2').getByRole('button',{name:'Menu s2'});await anchor.click();await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
   await expect(page.getByRole('menu')).toHaveCount(0);await expect(anchor).toBeFocused();
-  await expect(page.getByRole('alert').filter({hasText:'Could not save the flag.'})).toBeVisible();await expect(reminder(page,'s2')).toHaveCount(0);
+  await expectFailureToast(page,quotaFailure);await expect(reminder(page,'s2')).toHaveCount(0);
 });
 
 test('an unopened reminder survives reload until its actual opening',async({page})=>{
@@ -83,7 +90,7 @@ async function holdUnreadLock(page) {
 for(const fail of [false,true]) test(`plugin reenable while a durable mark is queued preserves ${fail?'its failure notice':'its current-chat mark'}`,async({page})=>{
   await mount(page);await holdUnreadLock(page);await mark(page);await page.evaluate(()=>window.sidebarFixture.restartPlugin());
   await page.evaluate(fail=>{if(fail)window.sidebarFixture.failWrites();window.releaseUnreadLock();},fail);
-  if(fail) {await expect(page.getByRole('alert').filter({hasText:'Could not save the flag.'})).toBeVisible();await expect(reminder(page)).toHaveCount(0);}
+  if(fail) {await expectFailureToast(page,quotaFailure);await expect(reminder(page)).toHaveCount(0);}
   else {
     await expect(reminder(page)).toBeVisible();expect(await page.evaluate(()=>window.sidebarFixture.unread().s1)).toBe(true);
     await page.evaluate(()=>window.sidebarFixture.open('s1'));await expect(reminder(page)).toHaveCount(0);
@@ -120,16 +127,50 @@ test('feature disable removes action and marker but retains the saved flag',asyn
   await page.getByRole('switch',{name:'Flag for later'}).click(); await expect(reminder(page,'s2')).toBeVisible();
 });
 
+test('Chinese flag action differs from native read status and the saved flag follows language changes', async ({ page }) => {
+  await mount(page);
+  await page.evaluate(() => window.sidebarFixture.setLanguage('zh'));
+  const chat = row(page, 's2');
+  await chat.hover();
+  await expect(chat.getByRole('button', { name: '稍后查看', exact: true })).toBeVisible();
+  await chat.getByRole('button', { name: 'Menu s2' }).click();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem', { name: '稍后查看', exact: true })).toBeFocused();
+  await expect(page.getByRole('menuitem', { name: /^(标为未读|标为已读)$/ })).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(chat.getByRole('img', { name: '已标记为稍后查看', exact: true })).toHaveAttribute('title', '已标记为稍后查看');
+  await page.evaluate(() => window.sidebarFixture.setLanguage('ru'));
+  await expect(chat.getByRole('img', { name: 'Отмечено на потом', exact: true })).toBeVisible();
+  await page.evaluate(() => window.sidebarFixture.setLanguage('en'));
+  await expect(reminder(page, 's2')).toHaveAttribute('title', 'Flagged for later');
+  expect(await page.evaluate(() => window.sidebarFixture.opens())).toBe(0);
+  expect(await page.evaluate(() => window.sidebarFixture.unread())).toEqual({ s2: true });
+});
+
+test('Chinese hover action reports a failed flag write instead of showing a saved marker', async ({ page }) => {
+  await mount(page);
+  await page.evaluate(() => { window.sidebarFixture.setLanguage('zh'); window.sidebarFixture.failWrites(); });
+  const chat = row(page, 's2');
+  await chat.hover();
+  await chat.getByRole('button', { name: '稍后查看', exact: true }).click();
+  const failure = '无法保存会话旗标。 本地存储空间不足，请释放空间后重试。';
+  await expect(chat.getByRole('alert')).toHaveText(failure);
+  await expectFailureToast(page, failure);
+  await expect(chat.locator('.wsp-manual-unread')).toHaveCount(0);
+  expect(await page.evaluate(() => window.sidebarFixture.unread())).toEqual({});
+});
+
 test('RU labels, write failure and corrupt-state recovery are visible instead of false success',async({page})=>{
   await mount(page); await page.evaluate(()=>window.sidebarFixture.setLanguage('ru')); await row(page,'s2').hover();
   const action=row(page,'s2').getByRole('button',{name:'Отметить на потом',exact:true});
   await expect(action).toBeVisible();
   await page.evaluate(()=>window.sidebarFixture.failWrites()); await action.click();
-  await expect(row(page,'s2').getByRole('alert')).toContainText('QuotaExceededError'); expect(await page.evaluate(()=>window.sidebarFixture.unread().s2)).toBeUndefined();
+  const failure='Не удалось сохранить флажок. В локальном хранилище не хватает места. Освободите место и повторите попытку.';
+  await expect(row(page,'s2').getByRole('alert')).toHaveText(failure); await expectFailureToast(page,failure); expect(await page.evaluate(()=>window.sidebarFixture.unread().s2)).toBeUndefined();
   await page.reload(); await attach(page); await page.evaluate(()=>window.sidebarFixture.corruptUnread());
   await page.reload(); await attach(page); await expect(page.getByRole('alert').first()).toContainText('Chat flags could not be read');
   await page.getByRole('tablist',{name:'Tinker settings',exact:true}).getByRole('tab',{name:'Recovery',exact:true}).click();
-  page.once('dialog',dialog=>dialog.accept()); await page.locator('.wsp-settings-unread-recovery').getByRole('button',{name:'Reset plugin settings',exact:true}).click();
+  page.once('dialog',dialog=>dialog.accept()); await page.locator('.wsp-settings-unread-recovery').getByRole('button',{name:'Remove chat flags',exact:true}).click();
   await mark(page,'s2'); await expect(reminder(page,'s2')).toBeVisible();
 });
 
@@ -142,10 +183,10 @@ for (const platform of ['web','windows','darwin']) {
     await fresh.click(); expect(await page.evaluate(()=>window.sidebarFixture.starts())).toBe(1);
     await page.getByRole('button',{name:'Collapse sidebar'}).click(); await expect(page.getByRole('button',{name:'Expand sidebar'})).toBeVisible();
     await page.getByRole('button',{name:'Expand sidebar'}).click(); await expect(page.locator('[data-wsp-brand-row]')).toHaveCSS('height','0px');
-    await page.getByRole('switch',{name:'Hide Deepseek Harness logo'}).click();
+    await page.getByRole('switch',{name:'Hide DeepSeek Harness logo',exact:true}).click();
     await expect(page.locator('[data-wsp-brand-row]')).toHaveCount(0); await expect(page.getByText('DeepSeek Harness',{exact:true})).toBeVisible();
     const before=await fresh.evaluate(el=>el.getBoundingClientRect().top+window.scrollY); expect(before-after).toBeGreaterThan(platform==='windows'?35:45);
-    await page.getByRole('switch',{name:'Hide Deepseek Harness logo'}).click(); await expect(page.locator('[data-wsp-brand-row]')).toHaveCSS('height','0px');
+    await page.getByRole('switch',{name:'Hide DeepSeek Harness logo',exact:true}).click(); await expect(page.locator('[data-wsp-brand-row]')).toHaveCSS('height','0px');
     if(platform==='web') {
       await page.evaluate(()=>window.scrollTo(0,0));
       await expect(fresh).toBeVisible();

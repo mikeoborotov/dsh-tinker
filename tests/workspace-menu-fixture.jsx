@@ -13,7 +13,7 @@ import { nativeWorkspaceMenuLabels } from '../src/appearance-menu.js';
 // Every native action is a local counter; no workspace, directory or shell service runs.
 const labels = {
   en: { rename: 'Rename', remove: 'Delete workspace', reveal: ['Show in folder', 'Show in Finder'], appearance: 'Appearance' },
-  ru: { rename: 'Переименовать', remove: 'Удалить рабочую область', reveal: ['Показать в папке', 'Показать в Finder'], appearance: 'Оформление' },
+  ru: { rename: 'Переименовать', remove: 'Удалить рабочую область', reveal: ['Показать в папке', 'Показать в Finder'], appearance: 'Изменить значок' },
 };
 const glyph = <svg width="16" height="16" aria-hidden="true"><path d="M2 2h12v12H2z" /></svg>;
 let root, adapter, config, preferences, workspaceList;

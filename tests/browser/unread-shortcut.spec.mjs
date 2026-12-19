@@ -83,7 +83,7 @@ test('feature disable and real Cordis withdraw/reprovide/remount leave no duplic
 
 test('failed durable mark reports native Toast, then retry publishes exactly one successful event',async({page})=>{
   await mount(page);await page.evaluate(()=>window.unreadShortcutFixture.failWrites(true));await page.getByRole('textbox',{name:'Composer'}).focus();await key(page);
-  await expect(page.getByRole('alert').filter({hasText:'Could not save the flag.'})).toBeVisible();expect((await stats(page)).unread).toEqual({});expect((await stats(page)).writes).toBe(0);
+  await expect(page.getByRole('alert')).toBeVisible();await expect(page.getByRole('alert')).toHaveText('Could not save the flag.');expect((await stats(page)).unread).toEqual({});expect((await stats(page)).writes).toBe(0);
   await expect(page.getByRole('alert').locator('svg')).toHaveAttribute('width','16');
   await page.evaluate(()=>window.unreadShortcutFixture.failWrites(false));await key(page);await expect.poll(async()=>(await stats(page)).unread).toEqual({main:true});
   expect((await stats(page)).writes).toBe(1); // failure feedback also emits the existing error event

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildFixture } from '../build-fixture.mjs';
+import { checkFocusRing } from './outline.mjs';
 import samples from '../image-fixtures.json' with { type:'json' };
 import { PROFILE_STORAGE_KEY } from '../../src/profile-store.js';
 
@@ -35,10 +36,10 @@ async function setup(page,options={}) {
 }
 async function menu(page,language='en') {
   await trigger(page).first().click();
-  await expect(page.getByRole('menuitem',{name:language==='en'?'Appearance':'Оформление',exact:true})).toBeVisible();
+  await expect(page.getByRole('menuitem',{name:language==='en'?'Appearance':'Имя и аватар',exact:true})).toBeVisible();
 }
 async function open(page,language='en') {
-  await menu(page,language);await page.getByRole('menuitem',{name:language==='en'?'Appearance':'Оформление',exact:true}).click();
+  await menu(page,language);await page.getByRole('menuitem',{name:language==='en'?'Appearance':'Имя и аватар',exact:true}).click();
   await expect(dialog(page)).toBeVisible();await expect(dialog(page)).toHaveAccessibleName(language==='en'?'DeepSeek Harness profile appearance':'Оформление профиля DeepSeek Harness');await expect(page.getByRole('menu')).toHaveCount(0);
 }
 async function save(page,name,language='en') { await input(page,language).fill(name);await dialog(page).getByRole('button',{name:language==='en'?'Save':'Сохранить',exact:true}).click();await expect(dialog(page)).toHaveCount(0); }
@@ -85,6 +86,27 @@ test('current DOM rows share native keyboard walk, Enter/Tab activation, Escape 
   await expect(dialog(page)).toBeVisible();await page.keyboard.press('Escape');await expect(trigger(page)).toBeFocused();
   await menu(page);await page.keyboard.press('Escape');await expect(page.getByRole('menu')).toHaveCount(0);await expect(trigger(page)).toBeFocused();
   expect((await page.evaluate(()=>window.profileFixture.counters())).signout).toBe(0);
+});
+
+test('profile dialog keeps its width when native Modal styles load last', async ({ page }) => {
+  await setup(page); await open(page);
+  await expect(dialog(page)).toHaveCSS('width', '388px');
+  await page.addStyleTag({ content: fixture.css });
+  expect(await dialog(page).evaluate(node => getComputedStyle(node).width)).toBe('388px');
+});
+
+for (const [width, height] of [[1280, 900], [390, 720], [800, 360]]) test(`profile focus rings fit after keyboard scrolling ${width}x${height}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await setup(page); await open(page);
+  await page.keyboard.press('ArrowRight');
+  await checkFocusRing(input(page), 'Profile name', 3);
+  await page.keyboard.press('Shift+Tab');
+  await checkFocusRing(dialog(page).locator('.wsp-profile-portrait'), 'Avatar', 3);
+  await page.keyboard.press('Tab');
+  await checkFocusRing(input(page), 'Profile name on return', 3);
+  await input(page).fill('Local Alice');
+  await page.keyboard.press('Tab');
+  await checkFocusRing(dialog(page).getByRole('button', { name: 'Reset to DeepSeek account details' }), 'Reset');
 });
 
 test('native busy auth action cannot be bypassed by opening another editor',async({page})=>{
@@ -199,6 +221,7 @@ test('unknown source classes and multiple launchers restore native projection in
 // Change only the native DOM, not the fixture bundle (which includes the adapter).
 const webAccount={menu:'yHnPSG',picture:'ZCYJYW_image'};
 const earlyDesktopAccount={menu:'ET65mq',picture:'_2OCXSG_image',legacy:true};
+const firstDesktopAccount={menu:'_8mDnW',picture:'M9Exdq_image',legacy:true};
 async function setupAccountBuild(page,build) {
   await setup(page,{native:{image:png}});
   await page.locator('[data-slot="settings.launcher"]').evaluate((slot,{menu,picture,legacy,image})=>{
@@ -211,7 +234,7 @@ async function setupAccountBuild(page,build) {
   },{...build,image:png});
 }
 
-for(const [distribution,build] of [['npm Web',webAccount],['Desktop 0.2.0-rc.2',earlyDesktopAccount]]) {
+for(const [distribution,build] of [['npm Web',webAccount],['Desktop 0.2.0-rc.2',earlyDesktopAccount],['Desktop 0.2.0-rc.1',firstDesktopAccount]]) {
   test(`${distribution} launcher projects name and avatar, opens Appearance and restores native content`,async({page})=>{
     await setupAccountBuild(page,build);await trigger(page).click();
     await expect.poll(async()=>({
@@ -225,6 +248,14 @@ for(const [distribution,build] of [['npm Web',webAccount],['Desktop 0.2.0-rc.2',
     await expect(trigger(page).locator(`.${build.menu}_label`)).toHaveText('Native Alice');await expect(trigger(page).locator(`.${build.picture}`)).toBeVisible();
   });
 }
+
+test('Desktop 0.2.0-rc.1 rejects an avatar from the rc.2 build',async({page})=>{
+  await setupAccountBuild(page,firstDesktopAccount);
+  await expect(customName(page)).toHaveText('Local');
+  await trigger(page).locator('.M9Exdq_image').evaluate(node=>{node.className='_2OCXSG_image';});
+  await expect(page.locator('[data-wsp-profile-owned],[data-wsp-profile-native-hidden]')).toHaveCount(0);
+  await expect(trigger(page).locator('._8mDnW_label')).toBeVisible();
+});
 
 for(const [part,foreign] of [['yHnPSG_avatar','ET65mq_avatar'],['ZCYJYW_image','zSpNNG_image'],['yHnPSG_anchor','yHnPSG_anchor _5Qcc8a_anchor']]) {
   test(`npm Web rejects a mixed ${part} even while its menu is open`,async({page})=>{
@@ -255,10 +286,37 @@ test('pending native close cannot reopen H after disable or plugin disposal',asy
   await expect(page.getByRole('menu')).toHaveCount(0);await expect(dialog(page)).toHaveCount(0);expect((await page.evaluate(()=>window.profileFixture.counters())).signout).toBe(0);
 });
 
+test('Chinese profile action is distinct from Settings and the open editor retranslates its error without losing the draft', async ({ page }) => {
+  await setup(page); await menu(page);
+  await page.evaluate(() => window.profileFixture.language('zh'));
+  await expect(page.getByRole('menuitem')).toHaveText(['设置Ctrl+,', '自定义昵称和头像', '意见反馈', '退出登录']);
+  await page.getByRole('menuitem', { name: '自定义昵称和头像', exact: true }).click();
+  const editor = dialog(page), field = editor.getByRole('textbox'), error = editor.getByRole('alert');
+  await expect(editor).toHaveAccessibleName('本地昵称和头像');
+  await expect(field).toHaveAccessibleName('昵称');
+  await expect(field).toHaveAttribute('placeholder', '昵称');
+  await expect(editor.locator('.wsp-profile-portrait')).toHaveAccessibleName('选择头像');
+  await field.fill('本地草稿');
+  await editor.locator('input[type="file"]').setInputFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') });
+  const imageError = '请选择 PNG、JPEG、WebP、GIF 或 AVIF 格式的图片。';
+  await expect(error).toHaveText(imageError);
+  await expect(field).toHaveAccessibleDescription(imageError);
+  await page.evaluate(() => window.profileFixture.language('ru'));
+  await expect(field).toHaveAccessibleName('Имя профиля');
+  await expect(error).toHaveText('Выберите изображение PNG, JPEG, WebP, GIF или AVIF.');
+  await expect(field).toHaveValue('本地草稿');
+  await page.evaluate(() => window.profileFixture.language('en'));
+  await expect(input(page)).toHaveValue('本地草稿');
+  await expect(field).toHaveAccessibleDescription('Choose a PNG, JPEG, WebP, GIF or AVIF image.');
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+  expect(await storage(page)).toBeNull();
+  expect(await page.evaluate(() => window.profileFixture.counters())).toEqual({ settings: 0, feedback: 0, signout: 0, signin: 0 });
+});
+
 test('RU native/menu translation updates while open and settings contains one toggle only',async({page})=>{
   await setup(page);await menu(page);await page.evaluate(()=>window.profileFixture.language('ru'));
-  await expect(page.getByRole('menuitem')).toHaveText(['НастройкиCtrl+,','Оформление','Обратная связь','Выйти']);
-  await page.getByRole('menuitem',{name:'Оформление',exact:true}).click();await expect(input(page,'ru')).toBeVisible();await expect(input(page,'ru')).toHaveAttribute('placeholder','Имя профиля');await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitem')).toHaveText(['НастройкиCtrl+,','Имя и аватар','Обратная связь','Выйти']);
+  await page.getByRole('menuitem',{name:'Имя и аватар',exact:true}).click();await expect(input(page,'ru')).toBeVisible();await expect(input(page,'ru')).toHaveAttribute('placeholder','Имя профиля');await page.keyboard.press('Escape');
   await menu(page,'ru');await page.getByRole('menuitem',{name:'Настройки',exact:false}).click();await expect(page.locator('#settings [role="switch"]')).toHaveCount(6);await expect(page.locator('#settings [data-wsp-profile-menu]')).toHaveCount(0);
 });
 

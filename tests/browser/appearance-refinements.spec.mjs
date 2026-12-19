@@ -26,7 +26,7 @@ async function expectNativeUnchanged(page){expect(await page.evaluate(()=>{
 
 for(const [lang,copy] of Object.entries({
   en:['Rename','Appearance','Show in folder','Delete workspace'],
-  ru:['Переименовать','Оформление','Показать в папке','Удалить рабочую область'],
+  ru:['Переименовать','Изменить значок','Показать в папке','Удалить рабочую область'],
 }))test(`T165 native adapter order and owned identity remain stable in ${lang}`,async({page})=>{
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')});await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
   await mountWorkspace(page,{lang});await openWorkspace(page);await page.evaluate(()=>window.workspaceMenuFixture.captureNative());await page.clock.runFor(64);
@@ -45,7 +45,7 @@ for(const [lang,copy] of Object.entries({
   const other=lang==='en'?'ru':'en';await page.evaluate(lang=>window.workspaceMenuFixture.configure({lang}),other);
   await expect(page.getByRole('menuitem',{name:other==='en'?'Rename':'Переименовать',exact:true})).toHaveCount(1);
   await page.evaluate(()=>document.dispatchEvent(new Event('scroll',{bubbles:true})));await page.clock.runFor(64);
-  expect(await rawOrder(page)).toEqual(other==='en'?['Rename','Appearance','Show in folder','separator','Delete workspace','content']:['Переименовать','Оформление','Показать в папке','separator','Удалить рабочую область','content']);
+  expect(await rawOrder(page)).toEqual(other==='en'?['Rename','Appearance','Show in folder','separator','Delete workspace','content']:['Переименовать','Изменить значок','Показать в папке','separator','Удалить рабочую область','content']);
   expect((await page.evaluate(()=>window.workspaceMenuFixture.snapshot())).calls).toEqual({});
 });
 

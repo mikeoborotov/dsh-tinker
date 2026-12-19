@@ -3,6 +3,8 @@ import { MenuItemButton, Tooltip, Toast } from '@deepseek-ai/dsh-client-ui-primi
 import { useStore } from './use-store.js';
 import { attachSidebarBranding } from './sidebar-branding.js';
 import { registerUnreadShortcuts } from './unread-shortcuts.js';
+import { storageErrorKey } from './store.js';
+import { flagFailure } from './unread.js';
 
 export const SESSION_ACTION_CSS = `
 .wsp-session-action-root{display:contents}
@@ -35,7 +37,7 @@ export function registerSidebarFeatures(ctx, { prefs, reminders, namespace }) {
         setOpen(false);
         void reminders.markUnread(sessionId).catch(reason => reminders.reportError(reason));
       }}>{t('markUnread')}</MenuItemButton>
-      {state.error && <span role="alert" className="wsp-unread-error">{state.error}</span>}
+      {state.error && <span role="alert" className="wsp-unread-error">{flagFailure(t, state)}</span>}
     </div>;
   }
   function RowAction({ sessionId, t }) {
@@ -47,10 +49,10 @@ export function registerSidebarFeatures(ctx, { prefs, reminders, namespace }) {
         <button type="button" className="wsp-session-action" aria-label={t('markUnread')} onClick={async event => {
           event.stopPropagation();
           try { await reminders.markUnread(sessionId); setError(''); }
-          catch (reason) { setError(t('unreadFailed') + ' ' + reason.message); reminders.reportError(reason); }
+          catch (reason) { setError(storageErrorKey(reason, 'unreadFailed')); reminders.reportError(reason); }
         }}><FlagIcon size={14} /></button>
       </Tooltip>
-      {(error || state.error) && <span role="alert" className="wsp-unread-error">{error || state.error}</span>}
+      {(error || state.error) && <span role="alert" className="wsp-unread-error">{flagFailure(t, state, error)}</span>}
     </span>;
   }
   function Leading({ sessionId, t }) {
@@ -63,7 +65,7 @@ export function registerSidebarFeatures(ctx, { prefs, reminders, namespace }) {
   function FailureNotice({ t }) {
     const state = useStore(reminders), [dismissed, setDismissed] = useState(0);
     if (!state.lastError || state.errorSequence === dismissed) return null;
-    return <span data-wsp-owned=""><Toast key={state.errorSequence} text={t('unreadFailed') + ' ' + state.lastError} icon={<FlagIcon />} holdMs={8000} onDone={() => setDismissed(state.errorSequence)} /></span>;
+    return <span data-wsp-owned=""><Toast key={state.errorSequence} text={flagFailure(t, state)} icon={<FlagIcon />} holdMs={8000} onDone={() => setDismissed(state.errorSequence)} /></span>;
   }
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay', id: 'workspace-plus-unread-error', order: 95, locale: namespace,

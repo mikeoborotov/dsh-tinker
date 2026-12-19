@@ -13,7 +13,11 @@ const effects=[], roots=[];
 const rendered = new Map();
 let refreshes=0, language='legacy';
 const localeTables={};
-const translate=()=>key=>language==='legacy'?({appearance:'Appearance'}[key]??key):(localeTables.workspacePlus?.[language]?.[key]??key);
+const workspaceZh = { rename: '重命名', 'delete.workspace': '删除工作区' };
+const translate=namespace=>key=>{
+ if(namespace==='workspace' && language==='zh')return workspaceZh[key]??key;
+ return language==='legacy'?({appearance:'Appearance'}[key]??key):(localeTables.workspacePlus?.[language]?.[key]??key);
+};
 const ctx={
  locale:{register(name,tables){localeTables[name]=tables;return()=>{delete localeTables[name];};},bind:translate},
  effect(fn){const dispose=fn();if(typeof dispose==='function')effects.push(dispose);},
@@ -41,9 +45,11 @@ window.fixture={
  openWorkspaceMenu(){
   const anchor=document.getElementById('menu-anchor');anchor.click();anchor.setAttribute('aria-expanded','true');
   const menu=document.createElement('div');menu.setAttribute('role','menu');
-  menu.innerHTML='<div role="presentation"><div><button role="menuitem"><span><svg xmlns="http://www.w3.org/2000/svg"/></span><span>Rename</span></button></div><div><button role="menuitem"><span><svg xmlns="http://www.w3.org/2000/svg"/></span><span>Delete workspace</span></button></div></div>';
+  const copy=language==='zh'?workspaceZh:{rename:'Rename','delete.workspace':'Delete workspace'};
+  menu.innerHTML=`<div role="presentation"><div><button role="menuitem"><span><svg xmlns="http://www.w3.org/2000/svg"/></span><span>${copy.rename}</span></button></div><div><button role="menuitem"><span><svg xmlns="http://www.w3.org/2000/svg"/></span><span>${copy['delete.workspace']}</span></button></div></div>`;
   anchor.addEventListener('click',()=>{menu.remove();anchor.setAttribute('aria-expanded','false');},{once:true});document.body.append(menu);
  },
- setLanguage(value){language=value;for(const {root,Component,options} of rendered.values())root.render(<Component {...options.inject?.('s1')} t={ctx.locale.bind()} lang={language} />);},
+ // The standard slot seat provides t without requiring an explicit lang prop.
+ setLanguage(value,{passLang=true}={}){language=value;for(const {root,Component,options} of rendered.values())root.render(<Component {...options.inject?.('s1')} t={ctx.locale.bind()} lang={passLang?language:undefined} />);},
  setWorkspaces(items){workspaceState.set({items,phase:'ready'});},
 };

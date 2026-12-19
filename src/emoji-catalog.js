@@ -36,7 +36,7 @@ const literalKey = text => text.replace(/\uFE0F/gu, '');
 const index = EMOJI.map(entry => ({ entry, literal: literalKey(entry.emoji) }));
 
 /**
- * All query tokens must match combined RU/EN names/CLDR keywords or literal emoji.
+ * All query tokens must match combined EN/RU/ZH names/CLDR keywords or literal emoji.
  * Matches retain official Unicode order; no result limit and no platform hiding.
  * Empty query returns the entire requested category; unknown category returns [].
  * Literal lookup accepts both fully-qualified and selector-less pasted emoji.

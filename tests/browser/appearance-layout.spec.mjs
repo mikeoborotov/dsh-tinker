@@ -1,11 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { buildFixture } from '../build-fixture.mjs';
+import { checkFocusRing } from './outline.mjs';
+import { checkWorkspaceGeometry } from '../workspace-geometry.mjs';
 import samples from '../image-fixtures.json' with { type:'json' };
 let fixture;
 test.beforeAll(async()=>{fixture=await buildFixture();});
 const words={
  en:{title:'Workspace appearance',preview:'Preview in workspace list',type:'Select icon type',color:'Select icon color',icon:'Select icon',emoji:'Select emoji',paste:'Or paste your emoji',upload:'Upload image',modes:['Icon','Emoji','Image'],category:'Emoji category',search:'Search emoji',all:'All categories',cancel:'Cancel',save:'Save',close:'Close',reset:'Restore default'},
- ru:{title:'Оформление Workspace',preview:'Превью в списке Workspace',type:'Выберите тип иконки',color:'Выберите цвет иконки',icon:'Выберите иконку',emoji:'Выберите эмодзи',paste:'Или вставьте свой эмодзи',upload:'Загрузите изображение',modes:['Иконка','Emoji','Изображение'],category:'Категория emoji',search:'Поиск emoji',all:'Все категории',cancel:'Отмена',save:'Сохранить',close:'Закрыть',reset:'Восстановить по умолчанию'},
+ ru:{title:'Значок рабочего пространства',preview:'Вид на боковой панели',type:'Выберите тип значка',color:'Выберите цвет значка',icon:'Выберите значок',emoji:'Выберите эмодзи',paste:'Или вставьте свой эмодзи',upload:'Загрузите изображение',modes:['Значок','Эмодзи','Изображение'],category:'Категория эмодзи',search:'Поиск эмодзи',all:'Все категории',cancel:'Отмена',save:'Сохранить',close:'Закрыть',reset:'Восстановить по умолчанию'},
 };
 const pageErrors=new WeakMap();
 test.beforeEach(({page})=>{const errors=[];pageErrors.set(page,errors);page.on('pageerror',error=>errors.push(error.message));});
@@ -13,10 +15,11 @@ test.afterEach(({page})=>expect(pageErrors.get(page)).toEqual([]));
 async function setup(page,{language='en',dark=true,viewport={width:1280,height:900},longName=false}={}){
  await page.setViewportSize(viewport);
  await page.route('http://fixture.test/**',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html><body style="margin:0;background:var(--dsw-alias-bg-layer-1)"><div data-row-key="workspace:w1" role="treeitem"><span><svg width="16" height="16"/></span><span><svg/></span><span>Infra</span><span><button id="menu-anchor">...</button><button>New</button></span></div><div id="overlay"></div><div id="settings"></div><div id="marker"></div></body></html>`}));
- await page.goto('http://fixture.test/');await page.addStyleTag({content:fixture.css});
+ await page.goto('http://fixture.test/');const nativeStyles=await page.addStyleTag({content:fixture.css});
  if(dark)await page.evaluate(()=>document.body.setAttribute('data-ds-dark-theme',''));
  await page.addScriptTag({content:fixture.js});await page.evaluate(({language,longName})=>{window.fixture.mount();window.fixture.setLanguage(language);if(longName)window.fixture.setWorkspaces([{workspaceId:'w1',title:'A protected workspace name '.repeat(18),sessionIds:['s1']}]);},{language,longName});
- await page.evaluate(()=>window.fixture.openWorkspaceMenu());await page.getByRole('menuitem',{name:/^(Appearance|Оформление)$/}).click();await expect(page.getByRole('dialog')).toBeVisible();
+ await page.evaluate(()=>window.fixture.openWorkspaceMenu());await page.getByRole('menuitem',{name:language==='ru'?'Изменить значок':'Appearance',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();
+ return nativeStyles;
 }
 const category=(page,language='en')=>page.getByRole('button',{name:words[language].category,exact:true});
 const menu=page=>page.locator('.wsp-emoji-category-menu');
@@ -25,8 +28,18 @@ async function geometry(page,language='en'){
 }
 function sameGeometry(actual,expected){for(const key of ['x','y','width','height','footerY'])expect(Math.abs(actual[key]-expected[key]),key).toBeLessThan(.6);}
 async function mode(page,index,language='en'){await page.getByRole('button',{name:words[language].modes[index],exact:true}).click();}
+test('Workspace appearance keeps its geometry when native styles load last', async ({page}) => {
+  const nativeStyles = await setup(page);
+  await nativeStyles.evaluate(sheet => document.head.append(sheet));
+  await checkWorkspaceGeometry(page);
+  for (const width of [641, 640, 390]) {
+    await page.setViewportSize({width, height: 900});
+    await checkWorkspaceGeometry(page);
+  }
+});
 for(const [language,dark]of[['en',true],['ru',false]])test(`B approved desktop geometry and labels ${language}`,async({page},testInfo)=>{
  await setup(page,{language,dark,longName:true});const t=words[language];const initial=await geometry(page,language);
+ await checkWorkspaceGeometry(page);
  expect(initial.width).toBe(760);expect(initial.height).toBe(620);
  const left=await page.locator('.wsp-appearance-context').boundingBox(),right=await page.locator('.wsp-appearance-editor').boundingBox();expect(left.width).toBe(208);expect(right.x).toBeGreaterThan(left.x+left.width);
  await expect(page.getByText(t.type,{exact:true})).toBeVisible();await expect(page.getByRole('group',{name:t.preview,exact:true})).toBeVisible();
@@ -38,6 +51,62 @@ for(const [language,dark]of[['en',true],['ru',false]])test(`B approved desktop g
   await page.mouse.move(1100,800);await page.getByRole('dialog').screenshot({path:testInfo.outputPath(`${language}-${index}.png`),animations:'disabled'});
  }
 });
+
+async function checkGridFocus(page, label, scrolls) {
+  const grid = page.locator('.wsp-choice-grid'), choices = grid.getByRole('button');
+  const count = await choices.count();
+  for (const reverse of [false, true]) {
+    const key = reverse ? 'Shift+Tab' : 'Tab';
+    const edge = reverse ? choices.last() : choices.first();
+    await edge.focus();
+    await checkFocusRing(edge, `${label} ${key} start`);
+    if (!scrolls) continue;
+    // Follow real keyboard scrolling instead of assuming a fixed column count.
+    const start = await grid.evaluate(node => node.scrollTop);
+    for (let i = 1; i < count; i++) {
+      await page.keyboard.press(key);
+      if (await grid.evaluate(node => node.scrollTop) !== start) break;
+    }
+    expect(await grid.evaluate(node => node.scrollTop), `${label} ${key} must scroll`).not.toBe(start);
+    await checkFocusRing(grid.locator('button:focus'), `${label} after ${key} scroll`);
+  }
+}
+
+for (const [width, height] of [[1280, 900], [390, 720], [800, 360], [390, 540]]) {
+  test(`Workspace keyboard focus stays inside clipping ancestors at ${width}x${height}`, async ({ page }, info) => {
+    await setup(page, { viewport: { width, height } });
+    const initial = await geometry(page);
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button('Close').focus();
+    for (const name of words.en.modes) {
+      await page.keyboard.press('Tab');
+      await checkFocusRing(button(name), name);
+    }
+    await button('Custom color').press('Tab');
+    await checkFocusRing(page.getByRole('searchbox', { name: 'Search icons' }), 'Search icons', 2);
+    await checkGridFocus(page, 'Icon', width !== 1280);
+
+    await mode(page, 2);
+    await mode(page, 1);
+    const search = page.getByRole('searchbox', { name: 'Search emoji' });
+    await search.fill('rocket');
+    await search.press('ArrowRight');
+    await checkFocusRing(search, 'Search emoji: rocket', 2);
+    await page.screenshot({ path: info.outputPath('emoji-focus.png'), animations: 'disabled', caret: 'hide' });
+    await search.fill('');
+    await search.press('Tab');
+    await checkFocusRing(category(page), 'Emoji category');
+    await checkGridFocus(page, 'Emoji', true);
+    await page.locator('.wsp-emoji-grid button').last().press('Tab');
+    await checkFocusRing(button('Show more'), 'Show more');
+    await page.keyboard.press('Tab');
+    await checkFocusRing(page.locator('#wsp-emoji'), 'Paste emoji', 2);
+    await page.screenshot({ path: info.outputPath('paste-focus.png'), animations: 'disabled', caret: 'hide' });
+    sameGeometry(await geometry(page), initial);
+    await expect(button('Save')).toBeInViewport();
+  });
+}
+
 test('B category is a real portaled native Menu with aligned hover/check and preserved query',async({page},testInfo)=>{
  await setup(page);await mode(page,1);await expect(page.getByRole('combobox')).toHaveCount(0);await expect(category(page)).toHaveCSS('height','44px');
  const search=page.getByRole('searchbox',{name:'Search emoji',exact:true});await search.fill('rocket');const before=await geometry(page);await category(page).click();await expect(menu(page)).toBeVisible();
@@ -74,7 +143,7 @@ test('B late input composition ArrowDown is guarded once before category opening
 
 test('B category dismisses on kind, locale, reset, editor scroll and workspace removal without losing drafts',async({page})=>{
  await setup(page);await mode(page,1);await page.getByRole('searchbox',{name:'Search emoji',exact:true}).fill('rocket');await page.locator('#wsp-emoji').fill('🏠');await category(page).click();await page.evaluate(()=>window.fixture.setLanguage('ru'));await expect(menu(page)).toHaveCount(0);
- await category(page,'ru').click();await mode(page,0,'ru');await expect(menu(page)).toHaveCount(0);await mode(page,1,'ru');await expect(page.getByRole('searchbox',{name:'Поиск emoji',exact:true})).toHaveValue('rocket');await expect(page.locator('#wsp-emoji')).toHaveValue('🏠');
+ await category(page,'ru').click();await mode(page,0,'ru');await expect(menu(page)).toHaveCount(0);await mode(page,1,'ru');await expect(page.getByRole('searchbox',{name:'Поиск эмодзи',exact:true})).toHaveValue('rocket');await expect(page.locator('#wsp-emoji')).toHaveValue('🏠');
  await category(page,'ru').click();await page.getByRole('button',{name:words.ru.reset,exact:true}).click();await expect(menu(page)).toHaveCount(0);await expect(page.getByRole('button',{name:words.ru.reset,exact:true})).toBeFocused();
  await page.setViewportSize({width:800,height:360});await category(page,'ru').click();await page.locator('.wsp-appearance-editor').evaluate(node=>{node.scrollTop=node.scrollHeight;});await expect(menu(page)).toHaveCount(0);
  await category(page,'ru').click();await page.evaluate(()=>window.fixture.setWorkspaces([]));await expect(page.getByRole('dialog')).toHaveCount(0);await expect(menu(page)).toHaveCount(0);await expect(page.locator('[data-menu-backing]')).toHaveCount(0);

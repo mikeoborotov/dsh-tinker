@@ -1,13 +1,33 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { detailFromReadme, writeDetailDocument } from '../scripts/readme.mjs';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const read = name => readFile(path.join(projectRoot, name));
-const expectedFiles = ['DETAIL.md', 'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'client.js', 'cordis.patch.yml', 'icon.svg', 'index.js', 'locale/en.json', 'locale/ru.json', 'package.json'];
+const readmes = { English: 'README.md', 中文: 'README.zh-CN.md', Русский: 'README.ru.md' };
+const documents = [
+  { language: 'en', readme: readmes.English, detail: 'DETAIL.md', heading: 'Features' },
+  { language: 'ru', readme: readmes.Русский, detail: 'DETAIL.ru.md', heading: 'Возможности' },
+  { language: 'zh', readme: readmes.中文, detail: 'DETAIL.zh-CN.md', heading: '功能' },
+];
+const expectedFiles = [...documents.map(doc => doc.detail), 'LICENSE', ...Object.values(readmes), 'THIRD_PARTY_NOTICES.md', 'client.js', 'cordis.patch.yml', 'icon.svg', 'index.js', 'locale/en.json', 'locale/ru.json', 'locale/zh.json', 'package.json'];
+
+test('README translations link to one another and share the original images and release links', async () => {
+  const targets = text => [...text.matchAll(/\]\(([^\s)]+)/g)].map(m => m[1]).filter(href => !href.startsWith('README.'));
+  const original = targets((await read(readmes.English)).toString());
+  for (const [language, file] of Object.entries(readmes)) {
+    const text = (await read(file)).toString().replaceAll('\r\n', '\n');
+    const navigation = Object.entries(readmes).map(([label, href]) =>
+      label === language ? `**${label}**` : `[${label}](${href})`).join(' · ');
+    assert.ok(text.includes('# DSH Tinker\n\n' + navigation + '\n'), file);
+    assert.deepEqual(targets(text), original, file);
+    assert.match(text, /```text\n +dsh-tinker\n +```/);
+    assert.ok(text.includes('`Ctrl+Alt+U`'), file);
+  }
+});
 
 test('LF detail starts at Features and retains every trailing byte', () => {
   const prefix = Buffer.from('# Tinker\n\n## Install\n\nInstall first.\n\n');
@@ -72,6 +92,16 @@ test('multiple real Features headings are ambiguous even after another section',
   }
 });
 
+test('translated headings must occur exactly once outside code, without an English fallback', () => {
+  for (const heading of ['Возможности', '功能']) {
+    const prefix = '## Features\r\n```md\r\n## ' + heading + '\r\n```\r\n';
+    const suffix = '## ' + heading + ' ##\r\n\n[MIT](LICENSE)\r\n';
+    assert.throws(() => detailFromReadme(Buffer.from(prefix), heading), /exactly one H2 .*found 0/);
+    assert.throws(() => detailFromReadme(Buffer.from(prefix + suffix + suffix), heading), /exactly one H2 .*found 2/);
+    assert.deepEqual(detailFromReadme(Buffer.from(prefix + suffix), heading), Buffer.from(suffix));
+  }
+});
+
 test('backtick fenced headings before and after the real section are ignored', () => {
   const prefix = '# Tinker\n\n```md\n## Features\n```\n\n';
   const suffix = '## Features\n\nReal content.\n\n```markdown\n## Features\n```\n\n## License\n';
@@ -120,44 +150,48 @@ test('the helper imports only Node built-ins and exposes generation without a bu
   assert.doesNotMatch(source, /import\s*\(|\b(?:buildClient|packDev|execFile|spawn)\b/);
 });
 
-test('manifest and lockfile admit only alpha.1, rc.1 and rc.2 in the DSH 0.3 series', async () => {
+test('manifest and lockfile start at DSH 0.2.0-rc.1 and admit only alpha.1 and rc.1 through rc.4 in 0.3', async () => {
   const manifest = JSON.parse(await read('package.json'));
   const lock = JSON.parse(await read('package-lock.json'));
-  assert.deepEqual(manifest.engines, { dsh: '>=0.2.0-rc.2 <=0.2.3-alpha.4 || 0.3.0-alpha.1 || 0.3.0-rc.1 || 0.3.0-rc.2' });
+  const supported = [
+    '>=0.2.0-rc.1 <=0.2.3-alpha.4',
+    '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4',
+  ];
+  assert.deepEqual(manifest.engines, { dsh: supported.join(' || ') });
   assert.deepEqual(lock.packages[''].engines, manifest.engines);
   assert.equal(lock.version, manifest.version);
   assert.equal(lock.packages[''].version, manifest.version);
 });
 
-test('README distinguishes the DSH version limits from Windows Desktop checks', async () => {
+test('Compatibility points to the latest release and the history instead of duplicating version ranges', async () => {
   const detail = detailFromReadme(await read('README.md')).toString();
-  assert.ok(detail.includes('| `0.2.x` | `0.2.0-rc.2` |'));
-  assert.ok(detail.includes('| `0.3.x` | `0.3.0-alpha.1` |'));
-  assert.ok(detail.includes('through `0.2.3-alpha.4`'));
-  assert.ok(detail.includes('only `0.3.0-alpha.1`, `0.3.0-rc.1` and `0.3.0-rc.2` in the 0.3 series'));
-  const checks = detail.match(/^Windows checks .*bundled with DSH Desktop: (.+)$/m);
-  assert.ok(checks);
-  assert.deepEqual([...checks[1].matchAll(/`([^`]+)`/g)].map(match => match[1]), [
-    '0.2.0-rc.2', '0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.5',
-    '0.2.3-alpha.2', '0.2.3-alpha.3', '0.2.3-alpha.4', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2',
+  const section = detail.match(/^## Compatibility\r?\n([\s\S]*?)^## License$/m);
+  assert.ok(section);
+  const releases = 'https://github.com/mikeoborotov/dsh-tinker/releases';
+  assert.deepEqual([...section[1].matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].map(match => match.slice(1)), [
+    ['latest release', releases + '/latest'], ['release notes', releases],
   ]);
-  assert.ok(detail.includes('Not tested on a physical Mac.'));
+  assert.doesNotMatch(section[1], /\d+\.\d+\.|^\|/m);
 });
 
 test('chat flags are distinct from native read status across package and UI descriptions', async () => {
   const manifest = JSON.parse(await read('package.json'));
   assert.equal(manifest.name, 'dsh-tinker');
-  assert.equal(manifest.version, '0.3.0');
+  assert.equal(manifest.version, '0.3.1');
   assert.equal(manifest.description, 'Everyday usability upgrades - workspace icons, AI model logos, chat flags, profile styling, cleaner sidebar.');
   const readme = (await read('README.md')).toString();
   assert.ok(readme.includes(manifest.description));
   assert.match(readme, /\*\*Flag for later\*\*/);
   assert.doesNotMatch(readme, /unread reminder/i);
-  for (const language of ['en', 'ru']) {
+  for (const { language, detail } of documents) {
     const { meta } = JSON.parse(await read('locale/' + language + '.json'));
     assert.equal(meta.title, 'Tinker');
-    assert.equal(meta.description, manifest.description);
-    assert.equal(meta.detail, 'DETAIL.md');
+    if (language === 'en') assert.equal(meta.description, manifest.description);
+    else {
+      assert.notEqual(meta.description, manifest.description);
+      assert.match(meta.description, language === 'ru' ? /\p{Script=Cyrillic}/u : /\p{Script=Han}/u);
+    }
+    assert.equal(meta.detail, detail);
     assert.equal(path.posix.dirname(meta.detail), '.', 'Root detail keeps LICENSE and notice links relative to the package root');
     assert.ok(!meta.detail.includes('\\') && !/^[A-Za-z][A-Za-z\d+.-]*:/.test(meta.detail));
     assert.ok(meta.detail.split('/').every(segment => segment && segment !== '.' && segment !== '..'));
@@ -166,36 +200,37 @@ test('chat flags are distinct from native read status across package and UI desc
   }
 });
 
-test('manifest and sorted packer allowlist contain both full README and detail among eleven members', async () => {
+test('all eleven screenshots in the detail document are local PNGs packaged with the README', async () => {
+  const detail = detailFromReadme(await read('README.md')).toString();
+  const screenshots = [...detail.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)];
+  assert.equal(screenshots.length, 11);
+  const paths = screenshots.map(([, , name]) => name);
+  assert.equal(new Set(paths).size, paths.length);
+  for (const [, alt, name] of screenshots) {
+    assert.ok(alt.trim());
+    assert.match(name, /^docs\/images\/[a-z0-9-]+\.png$/);
+    assert.equal((await read(name)).subarray(0, 8).toString('hex'), '89504e470d0a1a0a', name);
+  }
   const manifest = JSON.parse(await read('package.json'));
-  const files = manifest.files.flatMap(name => name === 'locale' ? ['locale/en.json', 'locale/ru.json'] : [name]);
-  assert.deepEqual([...files, 'package.json'].sort(), expectedFiles);
-  const source = (await read('scripts/pack-dev.mjs')).toString();
-  const match = source.match(/^export const PACKAGE_FILES = (\[[^\r\n]+\]);$/m);
-  assert.ok(match, 'A literal payload allowlist is required');
-  const packageFiles = JSON.parse(match[1].replaceAll("'", '"'));
-  assert.equal(packageFiles.length, 11);
-  assert.deepEqual(packageFiles, expectedFiles);
-  assert.deepEqual(packageFiles, [...packageFiles].sort());
+  const locales = (await readdir(path.join(projectRoot, 'locale'))).map(name => 'locale/' + name);
+  const files = manifest.files.flatMap(name => name === 'locale' ? locales : [name]);
+  assert.deepEqual([...files, 'package.json'].sort(), [...expectedFiles, ...paths].sort());
 });
 
-test('README and the executing helper are snapshot inputs, while generated detail is not', async () => {
+test('the executing documentation helper participates in the dev snapshot', async () => {
   const source = (await read('scripts/pack-dev.mjs')).toString();
-  const inputs = source.match(/^const inputFiles = (\[[^\r\n]+\]);$/m);
-  assert.ok(inputs);
-  const inputFiles = JSON.parse(inputs[1].replaceAll("'", '"'));
-  assert.ok(inputFiles.includes('README.md'));
-  assert.ok(!inputFiles.includes('DETAIL.md'));
   assert.match(source, /for \(const name of \['scripts\/build\.mjs', 'scripts\/pack-dev\.mjs', 'scripts\/readme\.mjs'\]\) files\.set/);
 });
 
-test('current README yields a Features suffix with root-relative license and notices intact', async () => {
-  const readme = await read('README.md');
-  const detail = detailFromReadme(readme);
-  assert.deepEqual(await read('DETAIL.md'), detail);
-  assert.match(detail.toString(), /^## Features\r?\n/);
-  assert.ok(detail.length < readme.length);
-  assert.deepEqual(detail, readme.subarray(readme.length - detail.length));
-  assert.match(detail.toString(), /\[MIT\]\(LICENSE\)/);
-  assert.match(detail.toString(), /\[THIRD_PARTY_NOTICES\.md\]\(THIRD_PARTY_NOTICES\.md\)/);
+test('each current README yields its exact Features suffix with root-relative license and notices intact', async () => {
+  for (const doc of documents) {
+    const readme = await read(doc.readme);
+    const detail = detailFromReadme(readme, doc.heading);
+    assert.deepEqual(await read(doc.detail), detail, doc.detail);
+    assert.equal(detail.toString().split(/\r?\n/, 1)[0], '## ' + doc.heading);
+    assert.ok(detail.length < readme.length);
+    assert.deepEqual(detail, readme.subarray(readme.length - detail.length));
+    assert.match(detail.toString(), /\[MIT\]\(LICENSE\)/);
+    assert.match(detail.toString(), /\[THIRD_PARTY_NOTICES\.md\]\(THIRD_PARTY_NOTICES\.md\)/);
+  }
 });

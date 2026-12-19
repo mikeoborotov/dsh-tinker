@@ -9,10 +9,13 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { packDev, readPackageTarball, verifyDevPackage, DEV_NAME, DEV_TITLE, PACKAGE_FILES } from '../scripts/pack-dev.mjs';
-import { detailFromReadme } from '../scripts/readme.mjs';
+import { DETAIL_DOCUMENTS, detailFromReadme } from '../scripts/readme.mjs';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const read = name => readFile(path.join(projectRoot, name));
+const screenshots = PACKAGE_FILES.filter(name => name.startsWith('docs/images/'));
+const translations = ['README.zh-CN.md', 'README.ru.md'];
+const locales = ['locale/en.json', 'locale/ru.json', 'locale/zh.json'];
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const require = createRequire(import.meta.url);
 const fixtureReadme = Buffer.from([
@@ -70,7 +73,9 @@ async function fixture(run) {
     await mkdir(temporaryParent);
     await mkdir(path.join(root, 'src'));
     await mkdir(path.join(root, 'locale'));
-    for (const name of ['package-lock.json', 'cordis.patch.yml', 'index.js', 'icon.svg', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'locale/en.json', 'locale/ru.json']) await writeFile(path.join(root, name), await read(name));
+    await mkdir(path.join(root, 'docs/images'), { recursive: true });
+    for (const name of [...screenshots, ...translations]) await writeFile(path.join(root, name), await read(name));
+    for (const name of ['package-lock.json', 'cordis.patch.yml', 'index.js', 'icon.svg', 'LICENSE', 'THIRD_PARTY_NOTICES.md', ...locales]) await writeFile(path.join(root, name), await read(name));
     const manifest = JSON.parse(await read('package.json'));
     manifest.scripts = { prepack: 'node -e "require(\'fs\').writeFileSync(\'LIFECYCLE_RAN\',\'bad\');process.exit(73)"' };
     await writeFile(path.join(root, 'package.json'), JSON.stringify(manifest));
@@ -79,7 +84,7 @@ async function fixture(run) {
     await writeFile(path.join(root, 'client.js'), 'STALE_CLIENT_MUST_NEVER_BE_PACKED');
     await writeFile(path.join(root, '.env'), 'DO_NOT_COPY_OR_READ=fixture-only\n');
     await writeFile(path.join(root, 'README.md'), fixtureReadme);
-    await writeFile(path.join(root, 'DETAIL.md'), 'STALE_DETAIL_MUST_NEVER_BE_PACKED');
+    for (const { detail } of DETAIL_DOCUMENTS) await writeFile(path.join(root, detail), 'STALE_DETAIL_MUST_NEVER_BE_PACKED');
     await run(root, temporaryParent);
   } finally {
     assert.ok(path.isAbsolute(owner) && path.dirname(owner) === parent && path.basename(owner).startsWith('tinker packaging fixture '));
@@ -128,12 +133,16 @@ test('dev tgz is a fresh real npm package with matching metadata, factory, local
   const bytes = await readFile(result.tarball);
   assert.equal(sha256(bytes), result.sha256);
   const files = readPackageTarball(bytes);
-  assert.equal(files.size, 11);
+  assert.equal(screenshots.length, 11);
+  for (const name of [...screenshots, ...translations]) assert.deepEqual(files.get(name), await read(name), name);
   assert.deepEqual([...files.keys()].sort(), PACKAGE_FILES);
   const manifest = verifyDevPackage(files, result.version);
   assert.equal(manifest.name, DEV_NAME);
-  assert.match(result.version, /^0\.3\.0-develop\.s[a-f0-9]{12}$/);
   const stable = JSON.parse(await read('package.json'));
+  assert.equal(result.version.slice(0, stable.version.length), stable.version);
+  assert.match(result.version.slice(stable.version.length), /^-develop\.s[a-f0-9]{12}$/);
+  const stableFiles = stable.files.flatMap(name => name === 'locale' ? locales : [name]);
+  assert.deepEqual(PACKAGE_FILES, [...stableFiles, 'package.json'].sort());
   for (const key of ['engines', 'exports', 'files', 'dsh', 'repository', 'icon', 'license']) assert.deepEqual(manifest[key], stable[key]);
   assert.equal(JSON.parse(await readFile(path.join(root, 'package.json'))).name, 'dsh-tinker');
   assert.equal(JSON.parse(await readFile(path.join(root, 'package-lock.json'))).name, 'dsh-tinker');
@@ -142,12 +151,15 @@ test('dev tgz is a fresh real npm package with matching metadata, factory, local
   assert.match(client, /fresh-source-A/);
   assert.deepEqual(files.get('README.md'), readme, 'Pack the full source README without a prologue or transformations');
   assert.equal(sha256(files.get('README.md')), sha256(readme));
-  assert.deepEqual(files.get('DETAIL.md'), detailFromReadme(readme), 'Derive the detail from the snapshot, not a stale generated source file');
-  for (const language of ['en', 'ru']) {
-    const { meta } = JSON.parse(files.get('locale/' + language + '.json'));
-    assert.equal(meta.title, DEV_TITLE);
-    assert.equal(meta.description, stable.description);
-    assert.equal(meta.detail, 'DETAIL.md');
+  for (const { locale, detail, readme: name, heading } of DETAIL_DOCUMENTS) {
+    const sourceReadme = await readFile(path.join(root, name));
+    assert.deepEqual(files.get(detail), detailFromReadme(sourceReadme, heading), 'Derive ' + detail + ' from the snapshot, not a stale generated source file');
+    const expected = JSON.parse(await read(locale));
+    expected.meta.title = DEV_TITLE;
+    assert.deepEqual(JSON.parse(files.get(locale)), expected, 'Only the title changes in ' + locale);
+    assert.equal(expected.meta.detail, detail);
+    if (locale === 'locale/en.json') assert.equal(expected.meta.description, stable.description);
+    else assert.notEqual(expected.meta.description, stable.description);
   }
   const { registration, exports, requests } = withRegistration(client);
   assert.equal(registration.id, DEV_NAME);
@@ -185,11 +197,23 @@ test('dev tgz is a fresh real npm package with matching metadata, factory, local
     const invalid = new Map(files).set('locale/en.json', Buffer.from(JSON.stringify(locale)));
     assert.throws(() => verifyDevPackage(invalid, result.version), /Locale detail/);
   }
-  const missingDetail = new Map(files);
-  missingDetail.delete('DETAIL.md');
-  assert.throws(() => verifyDevPackage(missingDetail, result.version));
-  const staleDetail = new Map(files).set('DETAIL.md', Buffer.from('## Features\nSTALE_DETAIL'));
-  assert.throws(() => verifyDevPackage(staleDetail, result.version), /Detail must match/);
+  for (const { locale, detail, heading } of DETAIL_DOCUMENTS) {
+    const missingDetail = new Map(files);
+    missingDetail.delete(detail);
+    assert.throws(() => verifyDevPackage(missingDetail, result.version));
+    const staleDetail = new Map(files).set(detail, Buffer.from('## ' + heading + '\nSTALE_DETAIL'));
+    assert.throws(() => verifyDevPackage(staleDetail, result.version), /Detail must match/);
+    if (locale !== 'locale/en.json') {
+      const metadata = JSON.parse(files.get(locale));
+      metadata.meta.detail = 'DETAIL.md';
+      const invalid = new Map(files).set(locale, Buffer.from(JSON.stringify(metadata)));
+      assert.throws(() => verifyDevPackage(invalid, result.version), /Locale detail/);
+      metadata.meta.detail = detail;
+      metadata.meta.description = stable.description;
+      invalid.set(locale, Buffer.from(JSON.stringify(metadata)));
+      assert.throws(() => verifyDevPackage(invalid, result.version), /localized description/);
+    }
+  }
   const tar = gunzipSync(bytes);
   const badChecksum = Buffer.from(tar); badChecksum[0] ^= 1;
   assert.throws(() => readPackageTarball(gzipSync(badChecksum)), /checksum/);
@@ -249,8 +273,8 @@ test('README-only edits get a new immutable archive and provenance while unchang
   assert.deepEqual(await tree(root), beforeSecond);
   assert.deepEqual(await ownedTemps(temporaryParent), temporaryBefore);
 
-  // Generated source detail is not a snapshot input and never replaces the staged suffix.
-  await writeFile(path.join(root, 'DETAIL.md'), 'ANOTHER_STALE_GENERATED_DETAIL');
+  // Generated details are not snapshot inputs and never replace the staged suffixes.
+  for (const { detail } of DETAIL_DOCUMENTS) await writeFile(path.join(root, detail), 'ANOTHER_STALE_GENERATED_DETAIL');
   const beforeRepeat = await tree(root);
   const repeated = await packDev({ sourceRoot: root, temporaryParent });
   assert.deepEqual(repeated, second);
@@ -261,6 +285,33 @@ test('README-only edits get a new immutable archive and provenance while unchang
   assert.deepEqual((await readdir(path.join(root, 'dist/develop'))).sort(), [first.version, second.version].sort());
   assert.deepEqual(await tree(root), beforeRepeat);
   assert.deepEqual(await ownedTemps(temporaryParent), temporaryBefore);
+}));
+
+test('translated README edits change the snapshot and only regenerate the matching detail', { timeout: 120_000 }, async () => fixture(async (root, temporaryParent) => {
+  let previous = await packDev({ sourceRoot: root, temporaryParent });
+  for (const { readme, detail, heading } of DETAIL_DOCUMENTS.filter(doc => translations.includes(doc.readme))) {
+    const updated = Buffer.concat([await read(readme), Buffer.from('\r\n' + heading + '\r\n')]);
+    await writeFile(path.join(root, readme), updated);
+    const next = await packDev({ sourceRoot: root, temporaryParent });
+    assert.notEqual(next.version, previous.version);
+    const before = readPackageTarball(await readFile(previous.tarball));
+    const after = readPackageTarball(await readFile(next.tarball));
+    assert.deepEqual(after.get(readme), updated);
+    assert.deepEqual(after.get(detail), detailFromReadme(updated, heading));
+    assert.deepEqual(PACKAGE_FILES.filter(name => !before.get(name).equals(after.get(name))), [detail, readme, 'package.json']);
+    previous = next;
+  }
+}));
+
+test('a screenshot-only edit changes the dev snapshot and preserves the previous image', { timeout: 120_000 }, async () => fixture(async (root, temporaryParent) => {
+  const first = await packDev({ sourceRoot: root, temporaryParent });
+  const [name, other] = screenshots;
+  const replacement = await read(other);
+  await writeFile(path.join(root, name), replacement);
+  const second = await packDev({ sourceRoot: root, temporaryParent });
+  assert.notEqual(first.version, second.version);
+  assert.deepEqual(readPackageTarball(await readFile(first.tarball)).get(name), await read(name));
+  assert.deepEqual(readPackageTarball(await readFile(second.tarball)).get(name), replacement);
 }));
 
 test('a missing README fails before output without a substitute or leftover staging', { timeout: 60_000 }, async () => fixture(async (root, temporaryParent) => {
