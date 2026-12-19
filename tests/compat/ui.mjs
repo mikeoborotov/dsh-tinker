@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
+import { checkWorkspaceGeometry } from '../workspace-geometry.mjs';
 
 const workspaces = [
   { name: 'test', hex: '#2468ab', rgb: 'rgb(36, 104, 171)' },
@@ -117,6 +118,14 @@ async function customize(page, { version, workspace }, { name, hex, rgb }) {
   const archive = version === '0.2.3-alpha.4' || version.startsWith('0.3.');
   await expect(page.getByRole('menuitem', { name: 'Archive all sessions' })).toHaveCount(archive ? 1 : 0);
   await appearance.click();
+  await test.step('Check workspace dialog, search and icon geometry', async () => {
+    await checkWorkspaceGeometry(page);
+    if (name === workspaces[0].name) {
+      await test.info().attach('Workspace appearance', {
+        body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
+      });
+    }
+  });
   await button(page, 'Custom color').click();
   const picker = page.getByRole('dialog', { name: 'Custom color' });
   await picker.getByRole('textbox', { name: 'HEX' }).fill(hex);

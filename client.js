@@ -1056,8 +1056,9 @@ var CSS2 = `
 .wsp-settings-unread-recovery{margin-top:16px}
 .wsp-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 /* Modal, its header/X and footer Buttons come from the host's public native primitives.
-   Never put wsp-panel on that shell: its broad settings selectors override native controls. */
-.wsp-appearance-dialog{width:min(760px,100%);height:620px;max-height:100%;font:inherit;color:var(--dsw-alias-label-primary)}
+   Never put wsp-panel on that shell: its broad settings selectors override native controls.
+   Both editors use the dialog role to outrank native Modal styles even when they load last. */
+.wsp-appearance-dialog[role="dialog"]{width:min(760px,100%);height:620px;max-height:100%;font:inherit;color:var(--dsw-alias-label-primary)}
 .wsp-appearance-content{flex:1;min-height:0;overflow:hidden}
 .wsp-appearance-content>:first-child{flex-shrink:0}
 .wsp-appearance-content>:last-child{flex:1;min-height:0;overflow:hidden}
@@ -1149,7 +1150,7 @@ var CSS2 = `
 .wsp-hidden-file{display:none}
 .wsp-error{color:var(--dsw-alias-state-error-primary);margin:10px 0}
 /* The profile editor uses the native Modal shell, not the broad wsp-panel settings rules. */
-.wsp-profile-dialog{width:min(388px,100%);max-height:100%;font:inherit;color:var(--dsw-alias-label-primary)}
+.wsp-profile-dialog[role="dialog"]{width:min(388px,100%);max-height:100%;font:inherit;color:var(--dsw-alias-label-primary)}
 /* Borrow the 2px ring + 3px offset from the footer gap without moving the controls. */
 .wsp-profile-content{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:5px;margin-bottom:-5px;scroll-padding-block:5px}
 .wsp-profile-content>p{font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary)}

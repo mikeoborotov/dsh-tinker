@@ -88,6 +88,13 @@ test('current DOM rows share native keyboard walk, Enter/Tab activation, Escape 
   expect((await page.evaluate(()=>window.profileFixture.counters())).signout).toBe(0);
 });
 
+test('profile dialog keeps its width when native Modal styles load last', async ({ page }) => {
+  await setup(page); await open(page);
+  await expect(dialog(page)).toHaveCSS('width', '388px');
+  await page.addStyleTag({ content: fixture.css });
+  expect(await dialog(page).evaluate(node => getComputedStyle(node).width)).toBe('388px');
+});
+
 for (const [width, height] of [[1280, 900], [390, 720], [800, 360]]) test(`profile focus rings fit after keyboard scrolling ${width}x${height}`, async ({ page }) => {
   await page.setViewportSize({ width, height });
   await setup(page); await open(page);

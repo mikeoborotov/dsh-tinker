@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { buildFixture } from '../build-fixture.mjs';
 import { checkFocusRing } from './outline.mjs';
+import { checkWorkspaceGeometry } from '../workspace-geometry.mjs';
 import samples from '../image-fixtures.json' with { type:'json' };
 let fixture;
 test.beforeAll(async()=>{fixture=await buildFixture();});
@@ -14,10 +15,11 @@ test.afterEach(({page})=>expect(pageErrors.get(page)).toEqual([]));
 async function setup(page,{language='en',dark=true,viewport={width:1280,height:900},longName=false}={}){
  await page.setViewportSize(viewport);
  await page.route('http://fixture.test/**',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html><body style="margin:0;background:var(--dsw-alias-bg-layer-1)"><div data-row-key="workspace:w1" role="treeitem"><span><svg width="16" height="16"/></span><span><svg/></span><span>Infra</span><span><button id="menu-anchor">...</button><button>New</button></span></div><div id="overlay"></div><div id="settings"></div><div id="marker"></div></body></html>`}));
- await page.goto('http://fixture.test/');await page.addStyleTag({content:fixture.css});
+ await page.goto('http://fixture.test/');const nativeStyles=await page.addStyleTag({content:fixture.css});
  if(dark)await page.evaluate(()=>document.body.setAttribute('data-ds-dark-theme',''));
  await page.addScriptTag({content:fixture.js});await page.evaluate(({language,longName})=>{window.fixture.mount();window.fixture.setLanguage(language);if(longName)window.fixture.setWorkspaces([{workspaceId:'w1',title:'A protected workspace name '.repeat(18),sessionIds:['s1']}]);},{language,longName});
  await page.evaluate(()=>window.fixture.openWorkspaceMenu());await page.getByRole('menuitem',{name:language==='ru'?'Изменить значок':'Appearance',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();
+ return nativeStyles;
 }
 const category=(page,language='en')=>page.getByRole('button',{name:words[language].category,exact:true});
 const menu=page=>page.locator('.wsp-emoji-category-menu');
@@ -26,8 +28,18 @@ async function geometry(page,language='en'){
 }
 function sameGeometry(actual,expected){for(const key of ['x','y','width','height','footerY'])expect(Math.abs(actual[key]-expected[key]),key).toBeLessThan(.6);}
 async function mode(page,index,language='en'){await page.getByRole('button',{name:words[language].modes[index],exact:true}).click();}
+test('Workspace appearance keeps its geometry when native styles load last', async ({page}) => {
+  const nativeStyles = await setup(page);
+  await nativeStyles.evaluate(sheet => document.head.append(sheet));
+  await checkWorkspaceGeometry(page);
+  for (const width of [641, 640, 390]) {
+    await page.setViewportSize({width, height: 900});
+    await checkWorkspaceGeometry(page);
+  }
+});
 for(const [language,dark]of[['en',true],['ru',false]])test(`B approved desktop geometry and labels ${language}`,async({page},testInfo)=>{
  await setup(page,{language,dark,longName:true});const t=words[language];const initial=await geometry(page,language);
+ await checkWorkspaceGeometry(page);
  expect(initial.width).toBe(760);expect(initial.height).toBe(620);
  const left=await page.locator('.wsp-appearance-context').boundingBox(),right=await page.locator('.wsp-appearance-editor').boundingBox();expect(left.width).toBe(208);expect(right.x).toBeGreaterThan(left.x+left.width);
  await expect(page.getByText(t.type,{exact:true})).toBeVisible();await expect(page.getByRole('group',{name:t.preview,exact:true})).toBeVisible();

@@ -262,8 +262,7 @@ def run(args):
     return summary['exitCode']
 
 
-if __name__ == '__main__':
-    sys.dont_write_bytecode = True
+def argument_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archive', type=Path)
     parser.add_argument('--sha256', help='Expected digest; defaults to adjacent .sha256 file')
@@ -271,8 +270,14 @@ if __name__ == '__main__':
     parser.add_argument('--fresh', action='store_true', help='Require first-run onboarding on the target, even on 0.2.2-alpha.2')
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--versions', nargs='+', default=PILOT, help='Exact versions (default: four 0.2.3 alphas)')
-    group.add_argument('--series', choices=['0.2'], help='Run all pinned versions of the series')
+    group.add_argument('--series', choices=['0.2', '0.3'], help='Run all pinned versions of the series')
     parser.add_argument('--workers', type=int, choices=[1, 2, 3, 4], default=2)
+    return parser
+
+
+if __name__ == '__main__':
+    sys.dont_write_bytecode = True
+    parser = argument_parser()
     args = parser.parse_args()
     if sys.platform != 'win32' or sys.version_info < (3, 12) or not __debug__:
         parser.error('Use Python 3.12+ on Windows, without -O')

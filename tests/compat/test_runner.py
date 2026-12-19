@@ -57,7 +57,8 @@ class Stand(unittest.TestCase):
 
     def test_published_series_02(self):
         # A missing catalog entry must not silently reduce the regression matrix.
-        versions = run.series_versions('0.2')
+        args = run.argument_parser().parse_args(['plugin.tgz', '--series', '0.2'])
+        versions = run.series_versions(args.series)
         expected = [f'0.2.{minor}-{stage}.{n}' for minor, stage, numbers in [
             (0, 'rc', range(1, 3)), (1, 'alpha', range(1, 6)), (1, 'rc', range(1, 6)),
             (2, 'alpha', range(2, 4)), (2, 'rc', range(1, 6)), (3, 'alpha', range(1, 5)),
@@ -67,6 +68,18 @@ class Stand(unittest.TestCase):
         self.assertEqual(sources[run.WEB], 'npm+tag')
         self.assertEqual(sources[run.PNPM_SOURCE], 'desktop')
         self.assertEqual(sum(sources[v] == 'npm' for v in versions), 8)
+
+    def test_published_series_03(self):
+        args = run.argument_parser().parse_args(['plugin.tgz', '--series', '0.3', '--offline'])
+        versions = run.series_versions(args.series)
+        self.assertEqual(versions, ['0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4'])
+        sources = run.catalog()
+        self.assertTrue(all(sources[v] == 'desktop' for v in versions))
+
+    def test_default_selection_is_still_the_pilot(self):
+        args = run.argument_parser().parse_args(['plugin.tgz'])
+        self.assertIsNone(args.series)
+        self.assertEqual(args.versions, [f'0.2.3-alpha.{i}' for i in range(1, 5)])
 
     def test_wrong_distribution_rejected(self):
         with patch.object(desktop, 'prepare', return_value={'kind': 'npm'}):
