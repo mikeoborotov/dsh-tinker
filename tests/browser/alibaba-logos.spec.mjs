@@ -29,7 +29,7 @@ function codexSection() {
 for (const kind of ['native', 'codex']) {
   test(`Alibaba lab truth reaches ${kind} selector, list and session projection`, async ({ page }) => {
     await page.route('**/*', route => route.abort());
-    await page.setContent(models.map((m, i) => `<div data-row-key="session:s${i}" role="treeitem"><span data-native-status>working</span><span>${m.name}</span><span>1m</span></div><div id="toolbar${i}"><div class="${kind === 'codex' ? 'codexModelSelect' : ''}"><button id="trigger${i}" ${kind === 'codex' ? 'class="codexModelSelectTrigger"' : 'aria-busy="false"'} aria-haspopup="menu" aria-expanded="${i === 0}" aria-controls="picker-menu" title="${m.name}">${kind === 'codex' ? `<span class="codexModelSelectLabel">${m.name}</span><svg data-chevron/>` : `<svg width="16" height="16"/><span>${m.name}</span>`}</button></div><span id="marker${i}"></span></div>`).join('') + `<div id="picker-menu" role="menu">${kind === 'codex' ? codexSection() : nativeSection()}</div>`);
+    await page.setContent(models.map((m, i) => `<div data-row-key="session:s${i}" role="treeitem"><span data-native-status>working</span><span>${m.name}</span><span>1m</span></div><div id="toolbar${i}"><div class="${kind === 'codex' ? 'codexModelSelect' : ''}"><button id="trigger${i}" ${kind === 'codex' ? 'class="codexModelSelectTrigger"' : 'aria-busy="false"'} aria-haspopup="menu" aria-expanded="${i === 0}" aria-controls="picker-menu" title="${m.name}">${kind === 'codex' ? `<span class="codexModelSelectLabel">${m.name}</span><svg data-chevron/>` : `<svg width="16" height="16"/><span>${m.name}</span><svg width="14" height="14"/>`}</button></div><span id="marker${i}"></span></div>`).join('') + `<div id="picker-menu" role="menu">${kind === 'codex' ? codexSection() : nativeSection()}</div>`);
     await page.addScriptTag({ content: code });
     const actual = await page.evaluate(models => {
       const constant = value => ({ getSnapshot: () => value, subscribe: () => () => {} });
@@ -72,7 +72,7 @@ test('minimal Qwen custom selection gets a non-neutral lab mark', async ({ page 
 test('new lab duplicate labels stay neutral unless all directory matches agree', async ({ page }) => {
   await page.route('**/*', route => route.abort());
   const labels = ['Default', 'Unknown', 'Unanimous', 'Mixed'];
-  await page.setContent(`<div id="toolbar"><div><button aria-busy="false" aria-haspopup="menu" aria-expanded="true" aria-controls="picker-menu" title="Default"><svg width="16" height="16"/></button></div><span id="marker"></span></div><div id="picker-menu" role="menu"><section role="group" data-menu-group><div data-menu-group-heading>Shared route</div>${labels.map(label => `<button role="menuitemradio" title="${label}"><span>${label}</span><span data-native-check><svg/></span></button>`).join('')}</section></div>`);
+  await page.setContent(`<div id="toolbar"><div><button aria-busy="false" aria-haspopup="menu" aria-expanded="true" aria-controls="picker-menu" title="Default"><svg width="16" height="16"/><span>Default</span><svg width="14" height="14"/></button></div><span id="marker"></span></div><div id="picker-menu" role="menu"><section role="group" data-menu-group><div data-menu-group-heading>Shared route</div>${labels.map(label => `<button role="menuitemradio" title="${label}"><span>${label}</span><span data-native-check><svg/></span></button>`).join('')}</section></div>`);
   await page.addScriptTag({ content: code });
   await page.evaluate(() => {
     const groups = [

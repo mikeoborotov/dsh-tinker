@@ -79,6 +79,81 @@ async function results(page, query, ...indices) {
   await settle(page);
 }
 
+async function showSessionMark(page) {
+  await page.locator('#chip').evaluate(chip => {
+    chip.setAttribute('aria-label', 'Choose workspace');
+    chip.setAttribute('aria-labelledby', 'chip-mark chip');
+    // React inserts the new mark before its existing folder, not before Tinker's sibling.
+    chip.querySelector(':scope > svg').insertAdjacentHTML('beforebegin', '<span id="chip-mark"><svg/>Red</span>');
+  });
+  await settle(page);
+}
+
+test('a 0.4 workspace mark is not the chip label or the folder', async ({ page }) => {
+  await open(page, duplicates);
+  await expect(chipIcon(page)).toHaveText('🍎');
+  await showSessionMark(page);
+  await expect(chipIcon(page)).toHaveText('🍎');
+  await expect(page.locator('#chip-mark svg')).toBeVisible();
+  await expect(page.locator('#chip-mark + .wsp-workspace-picker-icon')).toBeVisible();
+  await expect(page.locator('#chip > svg').first()).toBeHidden();
+  await expect(page.locator('#chip > svg').last()).toBeVisible();
+  await page.locator('#chip-mark').evaluate(mark => { mark.lastChild.data = 'Remote'; });
+  await settle(page);
+  await expect(chipIcon(page)).toHaveText('🍎');
+  await expect(page.locator('#chip')).toHaveAccessibleName('Remote Choose workspace');
+  await expect(icons(page)).toHaveText(['🍎', '🐳']);
+  await results(page, 'folder2', 1);
+  await expect(icons(page)).toHaveText(['🐳']);
+  await expect(chipIcon(page)).toHaveText('🍎');
+  await page.evaluate(() => window.fixture.confirm('b', 's2'));
+  await expect(chipIcon(page)).toHaveText('🐳');
+  await page.locator('#chip').evaluate(chip => chip.removeAttribute('aria-labelledby'));
+  await expect(chipIcon(page)).toHaveCount(0);
+  await expect(page.locator('#chip > svg').first()).toBeVisible();
+});
+
+for (const activation of ['click', 'Enter']) {
+  test(`identical names and main folders leave a pending pick undecorated (${activation})`, async ({ page }) => {
+    const shared = { ...red, suffix: red.path };
+    await open(page, [shared, { ...shared, workspaceId: 'b', sessionIds: [] }]);
+    await settle(page);
+    await expect(icons(page)).toHaveCount(0);
+    await expect(chipIcon(page)).toHaveText('🍎');
+    const row = page.getByRole('menuitem').nth(1);
+    if (activation === 'Enter') await row.press('Enter');
+    else await row.click();
+    expect(await page.evaluate(() => window.picked)).toBe('b');
+    await settle(page);
+    await expect(chipIcon(page)).toHaveCount(0);
+    await page.evaluate(() => window.fixture.confirm('b', 's2'));
+    await expect(chipIcon(page)).toHaveText('🐳');
+  });
+}
+
+test('a restored session mark confirms the original workspace after a rejected ambiguous pick', async ({ page }) => {
+  const shared = { ...red, suffix: red.path };
+  await open(page, [shared, { ...shared, workspaceId: 'b', sessionIds: [] }]);
+  await showSessionMark(page);
+  await page.getByRole('menuitem').nth(1).evaluate(row => {
+    row.click();
+    document.querySelector('#chip-mark').remove();
+    document.querySelector('#chip').removeAttribute('aria-labelledby');
+  });
+  await settle(page);
+  await expect(chipIcon(page)).toHaveCount(0);
+  await showSessionMark(page);
+  await expect(chipIcon(page)).toHaveText('🍎');
+});
+
+test('choosing the checked row among identical workspaces keeps its confirmed icon', async ({ page }) => {
+  const shared = { ...red, suffix: red.path };
+  await open(page, [shared, { ...shared, workspaceId: 'b', sessionIds: [] }]);
+  await page.getByRole('menuitem').first().press('Enter');
+  await settle(page);
+  await expect(chipIcon(page)).toHaveText('🍎');
+});
+
 test('filtering two workspaces down to the second keeps its icon, native selection and footer', async ({ page }) => {
   await open(page, [red, blue]);
   await expect(icons(page)).toHaveText(['🍎', '🐳']);

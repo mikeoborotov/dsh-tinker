@@ -21,7 +21,7 @@ function currentCodexPane(sections) {return `<div class="codexModelSelectGroups 
 async function setupCurrentCodex(page, sections, groups=catalog) {await setup(page,'codex',sections,groups,{role:'group',class:'codexModelSelectMenu'});}
 const menuVendors=page=>page.locator('#picker-menu .wsp-model-menu-icon').evaluateAll(items=>items.map(el=>el.dataset.vendor));
 async function setup(page, kind, sections='', groups=catalog, menuAttributes={}) {
- await page.setContent(`<div id="toolbar"><div class="${kind==='codex'?'codexModelSelect':''}"><button id="trigger" ${kind==='codex'?'class="codexModelSelectTrigger"':'aria-busy="false"'} aria-haspopup="menu" title="Sol" aria-expanded="true" aria-controls="picker-menu">${kind==='codex'?'<span class="codexModelSelectLabel">Sol</span>':'<svg width="16" height="16"/>'}</button></div><span id="marker"></span></div><div id="unrelated" role="menu">${nativeSection('Other',['Sol'])}</div>`);
+ await page.setContent(`<div id="toolbar"><div class="${kind==='codex'?'codexModelSelect':''}"><button id="trigger" ${kind==='codex'?'class="codexModelSelectTrigger"':'aria-busy="false"'} aria-haspopup="menu" title="Sol" aria-expanded="true" aria-controls="picker-menu">${kind==='codex'?'<span class="codexModelSelectLabel">Sol</span>':'<svg width="16" height="16"/><span>Sol</span><svg width="14" height="14"/>'}</button></div><span id="marker"></span></div><div id="unrelated" role="menu">${nativeSection('Other',['Sol'])}</div>`);
  await page.addScriptTag({content:code});await page.addStyleTag({content:CSS+'button[role=menuitemradio]{display:flex;align-items:center;gap:8px}'});
  await page.evaluate(({groups,sections,menuAttributes})=>{
   const listeners=new Set();let state={groups};

@@ -258,5 +258,31 @@
     "extractedFiles": 8032,
     "extractedBytes": 1177532485,
     "treeSha256": "416f76fb7de333e0414287ff232a40b2adb412fea0038dcda6837f4b2840074c"
+  },
+  "0.4.0-alpha.1": {
+    "source": "https://download.deepseek.com/dsh-desk/bin/win-x64/develop/deepseek-harness-0.4.0-alpha.1-win-x64.exe",
+    "installerBytes": 313015320,
+    "installerSha256": "22f5e2bba7cfb66138c731dcbe562c17058a3f6a91b8bfa5953fb06479e8d06d",
+    "archiveSha256": "66f25584aa81fa8ac66720bb6ba4f31a551b76c4818793274346002f4eb0dc4d",
+    "exeSha256": "a5153b301b01b58366237f98e2ef6873f904a13543f863eeaf85d6ccf021a87c",
+    "asarSha256": "a04e4340e28146a6c893922849457fd9122cc4ca430cdff356de010cfadc2f0b",
+    "cliSha256": "9559b435616f1363a0766f87120c8b772c4a43950abf8ee40e81bbac7fa151d1",
+    "pnpmSha256": "ff3224d46b47fbb24a7e9fe15fededef7e00892d07d4e376b6762d4899906bfd",
+    "extractedFiles": 8032,
+    "extractedBytes": 1179677178,
+    "treeSha256": "09ad4d282d616c508cc73ade5c9b17f1b5c28080db4da7fa50b870d9b1b8ddd2"
+  },
+  "0.4.0-alpha.2": {
+    "source": "https://download.deepseek.com/dsh-desk/bin/win-x64/develop/deepseek-harness-0.4.0-alpha.2-win-x64.exe",
+    "installerBytes": 313310072,
+    "installerSha256": "3da817331ede4360702e6c382958af70316560e36b35ff4d9236616e731f3043",
+    "archiveSha256": "edfac7cdd7a1356b38b1a5fe55522b257c9c7828bd536cc9f608989a64dcf66c",
+    "exeSha256": "1124d2cfc17e738db25b5a1cf19a7248e070f963f257663447dbb9531aca8769",
+    "asarSha256": "6220b115cdaff2f0bd8a2a4130728b18038470a4beb19a36054f3f5adcbf9dc9",
+    "cliSha256": "7f0c57bfbfc30cd2f939b9a41453a8f047c31d89fe35c4af1686300d1d161b81",
+    "pnpmSha256": "ff3224d46b47fbb24a7e9fe15fededef7e00892d07d4e376b6762d4899906bfd",
+    "extractedFiles": 8034,
+    "extractedBytes": 1180826618,
+    "treeSha256": "762ab66b38e0e65472b1470b32fac42d1865e09db7cc96bccf897db12e9fa56d"
   }
 }

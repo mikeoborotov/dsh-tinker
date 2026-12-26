@@ -75,7 +75,7 @@ def artifact(path, expected):
     return dict(archive=str(path), sha256=sha, version=manifest['version'], files=files)
 
 
-def prepare(version, cache, offline, kind, pnpm=None):
+def prepare(version, cache, offline, kind, pnpm=None, scratch=None):
     start = monotonic()
     try:
         if kind == 'npm+tag':
@@ -94,6 +94,9 @@ def prepare(version, cache, offline, kind, pnpm=None):
             raise RuntimeError('Unexpected DSH distribution')
         if offline and (not runtime['hit'] or runtime['downloadBytes'] != 0):
             raise RuntimeError('Offline cache contract failed')
+        if kind == 'desktop' and scratch is not None:
+            from desktop import for_run
+            runtime = for_run(runtime, version, scratch)
     except Exception as exc:
         # Never silently skip a missing runtime, or mark an infrastructure failure as a plugin failure.
         runtime = dict(kind=kind, error=type(exc).__name__ + ': ' + str(exc)[:300], hit=False, downloadBytes=None)
@@ -103,14 +106,14 @@ def prepare(version, cache, offline, kind, pnpm=None):
     return runtime
 
 
-def prepare_all(requested, sources, cache, offline, workers):
+def prepare_all(requested, sources, cache, offline, workers, scratch=None):
     pending = requested.copy()
     prepared = {}
     pnpm = None
     if any(sources[v] != 'desktop' for v in requested):
         # A cold npm preflight must never execute an unverified pnpm, even if its
         # carrier would normally come last in version order. Verify it only once.
-        carrier = prepare(PNPM_SOURCE, cache, offline, 'desktop')
+        carrier = prepare(PNPM_SOURCE, cache, offline, 'desktop', scratch=scratch)
         prepared[PNPM_SOURCE] = carrier
         pnpm = carrier.get('pnpm')
         if PNPM_SOURCE in pending:
@@ -118,7 +121,7 @@ def prepare_all(requested, sources, cache, offline, workers):
     # Schedule the double-tree verification first; keep report rows in request order.
     pending.sort(key=lambda v: v != WEB)
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for entry in pool.map(lambda v: prepare(v, cache, offline, sources[v], pnpm), pending):
+        for entry in pool.map(lambda v: prepare(v, cache, offline, sources[v], pnpm, scratch), pending):
             prepared[entry['version']] = entry
     return prepared
 
@@ -219,14 +222,14 @@ def run(args):
     print('Requested:', ', '.join(requested), flush=True)
     upgrades = {} if args.fresh else {v: UPGRADES[v] for v in requested if v in UPGRADES}
     needed = list(dict.fromkeys([*requested, *upgrades.values()]))
-    prepared = prepare_all(needed, sources, root/'versions', args.offline, args.workers)
-    elapsed = round(monotonic() - start, 2)
     scratch = Path(tempfile.mkdtemp(prefix='qa-', dir=root/'profiles'))
     versions, rows = [], []
     summary = dict(tinker=plugin['version'], sha256=plugin['sha256'], offline=args.offline,
-                   prepareSeconds=elapsed, workers=args.workers, versions=rows,
-                   downloads={v: data['downloadBytes'] for v, data in prepared.items()})
+                   workers=args.workers, versions=rows)
     try:
+        prepared = prepare_all(needed, sources, root/'versions', args.offline, args.workers, scratch=scratch)
+        elapsed = round(monotonic() - start, 2)
+        summary.update(prepareSeconds=elapsed, downloads={v: data['downloadBytes'] for v, data in prepared.items()})
         for v in requested:
             entry = prepared[v]
             if v in upgrades:
@@ -270,7 +273,7 @@ def argument_parser():
     parser.add_argument('--fresh', action='store_true', help='Require first-run onboarding on the target, even on 0.2.2-alpha.2')
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--versions', nargs='+', default=PILOT, help='Exact versions (default: four 0.2.3 alphas)')
-    group.add_argument('--series', choices=['0.2', '0.3'], help='Run all pinned versions of the series')
+    group.add_argument('--series', choices=['0.2', '0.3', '0.4'], help='Run all pinned versions of the series')
     parser.add_argument('--workers', type=int, choices=[1, 2, 3, 4], default=2)
     return parser
 

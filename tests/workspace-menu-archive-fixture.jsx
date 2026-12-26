@@ -19,11 +19,17 @@ const copy = {
   },
 };
 
-window.mountArchiveMenu = ({ lang = 'en', reveal = 'menu.reveal', archive = 'enabled', format = 'current' } = {}) => {
+// DSH 0.4.0-alpha.1 and alpha.2, ui-workspace/src/client/locales.ts. The rename key still exists.
+const projectLabels = {
+  en: { 'project.edit': 'Edit workspace…' },
+  ru: { 'project.edit': 'Изменить рабочее пространство…', 'delete.workspace': 'Удалить рабочее пространство', 'menu.archiveAllSessions': 'Архивировать все сессии' },
+};
+
+window.mountArchiveMenu = ({ lang = 'en', reveal = 'menu.reveal', archive = 'enabled', format = 'current', edit = false } = {}) => {
   const minimum = format === 'minimum', metadata = format === 'current';
-  const labels = copy[lang];
+  const labels = edit ? { ...copy[lang], workspace: { ...copy[lang].workspace, ...projectLabels[lang] } } : copy[lang];
   const locale = { bind: namespace => key => {
-    if (minimum && (namespace === 'open-in-app' || key === 'menu.archiveAllSessions')) throw new Error('Unavailable on old host');
+    if (minimum && (namespace === 'open-in-app' || key === 'menu.archiveAllSessions' || key === 'project.edit')) throw new Error('Unavailable on old host');
     if ((archive === 'absent' || archive === 'unresolved') && key === 'menu.archiveAllSessions') return key;
     return labels[namespace]?.[key] ?? key;
   } };
@@ -32,7 +38,7 @@ window.mountArchiveMenu = ({ lang = 'en', reveal = 'menu.reveal', archive = 'ena
     return { id: key, label: labels[namespace][key], ...props,
       icon: minimum ? glyph : <span data-slot="contextMenu.icon" data-plugin={metadata ? '@deepseek-ai/dsh-client-ui-' + namespace : undefined} style={{ display: 'contents' }}>{glyph}</span> };
   }
-  const items = [action('workspace', 'rename')];
+  const items = [edit ? action('workspace', 'project.edit', { id: 'edit' }) : action('workspace', 'rename')];
   if (reveal) items.push(action('open-in-app', reveal));
   if (archive !== 'absent') items.push(action('workspace', 'menu.archiveAllSessions', { disabled: archive === 'disabled' }));
   if (!minimum) items.push({ type: 'separator', id: 'separator' });

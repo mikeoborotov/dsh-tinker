@@ -33,11 +33,48 @@ class Stand(unittest.TestCase):
                     desktop.prepare(version, self.root, offline)
             fetch.assert_not_called()
 
+    def test_desktop_helper_writes_only_in_verified_disposable_copy(self):
+        version = '0.4.0-alpha.1'
+        base = self.root/'cache'/version
+        entry = dict(exe=str(base/desktop.EXE))
+        scratch = self.root/'qa-run'
+        self.assertIs(desktop.for_run(entry, version, scratch), entry)
+        (base/desktop.CUA).mkdir(parents=True)
+        (base/desktop.EXE).write_bytes(b'payload')
+        with patch.object(desktop, '_verify') as verify:
+            runtime = desktop.for_run(entry, version, scratch)
+            copy = Path(runtime['exe']).parent
+            verify.assert_called_once_with(copy, version, desktop.DESKTOP[version])
+            self.assertTrue(all(Path(runtime[key]).is_relative_to(scratch) for key in ('exe', 'cli', 'pnpm')))
+            (copy/desktop.CUA/'helper.log').touch()
+            self.assertFalse((base/desktop.CUA/'helper.log').exists())
+        run.remove_profiles(self.root, scratch)
+        self.assertTrue(Path(entry['exe']).exists())
+
     def test_wrong_digest_rejected_before_unpack(self):
         fake = self.root/'archive.tgz'
         fake.write_bytes(b'wrong')
         with self.assertRaisesRegex(ValueError, 'SHA-256'):
             run.artifact(fake, '0'*64)
+
+    def test_failed_runtime_copy_blocks_only_that_version(self):
+        args = run.argument_parser().parse_args(['plugin.tgz', '--series', '0.4', '--offline', '--workers', '1'])
+        first, second = run.series_versions(args.series)
+        payload = dict(kind='desktop', hit=True, downloadBytes=0, exe='test.exe')
+        with patch.dict('os.environ', LOCALAPPDATA=str(self.root)), \
+             patch.object(run, 'artifact', return_value=dict(sha256='test', version='test')), \
+             patch.object(desktop, 'prepare', side_effect=lambda *a: payload.copy()), \
+             patch.object(desktop, 'for_run', side_effect=[OSError('out of space'), payload.copy()]), \
+             patch.object(run, 'browser_tests', return_value=1) as tests:
+            self.assertEqual(run.run(args), 1)
+        report = tests.call_args.args[0]
+        result = json.loads((report/'summary.json').read_bytes())
+        self.assertEqual(result['exitCode'], 1)
+        self.assertTrue(result['profilesRemoved'])
+        self.assertEqual([row['version'] for row in result['versions']], [first, second])
+        self.assertEqual(result['versions'][0]['status'], 'blocked')
+        self.assertIn('out of space', result['versions'][0]['error'])
+        self.assertEqual([v['version'] for v in json.loads((report/'plan.json').read_bytes())['versions']], [second])
 
     def test_web_offline_miss_and_mismatched_metadata(self):
         with patch.object(web, '_prepare', side_effect=AssertionError) as fetch:
@@ -76,6 +113,12 @@ class Stand(unittest.TestCase):
                                     '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5'])
         sources = run.catalog()
         self.assertTrue(all(sources[v] == 'desktop' for v in versions))
+
+    def test_published_series_04(self):
+        args = run.argument_parser().parse_args(['plugin.tgz', '--series', '0.4', '--offline'])
+        versions = run.series_versions(args.series)
+        self.assertEqual(versions, ['0.4.0-alpha.1', '0.4.0-alpha.2'])
+        self.assertTrue(all(run.catalog()[v] == 'desktop' for v in versions))
 
     def test_default_selection_is_still_the_pilot(self):
         args = run.argument_parser().parse_args(['plugin.tgz'])

@@ -13,7 +13,7 @@ test.beforeEach(async({page})=>{
  <div data-row-key="workspace:w1" role="treeitem"><span><svg width="18" height="18"><path/></svg></span><span><svg/></span><span>Infra</span><span><button id="menu-anchor">...</button><button>New</button></span></div>
  <div data-row-key="session:s1" role="treeitem"><span id="status"><i>working</i></span><span>First</span><span>1m</span></div>
  <div data-row-key="session:s2" role="treeitem"><span></span><span>Second</span><span>2m</span></div>
- <div id="toolbar"><div><button aria-haspopup="menu" aria-busy="false" title="Model"><svg width="16" height="16"><path/></svg><span>Model</span></button></div><div id="marker"></div></div>
+ <div id="toolbar"><div><button aria-haspopup="menu" aria-busy="false" title="Model"><svg width="16" height="16"><path/></svg><span>Model</span><svg width="14" height="14"/></button></div><div id="marker"></div></div>
  <div id="overlay"></div><div id="settings"></div>
  </body></html>`}));
  await page.goto('http://fixture.test/');await mount(page);
@@ -28,7 +28,8 @@ test('selected model changes both places immediately, native status remains',asy
  await expect(page.locator('[data-row-key="session:s1"] .wsp-session-icon')).toHaveAttribute('title','OpenAI');
  await expect(page.locator('#status')).toHaveText('working');
  await expect(page.locator('.wsp-composer-icon')).toHaveCount(2);
- await expect(page.locator('#toolbar button > svg')).toHaveCSS('display','none');
+ await expect(page.locator('#toolbar button > svg').first()).toHaveCSS('display','none');
+ await expect(page.locator('#toolbar button > svg').last()).toBeVisible();
  const same=await page.evaluate(()=>document.querySelector('.wsp-composer-icon').innerHTML===document.querySelector('[data-row-key="session:s1"] .wsp-session-icon').innerHTML);expect(same).toBe(true);
  await expect(page.locator('[data-row-key="session:s2"] .wsp-session-icon')).toHaveAttribute('title','OpenAI');
  expect(await page.evaluate(()=>window.fixture.refreshes())).toBe(1);
@@ -41,7 +42,7 @@ test('workspace appearance reset and disposal restore native UI',async({page})=>
  await page.evaluate(()=>window.fixture.dispose());
  await expect(page.locator('[data-wsp-owned]')).toHaveCount(0);
  await expect(page.locator('[data-row-key="workspace:w1"] > span > svg').first()).not.toHaveCSS('display','none');
- await expect(page.locator('#toolbar button > svg')).not.toHaveCSS('display','none');
+ await expect(page.locator('#toolbar button > svg:visible')).toHaveCount(2);
  await expect(page.locator('#status')).toHaveText('working');
 });
 test('menu is added only after its own workspace trigger; UI responds to keyboard',async({page})=>{
@@ -56,7 +57,7 @@ test('all feature switches remove their changes and can re-enable them',async({p
  await expect(page.locator('.wsp-session-icon')).toHaveCount(2);
  await page.getByRole('switch',{name:'sessions',exact:true}).click();await expect(page.locator('.wsp-session-icon')).toHaveCount(0);
  await page.getByRole('switch',{name:'composer',exact:true}).click();await expect(page.locator('.wsp-composer-icon')).toHaveCount(0);
- await expect(page.locator('#toolbar button > svg')).not.toHaveCSS('display','none');
+ await expect(page.locator('#toolbar button > svg:visible')).toHaveCount(2);
  await page.getByRole('switch',{name:'sessions',exact:true}).click();await expect(page.locator('.wsp-session-icon')).toHaveCount(2);
 });
 test('class-backed workspace store renders dialog and persists an emoji',async({page})=>{

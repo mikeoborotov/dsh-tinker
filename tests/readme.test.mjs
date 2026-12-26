@@ -150,12 +150,13 @@ test('the helper imports only Node built-ins and exposes generation without a bu
   assert.doesNotMatch(source, /import\s*\(|\b(?:buildClient|packDev|execFile|spawn)\b/);
 });
 
-test('manifest and lockfile start at DSH 0.2.0-rc.1 and admit only alpha.1 and rc.1 through rc.5 in 0.3', async () => {
+test('manifest and lockfile preserve 0.2 and 0.3 compatibility and admit only the two tested 0.4 alphas', async () => {
   const manifest = JSON.parse(await read('package.json'));
   const lock = JSON.parse(await read('package-lock.json'));
   const supported = [
     '>=0.2.0-rc.1 <=0.2.3-alpha.4',
     '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5',
+    '0.4.0-alpha.1', '0.4.0-alpha.2',
   ];
   assert.deepEqual(manifest.engines, { dsh: supported.join(' || ') });
   assert.deepEqual(lock.packages[''].engines, manifest.engines);
@@ -177,7 +178,7 @@ test('Compatibility points to the latest release and the history instead of dupl
 test('chat flags are distinct from native read status across package and UI descriptions', async () => {
   const manifest = JSON.parse(await read('package.json'));
   assert.equal(manifest.name, 'dsh-tinker');
-  assert.equal(manifest.version, '0.3.2');
+  assert.equal(manifest.version, '0.4.0');
   assert.equal(manifest.description, 'Everyday usability upgrades - workspace icons, AI model logos, chat flags, profile styling, cleaner sidebar.');
   const readme = (await read('README.md')).toString();
   assert.ok(readme.includes(manifest.description));

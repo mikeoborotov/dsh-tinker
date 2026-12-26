@@ -82,28 +82,28 @@ async function checkSettings(page) {
   await expect(panel).toBeHidden();
 }
 
-async function createWorkspace(page, path) {
-  await mkdir(path);
-  // Exercise the real Host without an OS file picker. No session or model is created.
-  const id = await page.evaluate(async path => {
-    const method = 'workspace/create';
+// Exercise the real Host without an OS file picker.
+async function workspaceRequest(page, method, request) {
+  return page.evaluate(async ({ method, request }) => {
     const response = await fetch(`/api/${method}`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ type: 'client-request', rpcId: crypto.randomUUID(), method,
-        payload: { args: { request: { path } } } }),
+        payload: { args: { request } } }),
     });
-    if (!response.ok) throw new Error(`workspace/create returned HTTP ${response.status}`);
-    return (await response.json()).result?.value?.workspace?.workspaceId;
-  }, path);
-  expect(id, 'Host created a workspace').toEqual(expect.any(String));
-  expect(id).not.toBe('');
-  return id;
+    if (!response.ok) throw new Error(`${method} returned HTTP ${response.status}`);
+    return (await response.json()).result?.value;
+  }, { method, request });
 }
 
 const workspaceRow = (page, name) => page.getByRole('treeitem').filter({ hasText: name });
 
 async function customize(page, { version, workspace }, { name, hex, rgb }) {
-  const id = await createWorkspace(page, join(workspace, name));
+  const path = join(workspace, name);
+  await mkdir(path);
+  const { workspaceId: id, defaultEnvironmentId } = (await workspaceRequest(page, 'workspace/create', { path })).workspace;
+  expect(id, 'Host created a workspace').toEqual(expect.any(String));
+  expect(id).not.toBe('');
+  const editableFolders = version.startsWith('0.4.');
   const row = workspaceRow(page, name);
   await expect(row).toHaveAttribute('data-row-key', `workspace:${id}`);
   await row.hover();
@@ -112,10 +112,10 @@ async function customize(page, { version, workspace }, { name, hex, rgb }) {
   const items = page.getByRole('menuitem');
   const appearance = page.getByRole('menuitem', { name: 'Appearance', exact: true });
   await expect(appearance).toHaveAttribute('data-wsp-menu', id);
-  await expect(items.first()).toHaveText('Rename');
+  await expect(items.first()).toHaveText(editableFolders ? 'Edit workspace…' : 'Rename');
   await expect(items.nth(1)).toHaveText('Appearance');
   await expect(items.last()).toHaveText('Delete workspace');
-  const archive = version === '0.2.3-alpha.4' || version.startsWith('0.3.');
+  const archive = version === '0.2.3-alpha.4' || version.startsWith('0.3.') || editableFolders;
   await expect(page.getByRole('menuitem', { name: 'Archive all sessions' })).toHaveCount(archive ? 1 : 0);
   await appearance.click();
   await test.step('Check workspace dialog, search and icon geometry', async () => {
@@ -135,6 +135,29 @@ async function customize(page, { version, workspace }, { name, hex, rgb }) {
   await expect(row.locator('.wsp-workspace-icon')).toHaveCSS('color', rgb);
   expect(await page.evaluate(({ key, id }) => JSON.parse(localStorage.getItem(key))?.appearances[id]?.color,
     { key: settingsKey, id })).toBe(hex);
+  if (editableFolders && name === workspaces[0].name) {
+    await test.step('Add a second folder and open the native editor without losing the saved icon', async () => {
+      const extra = join(workspace, 'code');
+      await mkdir(extra);
+      const resources = [path, extra].map(path => ({ kind: 'dir', path }));
+      const { environment } = await workspaceRequest(page, 'workspace/updateEnvironment', {
+        environmentId: defaultEnvironmentId, resources,
+      });
+      expect(environment.resources).toEqual(resources);
+      await row.hover();
+      await row.locator('button').first().click();
+      await expect(appearance).toHaveAttribute('data-wsp-menu', id);
+      await page.getByRole('menuitem', { name: 'Edit workspace…', exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: 'Edit workspace' });
+      const folders = dialog.getByRole('list', { name: 'Folders' });
+      await expect(folders.getByRole('listitem')).toHaveCount(2);
+      await expect(folders.getByText('code', { exact: true })).toBeVisible();
+      await button(dialog, 'Cancel').click();
+      await expect(dialog).toBeHidden();
+      await button(page, 'Choose workspace').hover();
+      await expect(row.locator('.wsp-workspace-icon')).toHaveCSS('color', rgb);
+    });
+  }
 }
 
 async function checkPicker(page, searchable) {
@@ -239,4 +262,19 @@ export async function verifyRestart(page, options, snapshot) {
     await openHost(page, options);
     await checkRetained(page, options.version, snapshot);
   });
+  if (!options.version.startsWith('0.2.')) {
+    await test.step('Pick a workspace and check the composer without sending a turn', async () => {
+      const chip = button(page, 'Choose workspace');
+      await chip.click();
+      await page.getByRole('menuitem').filter({ hasText: workspaces[0].name }).click();
+      await expect(chip.locator('.wsp-workspace-picker-icon')).toHaveCSS('color', workspaces[0].rgb);
+      const model = page.locator('[data-slot="conversation.input.model"] button[aria-haspopup="menu"][aria-busy]');
+      await expect(model.locator('.wsp-composer-icon:visible')).toHaveCount(1);
+      await expect(model.locator(':scope > svg[data-icon="dsw-icon-chevron-down-outline-regular"]')).toBeVisible();
+      await model.click();
+      await expect(page.locator('[data-model-menu]')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(model).toHaveAttribute('aria-expanded', 'false');
+    });
+  }
 }

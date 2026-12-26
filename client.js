@@ -264,17 +264,43 @@ function fillAppearance(element, appearance) {
 }
 
 // src/composer-target.js
+var targetAttributes = ["data-slot", "aria-haspopup", "aria-busy", "title", "data-icon", "data-state"];
 function composerBoundary(marker) {
+  const toolbar = marker.closest('[data-slot="conversation.input.right"]')?.parentElement;
+  if (toolbar) {
+    const getScopes = () => toolbar.querySelectorAll(':scope > [data-slot="conversation.input.model"]');
+    return { getScopes, boundary: toolbar, targetAttributes };
+  }
   const scopes = [];
   for (let el = marker.parentElement, depth = 0; el && depth < 4; el = el.parentElement, depth++) scopes.push(el);
-  return { scopes, boundary: scopes.at(-1) };
+  return { getScopes: () => scopes, boundary: scopes.at(-1), targetAttributes };
 }
-function findComposerTarget(scopes) {
-  for (const scope of scopes) {
+function nativeTarget(trigger) {
+  const seat = trigger.querySelector(":scope > :not([data-wsp-owned])");
+  const wrapped = seat?.matches("span");
+  if (!seat?.nextElementSibling?.matches("span:not([data-state])") || seat.textContent.trim()) return null;
+  const glyph = wrapped ? seat.querySelector(':scope > svg:only-child, :scope > span[data-slot="conversation.input.model.teamIcon"]:only-child > svg:only-child') : seat;
+  if (!glyph?.matches("svg")) return null;
+  const tail = trigger.lastElementChild;
+  const legacy = !wrapped && glyph.matches('[width="16"][height="16"]:not([data-icon], [data-state])');
+  const chevron = legacy ? 'svg[width="14"][height="14"]:not([data-icon], [data-state])' : 'svg[data-icon="dsw-icon-chevron-down-outline-regular"]';
+  const loading = tail.matches('span[data-state="ongoing"]') || !wrapped && tail.matches('svg[data-state="ongoing"]');
+  if (!loading && !tail.matches(chevron)) return null;
+  if (wrapped && glyph.dataset.icon === "dsw-icon-agents-outline-regular") return { trigger, kind: "native", wrapped, original: null };
+  if (legacy || glyph.dataset.icon === "dsw-icon-data-outline-regular") {
+    return { trigger, kind: "native", wrapped, original: seat };
+  }
+  return null;
+}
+function findComposerTarget(getScopes) {
+  for (const scope of getScopes()) {
     const codex = scope.querySelectorAll('button.codexModelSelectTrigger[aria-haspopup="menu"][title]');
     if (codex.length === 1 && codex[0].querySelector(":scope > .codexModelSelectLabel")) return { trigger: codex[0], kind: "codex" };
-    const native = scope.querySelectorAll('button[aria-haspopup="menu"][aria-busy][title]');
-    if (native.length === 1 && native[0].querySelector(":scope > svg")) return { trigger: native[0], kind: "native" };
+    const native = scope.querySelectorAll('button[aria-haspopup="menu"][aria-busy][title]:not(.codexModelSelectTrigger)');
+    if (native.length) {
+      const targets = Array.from(native, nativeTarget).filter(Boolean);
+      return targets.length === 1 ? targets[0] : null;
+    }
   }
   return null;
 }
@@ -297,11 +323,12 @@ function optionalCaption(locale, namespace, key) {
 }
 function nativeWorkspaceMenuLabels(locale) {
   const native = locale.bind("workspace");
-  const rename = native("rename"), remove = native("delete.workspace");
+  const projectEdit = optionalCaption(locale, "workspace", "project.edit");
+  const rename = projectEdit ?? native("rename"), remove = native("delete.workspace");
   if (rename === "rename" || remove === "delete.workspace") return void 0;
   const reveal = ["menu.reveal", "menu.finder"].map((key) => optionalCaption(locale, "open-in-app", key)).filter(Boolean);
   const archive = optionalCaption(locale, "workspace", "menu.archiveAllSessions");
-  return { rename, remove, reveal, archive };
+  return { rename, remove, reveal, archive, requiresTaggedOutlet: Boolean(projectEdit) };
 }
 function knownOutlet(outlet, slot, plugin) {
   return outlet.dataset.slot === slot && outlet.style.display === "contents" && outlet.style.length === 1 && outlet.getAttribute("data-plugin") === plugin && outlet.attributes.length === (plugin ? 3 : 2);
@@ -355,7 +382,7 @@ function workspaceMenuParts(menu, labels = ENGLISH_LABELS, ownedButton) {
     entries[action] = { button, wrapper, icon, text, caption };
   }
   const { rename, remove, archive } = entries;
-  if (!rename || !remove || archive && !taggedOutlet) return null;
+  if (!rename || !remove || (archive || labels.requiresTaggedOutlet) && !taggedOutlet) return null;
   let insertionAnchor = remove.wrapper;
   let preceding = insertionAnchor.previousElementSibling;
   if (ownedButton && preceding === ownedButton.parentElement) preceding = preceding.previousElementSibling;
@@ -648,7 +675,7 @@ function createDOMAdapter({ document: doc, preferences, sessions, workspaces, cu
 }
 function attachComposerIcon(marker, selection) {
   const doc = marker.ownerDocument, win = doc.defaultView;
-  const { scopes, boundary } = composerBoundary(marker);
+  const { getScopes, boundary, targetAttributes: targetAttributes2 } = composerBoundary(marker);
   let attached = null, disposed = false;
   function restore() {
     if (!attached) return;
@@ -658,36 +685,32 @@ function attachComposerIcon(marker, selection) {
   }
   function update() {
     if (disposed) return;
-    const target = findComposerTarget(scopes);
+    const target = findComposerTarget(getScopes);
     if (!target) {
       restore();
       return;
     }
-    if (attached?.trigger === target.trigger && attached.icons.every((icon2) => icon2.parentElement === target.trigger) && (!attached.original || attached.original.parentElement === target.trigger)) return;
+    const { trigger, kind, original } = target;
+    if (attached?.trigger === trigger && attached.kind === kind && attached.original === original && attached.icons.every((icon2) => icon2.parentElement === trigger)) return;
     restore();
-    const { trigger, kind } = target;
     const icon = doc.createElement("span");
     icon.className = "wsp-icon wsp-composer-icon";
     icon.setAttribute(OWNED, "");
     icon.setAttribute("aria-hidden", "true");
     icon.innerHTML = markSVG(selection);
-    if (kind === "codex") {
-      icon.style.display = "inline-flex";
-      trigger.insertBefore(icon, trigger.firstChild);
-      attached = { trigger, original: null, icons: [icon] };
-    } else {
-      const original = trigger.querySelector(":scope > svg"), display = original.style.display;
-      icon.style.display = "var(--dsh-composer-model-icon-display, none)";
-      const captionIcon = icon.cloneNode(true);
-      captionIcon.style.display = "var(--dsh-composer-model-text-display, inline-flex)";
+    icon.style.display = kind === "codex" ? "inline-flex" : "var(--dsh-composer-model-text-display, inline-flex)";
+    attached = { ...target, display: original?.style.display, icons: [icon] };
+    if (original) {
+      const compact = icon.cloneNode(true);
+      compact.style.display = "var(--dsh-composer-model-icon-display, none)";
       original.style.display = "none";
-      trigger.insertBefore(icon, original);
-      trigger.insertBefore(captionIcon, original);
-      attached = { trigger, original, display, icons: [icon, captionIcon] };
+      trigger.insertBefore(compact, original);
+      attached.icons.push(compact);
     }
+    trigger.insertBefore(icon, original ?? trigger.firstChild);
   }
   const observer = new win.MutationObserver(update);
-  if (boundary) observer.observe(boundary, { childList: true, subtree: true });
+  if (boundary) observer.observe(boundary, { childList: true, subtree: true, attributes: true, attributeFilter: targetAttributes2 });
   update();
   return () => {
     disposed = true;
@@ -742,7 +765,7 @@ function ownedMutation(record2, win) {
 }
 function attachModelMenuIcons(marker, directory) {
   const doc = marker.ownerDocument, win = doc.defaultView;
-  const { scopes, boundary } = composerBoundary(marker), icons = /* @__PURE__ */ new Map();
+  const { getScopes, boundary, targetAttributes: targetAttributes2 } = composerBoundary(marker), icons = /* @__PURE__ */ new Map();
   let disposed = false, frame = 0, observedMenu = null;
   function schedule() {
     if (!disposed && !frame) frame = win.requestAnimationFrame(() => {
@@ -756,22 +779,27 @@ function attachModelMenuIcons(marker, directory) {
   const portalObserver = new win.MutationObserver(schedule);
   function update() {
     if (disposed) return;
-    const owner = findComposerTarget(scopes);
+    const owner = findComposerTarget(getScopes);
     const open = owner?.trigger.getAttribute("aria-expanded") === "true";
     const id = owner?.trigger.getAttribute("aria-controls");
     const menu = open && id ? doc.getElementById(id) : null;
     portalObserver.disconnect();
-    if (open && id && !menu) portalObserver.observe(doc.body, { childList: true });
+    if (open && id) {
+      portalObserver.observe(doc.body, { childList: true });
+      if (menu?.parentElement?.hasAttribute("data-document-portal")) portalObserver.observe(menu.parentElement, { childList: true });
+    }
     if (menu !== observedMenu) {
       menuObserver.disconnect();
       observedMenu = menu;
-      if (menu) menuObserver.observe(menu, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["id", "title", "aria-labelledby", "aria-label", "role", "class", "hidden", "data-menu-group"] });
+      if (menu) menuObserver.observe(menu, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["id", "title", "aria-labelledby", "aria-label", "role", "class", "hidden", "data-menu-group", "data-model-menu"] });
     }
     const seen = /* @__PURE__ */ new Set();
     if (menu && menu.getAttribute("role") && !menu.hidden) {
       const groups = directory.getSnapshot().groups ?? [];
       let selector = owner.kind === "codex" ? 'section.codexModelSelectGroup[role="group"]' : 'section[data-menu-group][role="group"]';
-      if (owner.kind === "native" && menu.matches('div[role="menu"][id$="-menu"]')) {
+      if (owner.wrapped) {
+        selector = ':scope[data-model-menu][role="group"] > div.scrollable[role="menu"] > section[data-menu-group][role="group"]';
+      } else if (owner.kind === "native" && menu.matches('div[role="menu"][id$="-menu"]')) {
         selector += ', :scope > div.scrollable > section[role="group"][aria-labelledby]:not([data-menu-group])';
       }
       if (owner.kind === "codex" && menu.matches('.codexModelSelectMenu[role="group"]')) {
@@ -816,7 +844,7 @@ function attachModelMenuIcons(marker, directory) {
   const scopeObserver = new win.MutationObserver((records) => {
     if (records.some((r) => !ownedMutation(r, win))) schedule();
   });
-  if (boundary) scopeObserver.observe(boundary, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-expanded", "aria-controls"] });
+  if (boundary) scopeObserver.observe(boundary, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-expanded", "aria-controls", ...targetAttributes2] });
   const unsubscribe = directory.subscribe(schedule);
   update();
   return () => {
@@ -834,6 +862,7 @@ function attachModelMenuIcons(marker, directory) {
 
 // src/workspace-picker.js
 var OWNED2 = "data-wsp-owned";
+var AMBIGUOUS = /* @__PURE__ */ Symbol("shared workspace title and path");
 var SLOT = '[data-slot="conversation.hero.workspace"]';
 function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, defaultName = () => "Default workspace" }) {
   const displayTitle = (workspace) => workspace.title === "default-workspace" ? defaultName() : workspace.title;
@@ -872,8 +901,8 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
       icon.setAttribute("aria-hidden", "true");
       record2 = { original, display: original.style.display, icon, signature: "" };
       records.set(target, record2);
-      original.before(icon);
     }
+    if (record2.icon.nextElementSibling !== original) original.before(record2.icon);
     original.style.display = "none";
     const signature = JSON.stringify(appearance);
     if (record2.signature !== signature) {
@@ -884,10 +913,16 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
   function owners() {
     return [...doc.querySelectorAll(SLOT)].map((slot) => {
       const root = slot.closest("[data-conversation-content]");
-      const trigger = slot.parentElement?.querySelector(':scope > button[aria-haspopup="menu"][aria-expanded]');
-      const original = trigger?.querySelector(":scope > svg");
-      const label = trigger?.querySelector(":scope > span:not([" + OWNED2 + "])");
-      if (!root || !trigger || !original || !label || trigger.querySelectorAll(":scope > svg").length !== 2) return null;
+      const buttons = slot.parentElement?.querySelectorAll(':scope > button[aria-haspopup="menu"][aria-expanded]');
+      if (!root || buttons?.length !== 1) return null;
+      const trigger = buttons[0], icon = records.get(trigger)?.icon;
+      const parts = [...trigger.children].filter((child) => child !== icon);
+      if (trigger.hasAttribute("aria-labelledby")) {
+        const mark = parts.shift();
+        if (!trigger.id || !mark?.matches("span") || mark.id !== `${trigger.id}-mark` || trigger.getAttribute("aria-labelledby") !== `${mark.id} ${trigger.id}`) return null;
+      }
+      const [original, label, chevron] = parts;
+      if (parts.length !== 3 || !original.matches("svg") || !label.matches("span") || label.children.length || !chevron.matches("svg")) return null;
       return { root, trigger, original, label };
     }).filter(Boolean);
   }
@@ -924,13 +959,17 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
         group.unique = null;
       }
       const path = item.path;
-      group.paths.set(path, group.paths.has(path) ? null : item);
+      group.paths.set(path, group.paths.has(path) ? AMBIGUOUS : item);
     }
     for (const [index2, button] of buttons.entries()) {
       const [icon, label, check] = button.children;
       const original = icon?.querySelector(":scope > svg");
       if (!original || icon.tagName !== "SPAN" || label?.tagName !== "SPAN" || button.hasAttribute("aria-haspopup") || button.children.length > 3 || check && !check.matches("svg")) return null;
       const item = resolveLabel(label, byTitle, popup ? null : items[index2]);
+      if (popup && item === AMBIGUOUS) {
+        rows2.push({ button, id: null, selected: !!check });
+        continue;
+      }
       const id = item?.workspaceId;
       if (!id || seen.has(id) || !popup && item !== items[index2] || rowIds.has(button) && rowIds.get(button) !== id) return null;
       seen.add(id);
@@ -962,17 +1001,20 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
       const matches = sessionId ? items.filter((w) => w.sessionIds?.includes(sessionId)) : [];
       const workspace = matches.length === 1 ? matches[0] : null;
       const transition = pending.get(root);
-      if (transition && (workspace?.workspaceId === transition.id || sessionId !== transition.sessionId)) pending.delete(root);
+      if (transition && (workspace?.workspaceId === transition.id || sessionId !== transition.sessionId || trigger.hasAttribute("aria-labelledby"))) pending.delete(root);
       const id = !pending.has(root) && workspace && label.textContent === displayTitle(workspace) ? workspace.workspaceId : null;
       decorate(trigger, original, id);
       live.add(trigger);
     }
     for (const root of pending.keys()) if (!root.isConnected) pending.delete(root);
     if (opening && (!currentOwners.some((o) => o.trigger === opening.owner.trigger) || !expanded.get(opening.owner.trigger))) opening = null;
-    for (const row of openRows(items) ?? []) {
-      rowIds.set(row.button, row.id);
-      decorate(row.icon, row.original, row.id, true);
-      live.add(row.icon);
+    const rows2 = openRows(items);
+    if (rows2?.every((row) => row.id)) {
+      for (const row of rows2) {
+        rowIds.set(row.button, row.id);
+        decorate(row.icon, row.original, row.id, true);
+        live.add(row.icon);
+      }
     }
     for (const target of records.keys()) if (!live.has(target) || !target.isConnected) restore(target);
     for (const trigger of expanded.keys()) if (!trigger.isConnected) expanded.delete(trigger);
@@ -991,7 +1033,7 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
       const snapshot = workspaces.list.getSnapshot();
       const rows2 = snapshot?.phase === "ready" ? openRows(snapshot.items) : null;
       const row = rows2?.find((r) => r.button === button);
-      if (row && !button.disabled) {
+      if (row && !row.selected && !button.disabled) {
         const { root, trigger } = opening.owner;
         pending.set(root, { id: row.id, sessionId: root.getAttribute("data-conversation-session") });
         restore(trigger);
@@ -1007,7 +1049,7 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
       return r.type !== "childList" || [...r.addedNodes, ...r.removedNodes].some((n) => !(n instanceof win.Element && n.hasAttribute(OWNED2)));
     })) schedule();
   });
-  observer.observe(doc.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["aria-expanded", "data-conversation-session", "data-slot", "title", "role"] });
+  observer.observe(doc.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["aria-expanded", "aria-labelledby", "id", "data-conversation-session", "data-slot", "title", "role"] });
   const unsub = [preferences.subscribe(schedule), workspaces.list.subscribe(schedule)];
   doc.addEventListener("click", onClick, true);
   scan();
@@ -6809,7 +6851,7 @@ var COPY = [
   ["Men\xFA de cuenta", "Configuraci\xF3n", "Comentarios", "Cerrar sesi\xF3n", "Iniciado sesi\xF3n en DeepSeek"],
   ["Menu du compte", "Param\xE8tres", "Commentaires", "Se d\xE9connecter", "Connect\xE9 \xE0 DeepSeek"],
   ["Kontomen\xFC", "Einstellungen", "R\xFCckmeldung", "Abmelden", "Angemeldet bei DeepSeek"],
-  ["\u041C\u0435\u043D\u044E \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438", "\u041E\u0431\u0440\u0430\u0442\u043D\u0430\u044F \u0441\u0432\u044F\u0437\u044C", "\u0412\u044B\u0439\u0442\u0438", "\u0412\u043E\u0448\u0451\u043B \u0432 DeepSeek"],
+  ["\u041C\u0435\u043D\u044E \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438", "\u041E\u0431\u0440\u0430\u0442\u043D\u0430\u044F \u0441\u0432\u044F\u0437\u044C", "\u0412\u044B\u0439\u0442\u0438", "\u0412\u043E\u0448\u0451\u043B \u0432 DeepSeek", "\u0412\u044B\u043F\u043E\u043B\u043D\u0435\u043D \u0432\u0445\u043E\u0434 \u0432 DeepSeek"],
   ["Menu da conta", "Configura\xE7\xF5es", "Coment\xE1rios", "Sair", "Conectado em DeepSeek"]
 ];
 var ACCOUNT_BUILDS = [
@@ -6876,7 +6918,7 @@ function createProfileAdapter({ document: doc, preferences, translate, onEdit, o
   }
   function baseline(target) {
     const value = text(target.label);
-    return { name: !value || value === target.copy[4] ? null : value, image: target.picture.tagName === "IMG" ? target.picture.getAttribute("src") || null : null };
+    return { name: !value || target.copy.includes(value, 4) ? null : value, image: target.picture.tagName === "IMG" ? target.picture.getAttribute("src") || null : null };
   }
   function restoreHidden(element, previous) {
     if (element.getAttribute("data-wsp-profile-native-hidden") !== owner) return;

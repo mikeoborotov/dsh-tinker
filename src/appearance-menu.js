@@ -15,12 +15,14 @@ function optionalCaption(locale, namespace, key) {
 
 export function nativeWorkspaceMenuLabels(locale) {
   const native = locale.bind('workspace');
-  const rename = native('rename'), remove = native('delete.workspace');
+  // 0.4 replaces the Rename row with Edit workspace but keeps the old translation and icon key.
+  const projectEdit = optionalCaption(locale, 'workspace', 'project.edit');
+  const rename = projectEdit ?? native('rename'), remove = native('delete.workspace');
   // Unresolved namespace keys are not captions; retain only the strict known English pattern.
   if (rename === 'rename' || remove === 'delete.workspace') return undefined;
   const reveal = ['menu.reveal', 'menu.finder'].map(key => optionalCaption(locale, 'open-in-app', key)).filter(Boolean);
   const archive = optionalCaption(locale, 'workspace', 'menu.archiveAllSessions');
-  return { rename, remove, reveal, archive };
+  return { rename, remove, reveal, archive, requiresTaggedOutlet: Boolean(projectEdit) };
 }
 
 function knownOutlet(outlet, slot, plugin) {
@@ -90,14 +92,14 @@ export function workspaceMenuParts(menu, labels = ENGLISH_LABELS, ownedButton) {
     entries[action] = { button, wrapper, icon, text, caption };
   }
   const { rename, remove, archive } = entries;
-  // Archive all sessions first shipped in alpha.4, never in the untagged legacy menu.
-  if (!rename || !remove || (archive && !taggedOutlet)) return null;
+  // Neither Archive all sessions nor Edit workspace shipped in the untagged legacy menu.
+  if (!rename || !remove || ((archive || labels.requiresTaggedOutlet) && !taggedOutlet)) return null;
   let insertionAnchor = remove.wrapper;
   let preceding = insertionAnchor.previousElementSibling;
   // Revalidation may find our old row between the native separator and Delete.
   if (ownedButton && preceding === ownedButton.parentElement) preceding = preceding.previousElementSibling;
   if (preceding?.getAttribute('role') === 'separator') insertionAnchor = preceding;
-  // Prefer immediately after Rename; keep the legacy anchor if Rename is terminal.
+  // Prefer immediately after Rename or Edit workspace; keep the legacy anchor if terminal.
   let following = rename.wrapper.nextElementSibling;
   if (ownedButton && following === ownedButton.parentElement) following = following.nextElementSibling;
   if (following) insertionAnchor = following;
