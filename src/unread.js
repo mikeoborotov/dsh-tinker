@@ -2,7 +2,14 @@ import { createStore, storageError, storageErrorKey } from './store.js';
 
 export const UNREAD_STORAGE_KEY = 'dsh-workspace-plus:unread:v1';
 export const UNREAD_CHANGE_EVENT = 'workspace-plus:unread-change';
-const MAX_BYTES = 1024 * 1024;
+export const MAX_FLAGS_BYTES = 1024 * 1024;
+
+// Every settings writer in the client shares the original flag lock with restore.
+// In insecure contexts ordinary edits still work; flags and restore fail closed.
+export function withSettingsLock(edit) {
+  const locks = globalThis.navigator?.locks;
+  return locks?.request ? locks.request(UNREAD_STORAGE_KEY, async () => edit()) : edit();
+}
 const validId = id => typeof id === 'string' && id.length > 0 && id.length <= 200
   && !['__proto__', 'prototype', 'constructor'].includes(id);
 const empty = () => ({ version: 1, unread: Object.create(null) });
@@ -13,7 +20,7 @@ export function flagFailure(t, state, writeKey = state.lastErrorKey) {
   return key && key !== summary ? `${t(summary)} ${t(key)}` : t(summary);
 }
 
-function validate(value) {
+export function validateFlags(value) {
   if (value?.version !== 1 || !value.unread || typeof value.unread !== 'object' || Array.isArray(value.unread))
     throw new Error('Invalid chat flags');
   if (Object.keys(value.unread).length > 10000) throw storageError('flagsLimit', 'Too many chat flags');
@@ -30,8 +37,9 @@ export function createUnreadStore(storage, { locks = globalThis.navigator?.locks
   const store = createStore({ ...empty(), error: null, lastError: null });
   function read() {
     const raw = storage.getItem(UNREAD_STORAGE_KEY);
-    if (raw && new TextEncoder().encode(raw).length > MAX_BYTES) throw storageError('flagsLimit', 'Chat flags exceed 1 MB');
-    return raw ? validate(JSON.parse(raw)) : empty();
+    if (raw === null) return empty();
+    if (new TextEncoder().encode(raw).length > MAX_FLAGS_BYTES) throw storageError('flagsLimit', 'Chat flags exceed 1 MB');
+    return validateFlags(JSON.parse(raw));
   }
   function readFailed(reason) {
     store.set({ ...store.getSnapshot(), error: reason.message, errorKey: storageErrorKey(reason, 'unreadRecovery') });
@@ -61,9 +69,9 @@ export function createUnreadStore(storage, { locks = globalThis.navigator?.locks
       catch (reason) { readFailed(reason); throw reason; }
       const changed = operation(next.unread);
       if (changed) {
-        next = validate(next);
+        next = validateFlags(next);
         const raw = JSON.stringify(next);
-        if (new TextEncoder().encode(raw).length > MAX_BYTES) throw storageError('flagsLimit', 'Chat flags exceed 1 MB');
+        if (new TextEncoder().encode(raw).length > MAX_FLAGS_BYTES) throw storageError('flagsLimit', 'Chat flags exceed 1 MB');
         storage.setItem(UNREAD_STORAGE_KEY, raw);
       }
       store.set({ ...next, error: null, lastError: null });
@@ -72,6 +80,10 @@ export function createUnreadStore(storage, { locks = globalThis.navigator?.locks
   }
   return {
     getSnapshot: store.getSnapshot, subscribe: store.subscribe, refresh,
+    publishRestored(next, pending) {
+      store.set({ ...next, error: null, lastError: null }, pending);
+      pending.push(signal);
+    },
     isUnread(id) { return Object.hasOwn(store.getSnapshot().unread, id); },
     async markUnread(id) {
       if (!validId(id)) throw new Error('Invalid session ID');

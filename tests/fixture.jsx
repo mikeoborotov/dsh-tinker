@@ -52,4 +52,5 @@ window.fixture={
  // The standard slot seat provides t without requiring an explicit lang prop.
  setLanguage(value,{passLang=true}={}){language=value;for(const {root,Component,options} of rendered.values())root.render(<Component {...options.inject?.('s1')} t={ctx.locale.bind()} lang={passLang?language:undefined} />);},
  setWorkspaces(items){workspaceState.set({items,phase:'ready'});},
+ setSessions(byId){sessions.set({phase:'ready',ids:Object.keys(byId),byId});},
 };

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { buildFixture } from '../build-fixture.mjs';
 import samples from '../image-fixtures.json' with { type: 'json' };
+import { UNREAD_STORAGE_KEY } from '../../src/unread.js';
 
 let fixture;
 test.beforeAll(async () => { fixture = await buildFixture(); });
@@ -14,9 +15,9 @@ const html = `<!doctype html><html><head><style>
 <div data-row-key="session:s1" role="treeitem"><span></span><span>First</span><span>1m</span></div>
 <div id="toolbar"><div><button aria-haspopup="menu" aria-busy="false" title="Model"><svg/><span>Model</span></button></div><div id="marker"></div></div>
 <div id="overlay"></div><div id="settings"></div></body></html>`;
-async function setup(page, { dark = true, language = 'en', seed, quotaKey } = {}) {
-  await page.route('http://fixture.test/**', route => route.fulfill({ contentType: 'text/html', body: html }));
-  await page.goto('http://fixture.test/');
+async function setup(page, { dark = true, language = 'en', seed, quotaKey, origin = 'http://fixture.test/' } = {}) {
+  await page.route(origin + '**', route => route.fulfill({ contentType: 'text/html', body: html }));
+  await page.goto(origin);
   await page.addStyleTag({ content: fixture.css });
   await page.evaluate(({ dark, seed }) => { if (dark) document.body.setAttribute('data-ds-dark-theme', ''); if (seed) localStorage.setItem('dsh-workspace-plus:v1', JSON.stringify(seed)); }, { dark, seed });
   if (quotaKey) await page.evaluate(key => {
@@ -82,7 +83,7 @@ for (const language of ['en', 'ru']) test(`Tinker settings identify the plugin a
   const confirmation = page.waitForEvent('dialog').then(async dialog => {
     const message = dialog.message(); await dialog.dismiss(); return message;
   });
-  await page.locator('#settings').getByRole('tab', { name: language === 'en' ? 'Recovery' : 'Восстановление', exact: true }).click();
+  await page.locator('#settings').getByRole('tab', { name: language === 'en' ? 'Backup' : 'Резервная копия', exact: true }).click();
   await page.locator('#settings .wsp-settings-recovery').getByRole('button', { name: language === 'en' ? 'Reset plugin settings' : 'Сбросить настройки плагина', exact: true }).click();
   expect(await confirmation).toBe(language === 'en' ? 'Reset workspace icons and five feature switches? Save a recovery copy first.' : 'Сбросить значки рабочих пространств и пять переключателей? Сначала сохраните копию для восстановления.');
   expect(await storage(page)).toBe('{invalid');
@@ -242,7 +243,7 @@ test('Russian localization and custom/manual emoji remain available', async ({ p
   await expect(page.locator('.wsp-workspace-icon')).toHaveText('🫨');
 });
 
-test('legacy appearances migrate once with no profile/name/advanced or transfer UI', async ({ page }) => {
+test('legacy appearances migrate once without profile/name/advanced or transfer UI in Features', async ({ page }) => {
   const seed = { version: 1, profiles: { shared: { kind: 'emoji', emoji: '📚' }, unused: { kind: 'icon', icon: 'code', color: '#4176e6' } }, bindings: { w1: 'shared', w2: 'shared' }, features: { workspaces: true, composer: false, sessions: true } };
   await setup(page, { seed }); await open(page);
   await expect(page.locator('#wsp-alias, #wsp-saved, .wsp-advanced')).toHaveCount(0);
@@ -254,10 +255,10 @@ test('legacy appearances migrate once with no profile/name/advanced or transfer 
   expect(saved.features).toEqual({ ...seed.features, unread: true, branding: true });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('dsh-workspace-plus:v1:legacy-backup')))).toEqual(seed);
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page.locator('#settings').getByRole('tab', { name: 'Recovery', exact: true }).click();
+  await page.locator('#settings').getByRole('tab', { name: 'Backup', exact: true }).click();
   const recovery = page.locator('#settings .wsp-settings-recovery');
   await expect(recovery.getByText('A limited recovery copy, not a full backup', { exact: true })).toBeVisible();
-  await expect(recovery.getByText('Copy may contain data saved before an update. No import is available.', { exact: true })).toBeVisible();
+  await expect(recovery.getByText('This file may contain data saved before an update. It can’t be imported as a full backup.', { exact: true })).toBeVisible();
   await expect(page.locator('#settings details, #settings summary')).toHaveCount(0);
 });
 
@@ -271,7 +272,7 @@ for (const quotaKey of [key, key + ':legacy-backup']) test(`migration quota at $
   await expect(page.locator('.wsp-composer-icon')).toHaveCount(0);
   expect(await storage(page)).toBe(JSON.stringify(seed));
   await page.evaluate(() => window.restoreStorageWrites());
-  await page.locator('#settings').getByRole('tab', { name: 'Recovery', exact: true }).click();
+  await page.locator('#settings').getByRole('tab', { name: 'Backup', exact: true }).click();
   await expect(page.locator('#settings [role=alert]')).toHaveText(migrationFull);
   await page.locator('#settings .wsp-settings-recovery').getByRole('button', { name: 'Retry reading saved settings', exact: true }).click();
   await expect(page.locator('#settings [role=alert]')).toHaveCount(0);
@@ -478,6 +479,21 @@ test('editing a formerly shared appearance changes only the selected workspace',
   expect(await page.evaluate(() => window.fixture.prefs().appearance('w2'))).toEqual({ kind: 'emoji', emoji: '📚' });
 });
 
+test('a pending workspace save freezes edits but still lets Cancel withdraw the write', async ({ page }) => {
+  await setup(page, { origin: 'https://fixture.test/' }); await open(page);
+  await page.locator('.wsp-choice-grid button').nth(1).click();
+  await page.evaluate(key => new Promise(ready => {
+    void navigator.locks.request(key, () => new Promise(release => { window.releaseLock = release; ready(); }));
+  }), UNREAD_STORAGE_KEY);
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await save.click(); await expect(save).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Restore default' })).toBeDisabled();
+  await expect(page.locator('.wsp-appearance-body')).toHaveJSProperty('inert', true);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.evaluate(async key => { window.releaseLock(); await navigator.locks.request(key, () => {}); }, UNREAD_STORAGE_KEY);
+  expect(await storage(page)).toBeNull();
+});
+
 test('failed durable Save keeps dialog open and does not publish the draft', async ({ page }) => {
   const seed = { version: 2, appearances: { w1: { kind: 'icon', icon: 'folder', color: '#4176e6' } }, features: { workspaces: true, composer: true, sessions: true, unread: true, branding: true } };
   await setup(page, { seed }); await open(page); await page.getByRole('button', { name: 'Emoji', exact: true }).click(); await page.locator('#wsp-emoji').fill('🏠');
@@ -531,15 +547,16 @@ test('failed durable reset Save leaves original appearance and bytes intact', as
   await expect(page.locator('.wsp-workspace-icon')).toHaveText('📚'); expect(await state(page)).toEqual(seed);
 });
 
-test('corrupted storage shows recovery-only controls, no portable transfer inputs', async ({ page }) => {
+test('unsupported saved settings keep raw recovery separate from the full backup picker', async ({ page }) => {
   await setup(page, { seed: { version: 999 } });
   const settingsVersion = 'Unsupported settings version. Use a compatible version of Tinker.';
   await expect(page.locator('#settings [role=alert]')).toHaveText(settingsVersion);
-  await page.locator('#settings').getByRole('tab', { name: 'Recovery', exact: true }).click();
+  await page.locator('#settings').getByRole('tab', { name: 'Backup', exact: true }).click();
   await expect(page.locator('#settings [role=alert]')).toHaveText(settingsVersion);
   await expect(page.getByRole('button', { name: 'Save recovery copy' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry reading saved settings' })).toBeVisible();
-  await expect(page.locator('#settings input[type=file]')).toHaveCount(0);
+  await expect(page.locator('#settings .wsp-settings-recovery input[type=file]')).toHaveCount(0);
+  await expect(page.locator('#settings .wsp-backup input[type=file]')).toHaveCount(1);
   const original = await storage(page);
   await page.getByRole('button', { name: 'Retry reading saved settings' }).click(); expect(await storage(page)).toBe(original);
 });

@@ -20,11 +20,13 @@ export function createStore(initial) {
   return {
     getSnapshot: () => state,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    set(next) {
+    set(next, pending) {
       next = typeof next === 'function' ? next(state) : next;
       if (next === state) return;
       state = next;
-      for (const fn of listeners) fn();
+      // A restore updates all three snapshots before the first observer runs.
+      if (pending) pending.push(...listeners);
+      else for (const fn of listeners) fn();
     },
   };
 }
@@ -92,9 +94,10 @@ function serialize(settings) {
   return raw;
 }
 
-export function createPreferences(storage, iconIds) {
+export function createPreferences(storage, iconIds, scheduleMigration) {
   const empty = () => validateSettings({ version: 2, appearances: {}, features: DEFAULT_FEATURES }, iconIds);
-  function load() {
+  let legacyPending = false;
+  function load(mode = 'read') {
     let recoveryAvailable = false, fallback = empty();
     try {
       const raw = storage.getItem(STORAGE_KEY);
@@ -103,12 +106,17 @@ export function createPreferences(storage, iconIds) {
       if (raw === null) return Object.freeze({ ...empty(), error: null, recoveryAvailable });
       const input = JSON.parse(raw);
       let settings;
-      if (input?.version === 1) {
+      if (mode !== 'read' && input?.version === 1) {
         try {
           settings = migrateLegacy(input, iconIds);
           // Existing feature flags are already durable even if the new appearance records cannot be written.
           fallback = { ...fallback, features: settings.features };
           const migrated = serialize(settings);
+          if (mode === 'preview') {
+            legacyPending = true;
+            return Object.freeze({ ...fallback, error: null, recoveryAvailable });
+          }
+          if (mode === 'denied') throw storageError('migrationFailed', 'Could not acquire the settings lock');
           // Preserve ALL original bytes, including unused saved appearances, outside the active schema.
           // If either write fails, the original primary key is untouched and nothing is published.
           if (backup !== null && backup !== raw) throw storageError('migrationConflict', 'A different pre-upgrade recovery copy already exists');
@@ -126,13 +134,30 @@ export function createPreferences(storage, iconIds) {
       return Object.freeze({ ...settings, error: null, recoveryAvailable });
     } catch (reason) { return Object.freeze({ ...fallback, error: reason.message, errorKey: storageErrorKey(reason, 'settingsRead'), recoveryAvailable }); }
   }
-  const state = createStore(load());
-  function commit(next, recovery = false) {
-    if (state.getSnapshot().error && !recovery) throw storageError('settingsRead', 'Saved settings are unavailable. Retry or save a recovery copy before resetting.');
+  const state = createStore(load(scheduleMigration ? 'preview' : 'migrate'));
+  // Only legacy records need an initial write. Reread under the same lock as
+  // restore rather than migrating stale bytes while another window replaces them.
+  if (legacyPending) {
+    async function migrate() {
+      try { await scheduleMigration(() => state.set(load('migrate'))); }
+      catch { state.set(load('denied')); }
+    }
+    void migrate();
+  }
+  function latest() {
+    // Another window may have restored settings before its storage event arrives.
+    const current = load();
+    if (state.getSnapshot().error || current.error) throw storageError('settingsRead', 'Saved settings are unavailable. Retry or save a recovery copy before resetting.');
+    return current;
+  }
+  function publish(next, pending) {
+    state.set(Object.freeze({ ...next, error: null, recoveryAvailable: state.getSnapshot().recoveryAvailable }), pending);
+  }
+  function commit(next) {
     next = validateSettings(next, iconIds);
     const raw = serialize(next);
     storage.setItem(STORAGE_KEY, raw); // Publish only after a successful durable write.
-    state.set(Object.freeze({ ...next, error: null, recoveryAvailable: state.getSnapshot().recoveryAvailable }));
+    publish(next);
   }
   return {
     getSnapshot: state.getSnapshot,
@@ -140,25 +165,32 @@ export function createPreferences(storage, iconIds) {
     appearance(id) { return state.getSnapshot().appearances[id]; },
     save(id, appearance) {
       validateId(id);
-      const s = state.getSnapshot();
+      const s = latest();
       commit({ ...s, appearances: { ...s.appearances, [id]: appearance } });
     },
     resetWorkspace(id) {
       validateId(id);
-      const s = state.getSnapshot(), appearances = { ...s.appearances };
+      const s = latest(), appearances = { ...s.appearances };
       delete appearances[id]; commit({ ...s, appearances });
     },
     toggle(key, enabled) {
       if (!Object.hasOwn(DEFAULT_FEATURES, key)) return;
       if (typeof enabled !== 'boolean') throw new Error('Invalid feature value');
-      const s = state.getSnapshot(); commit({ ...s, features: { ...s.features, [key]: enabled } });
+      const s = latest(); commit({ ...s, features: { ...s.features, [key]: enabled } });
     },
-    // Recovery only: there is deliberately no import, portable export or shared-profile API.
-    backup() {
+    // Recovery copies are the original bytes, not the portable backup format.
+    backup({ active = false } = {}) {
+      if (active) {
+        const raw = storage.getItem(STORAGE_KEY);
+        if (typeof raw !== 'string') throw storageError('backupFailed', 'No active settings to recover');
+        return raw;
+      }
       return (state.getSnapshot().error ? storage.getItem(STORAGE_KEY) : storage.getItem(LEGACY_BACKUP_KEY))
         ?? storage.getItem(STORAGE_KEY) ?? '{}';
     },
-    retry() { state.set(load()); },
-    resetAll() { commit(empty(), true); },
+    refresh() { state.set(load()); },
+    publishRestored: publish,
+    retry() { state.set(load('migrate')); },
+    resetAll() { commit(empty()); },
   };
 }

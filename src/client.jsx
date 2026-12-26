@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives';
-import { createPreferences, createStore, storageErrorKey } from './store.js';
+import { createPreferences, createStore, storageErrorKey, STORAGE_KEY, LEGACY_BACKUP_KEY } from './store.js';
 import { ICON_IDS } from './icons.js';
 import { createDOMAdapter, attachComposerIcon } from './adapters.js';
 import { nativeWorkspaceMenuLabels } from './appearance-menu.js';
@@ -10,20 +10,19 @@ import { CSS } from './styles.js';
 import { dictionaries } from './locales.js';
 import { AppearanceDialog } from './appearance-dialog.jsx';
 import { useStore } from './use-store.js';
-import { createUnreadStore, flagFailure, observeSessionOpenings, UNREAD_STORAGE_KEY, UNREAD_CHANGE_EVENT } from './unread.js';
+import { createUnreadStore, flagFailure, observeSessionOpenings, UNREAD_STORAGE_KEY, UNREAD_CHANGE_EVENT, withSettingsLock } from './unread.js';
 import { registerSidebarFeatures, SESSION_ACTION_CSS } from './session-actions.jsx';
 import { BRANDING_CSS } from './sidebar-branding.js';
 import { createProfilePreferences, PROFILE_STORAGE_KEY } from './profile-store.js';
 import { ProfileDialog } from './profile-dialog.jsx';
 import { createProfileAdapter, PROFILE_ADAPTER_CSS } from './profile-adapter.js';
 import { SettingsSectionIcon } from './settings-icon.jsx';
+import { createBackupStorage } from './backup-storage.js';
+import { BackupTab } from './backup-tab.jsx';
+import { BACKUP_CSS } from './backup-styles.js';
 
 export const inject = ['slots', 'locale', 'sessions', 'workspaces', 'modelDirectories', 'remote', 'remote.session'];
 const NS = 'workspacePlus';
-function download(text, name) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 function SettingsFeature({ label, description, checked, onChange, disabled = false }) {
   return <div className="wsp-settings-feature">
@@ -32,7 +31,7 @@ function SettingsFeature({ label, description, checked, onChange, disabled = fal
   </div>;
 }
 
-function Settings({ prefs, profilePrefs, reminders, t }) {
+function Settings({ prefs, profilePrefs, reminders, backups, directories, t }) {
   const state = useStore(prefs), profileState = useStore(profilePrefs), unreadState = useStore(reminders), [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('features'), tabsId = useId(), tabRefs = useRef([]);
   const tabs = ['features', 'recovery'];
@@ -52,9 +51,9 @@ function Settings({ prefs, profilePrefs, reminders, t }) {
   }
   async function safe(fn, fallback) {
     try { await fn(); setError(''); }
-    catch (e) { setError(String(e.code ?? '').startsWith('profile') ? e.code : storageErrorKey(e, fallback)); }
+    catch (e) { setError(profilePrefs.getSnapshot().error && e.code === profilePrefs.getSnapshot().error ? '' : storageErrorKey(e, fallback)); }
   }
-  const feature = key => <SettingsFeature key={key} label={t(key)} description={t(key + 'Description')} checked={state.features[key]} onChange={next => safe(() => prefs.toggle(key, next))} />;
+  const feature = key => <SettingsFeature key={key} label={t(key)} description={t(key + 'Description')} checked={state.features[key]} onChange={next => safe(() => withSettingsLock(() => prefs.toggle(key, next)))} />;
   return <section className="wsp-panel">
     <h2>Tinker</h2>
     <div className="wsp-settings-tabs" role="tablist" aria-label={t('settingsTabsLabel')}>
@@ -68,7 +67,7 @@ function Settings({ prefs, profilePrefs, reminders, t }) {
       <section className="wsp-settings-group">
         <h3>{t('settingsAppearance')}</h3><div className="wsp-settings-card">
           {feature('workspaces')}
-          <SettingsFeature label={t('profileFeature')} description={t('profileFeatureDescription')} checked={profileState.enabled} disabled={Boolean(profileState.error)} onChange={next => safe(() => profilePrefs.toggle(next))} />
+          <SettingsFeature label={t('profileFeature')} description={t('profileFeatureDescription')} checked={profileState.enabled} disabled={Boolean(profileState.error)} onChange={next => safe(() => withSettingsLock(() => profilePrefs.toggle(next)))} />
           {feature('branding')}
         </div>
         {profileState.error && <div role="alert" className="wsp-error">{t(profileState.error)} <Button size="sm" onClick={() => safe(() => profilePrefs.retry())}>{t('retry')}</Button></div>}
@@ -77,30 +76,20 @@ function Settings({ prefs, profilePrefs, reminders, t }) {
       <section className="wsp-settings-group"><h3>{t('settingsChats')}</h3><div className="wsp-settings-card">{feature('unread')}</div></section>
     </div>
     <div className="wsp-settings-tabpanel" role="tabpanel" id={`${tabsId}-recovery-panel`} aria-labelledby={`${tabsId}-recovery-tab`} hidden={activeTab !== 'recovery'} tabIndex={0}>
-      <section className="wsp-settings-recovery">
-        <h3>{t('recoveryTitle')}</h3>
-        <p>{t('recoveryHint')}</p><p>{t('recoveryScope')}</p><p>{t('recoverySource')}</p>
-        {(state.error || state.recoveryAvailable) ? <div className="wsp-row"><Button size="sm" variant="outline" onClick={() => safe(() => download(prefs.backup(), 'tinker-recovery.json'), 'backupFailed')}>{t('backup')}</Button>
-          {state.error && <><Button size="sm" onClick={() => safe(() => prefs.retry())}>{t('retry')}</Button><Button size="sm" onClick={() => safe(() => { if (window.confirm(t('resetConfirm'))) prefs.resetAll(); })}>{t('resetAll')}</Button></>}
-        </div> : <p>{t('recoveryEmpty')}</p>}
-      </section>
-      {(unreadState.error || unreadState.lastError) && <section className="wsp-settings-unread-recovery" aria-labelledby={`${tabsId}-unread-recovery-title`}>
-        <h3 id={`${tabsId}-unread-recovery-title`}>{t('unreadRecoveryTitle')}</h3>
-        <div className="wsp-row"><Button size="sm" variant="outline" onClick={() => safe(() => download(reminders.backup(), 'tinker-unread-recovery.json'), 'backupFailed')}>{t('backup')}</Button>
-          <Button size="sm" onClick={() => safe(() => reminders.refresh())}>{t('retryFlags')}</Button>
-          <Button size="sm" onClick={() => safe(() => { if (window.confirm(t('unreadResetConfirm'))) return reminders.resetAll(); }, 'unreadFailed')}>{t('resetFlags')}</Button></div>
-      </section>}
+      {activeTab === 'recovery' && <BackupTab {...{ backups, directories, t, prefs, profilePrefs, reminders, state, unreadState, profileState, tabsId, safe }} onRestored={() => setError('')} />}
     </div>
   </section>;
 }
 
 export function apply(ctx) {
-  const locale = ctx.locale, prefs = createPreferences(window.localStorage, ICON_IDS), ui = createStore({ target: null }), currentModels = createStore({});
+  const locale = ctx.locale, prefs = createPreferences(window.localStorage, ICON_IDS, withSettingsLock), ui = createStore({ target: null }), currentModels = createStore({});
   const reminders = createUnreadStore(window.localStorage), profilePrefs = createProfilePreferences(window.localStorage);
+  const backups = createBackupStorage({ storage: window.localStorage, prefs, profilePrefs, reminders, iconIds: ICON_IDS });
+  const directories = { workspaces: ctx.workspaces.list, sessions: ctx.sessions.list, defaultName: () => locale.bind('workspace')('workspace.defaultName') };
   const closeProfile = () => { if (ui.getSnapshot().profileTarget) ui.set({ target: null }); };
   ctx.effect(() => locale.register(NS, dictionaries));
   const t = locale.bind(NS);
-  ctx.effect(() => { const style = document.createElement('style'); style.dataset.wspOwned = ''; style.textContent = CSS + SESSION_ACTION_CSS + BRANDING_CSS + PROFILE_ADAPTER_CSS; document.head.append(style); return () => style.remove(); });
+  ctx.effect(() => { const style = document.createElement('style'); style.dataset.wspOwned = ''; style.textContent = CSS + BACKUP_CSS + SESSION_ACTION_CSS + BRANDING_CSS + PROFILE_ADAPTER_CSS; document.head.append(style); return () => style.remove(); });
   ctx.effect(() => {
     const adapter = createDOMAdapter({ document, preferences: prefs, sessions: ctx.sessions, workspaces: ctx.workspaces, currentModels, onEdit: (id, anchor) => ui.set({ target: { id, anchor } }), translate: t, workspaceMenuLabels: () => nativeWorkspaceMenuLabels(locale) });
     const unsubscribe = ctx.on('connection/reset', () => adapter.reconnect());
@@ -119,6 +108,7 @@ export function apply(ctx) {
   ctx.effect(() => {
     const onStorage = event => {
       if (event.storageArea !== window.localStorage) return;
+      if (event.key === STORAGE_KEY || event.key === LEGACY_BACKUP_KEY || event.key === null) prefs.refresh();
       if (event.key === UNREAD_STORAGE_KEY || event.key === null) reminders.refresh();
       if (event.key === PROFILE_STORAGE_KEY || event.key === null) profilePrefs.refresh();
     };
@@ -150,7 +140,7 @@ export function apply(ctx) {
     return <span ref={marker} data-wsp-owned="" style={{ display: 'none' }} />;
   }
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: 'workspace-plus-dialog', order: 90, locale: NS }, Overlay));
-  ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: 'workspace-plus', order: 80, label: 'Tinker', locale: NS }, props => <Settings prefs={prefs} profilePrefs={profilePrefs} reminders={reminders} t={props.t} />));
+  ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: 'workspace-plus', order: 80, label: 'Tinker', locale: NS }, props => <Settings {...{ prefs, profilePrefs, reminders, backups, directories }} t={props.t} />));
   // Older Hosts have no icon seat: public inject waits without registering an unknown slot.
   ctx.slots.inject('settings.section.icon', () => ctx.slots.register({ name: 'settings.section.icon', id: 'workspace-plus' }, SettingsSectionIcon));
   ctx.slots.inject('conversation.input.right', () => ctx.slots.register({

@@ -45,7 +45,7 @@ function draftOf(input) {
   record(input, DRAFT_KEYS);
   return { name: nameOf(input.name), image: imageOf(input.image) };
 }
-function envelopeOf(input) {
+export function validateProfile(input) {
   // An unknown version must never be rewritten as v1, including documents with new fields.
   if (input && typeof input === 'object') {
     const version = Object.getOwnPropertyDescriptor(input, 'version');
@@ -57,26 +57,32 @@ function envelopeOf(input) {
   return { version: 1, enabled: input.enabled, name: nameOf(input.name), image: imageOf(input.image) };
 }
 
+export function parseProfile(raw) {
+  if (raw === null) return EMPTY;
+  if (typeof raw !== 'string' || raw.length > MAX_IMAGE_LENGTH + 2048) fail('profileInvalidData');
+  let input;
+  try { input = JSON.parse(raw); } catch { fail('profileInvalidData'); }
+  return validateProfile(input);
+}
+
 export function createProfilePreferences(storage) {
   const listeners = new Set();
   let snapshot = Object.freeze({ ...EMPTY, error: null });
-  function publish(next, error = null) {
+  function publish(next, error = null, pending) {
     const value = { version: next.version, enabled: next.enabled, name: next.name, image: next.image, error };
     if (Object.keys(value).every(key => value[key] === snapshot[key])) return snapshot;
     snapshot = Object.freeze(value);
-    for (const listener of [...listeners]) {
+    if (pending) pending.push(...listeners);
+    else for (const listener of [...listeners]) {
       try { listener(); } catch { /* An observer cannot undo a durable write or prevent other observers. */ }
     }
     return snapshot;
   }
+  function readRaw() {
+    try { return storage.getItem(PROFILE_STORAGE_KEY); } catch { fail('profileReadError'); }
+  }
   function readLatest() {
-    let raw;
-    try { raw = storage.getItem(PROFILE_STORAGE_KEY); } catch { fail('profileReadError'); }
-    if (raw === null) return EMPTY;
-    if (typeof raw !== 'string' || raw.length > MAX_IMAGE_LENGTH + 2048) fail('profileInvalidData');
-    let input;
-    try { input = JSON.parse(raw); } catch { fail('profileInvalidData'); }
-    return envelopeOf(input);
+    return parseProfile(readRaw());
   }
   function refresh() {
     try { return publish(readLatest()); }
@@ -86,7 +92,7 @@ export function createProfilePreferences(storage) {
     let next;
     try {
       // Always merge with the latest valid own key, not a potentially stale window snapshot.
-      next = envelopeOf(change(readLatest()));
+      next = validateProfile(change(readLatest()));
       try { storage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(next)); } catch { fail('profileWriteError'); }
     } catch (reason) {
       const code = codeOf(reason);
@@ -109,6 +115,12 @@ export function createProfilePreferences(storage) {
       });
     },
     refresh,
+    publishRestored(next, pending) { publish(next, null, pending); },
     retry: refresh,
+    backup() {
+      const raw = readRaw();
+      if (typeof raw !== 'string') fail('profileReadError');
+      return raw;
+    },
   };
 }

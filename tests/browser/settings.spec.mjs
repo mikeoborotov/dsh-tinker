@@ -12,7 +12,10 @@ const errors=new WeakMap();
 test.beforeEach(({page})=>{const list=[];errors.set(page,list);page.on('pageerror',error=>list.push(error.message));});
 test.afterEach(({page})=>expect(errors.get(page)).toEqual([]));
 const panel=page=>page.locator('#settings');
-const tabs={en:{features:'Features',recovery:'Recovery',label:'Tinker settings'},ru:{features:'Функции',recovery:'Восстановление',label:'Настройки Tinker'}};
+const tabs={
+  en:{features:'Features',recovery:'Backup',label:'Tinker settings',download:'Download file',choose:'Choose file…'},
+  ru:{features:'Функции',recovery:'Резервная копия',label:'Настройки Tinker',download:'Скачать файл',choose:'Выбрать файл…'},
+};
 const tab=(page,name,language='en')=>panel(page).getByRole('tab',{name:tabs[language][name],exact:true});
 const tabpanel=(page,name,language='en')=>panel(page).getByRole('tabpanel',{name:tabs[language][name],exact:true,includeHidden:true});
 const sharedRecovery=page=>panel(page).locator('.wsp-settings-recovery');
@@ -68,18 +71,24 @@ for(const language of ['en','ru'])test(`approved A grouped settings without meta
   await panel(page).screenshot({path:testInfo.outputPath(`settings-${language}.png`)});
   await tab(page,'recovery',language).click();await expectSelected(page,'recovery',language);await expect(panel(page).getByRole('switch')).toHaveCount(0);
   await expect(panel(page).locator('.wsp-settings-description')).toHaveCount(0);for(const metadata of [enMetadata,ruMetadata])await expect(panel(page)).not.toContainText(metadata.meta.description);
-  await expect(sharedRecovery(page).getByRole('heading',{level:3})).toHaveText(language==='en'?'Advanced: recovery copy':'Дополнительно: копия для восстановления');
-  const copy=language==='en'?['A limited recovery copy, not a full backup','Includes Workspace appearance and five feature settings only. Profile appearance and chat flags are separate and are not included.','Copy may contain data saved before an update. No import is available.']:['В копию входят не все настройки.','В ней только значки рабочих пространств и состояния пяти переключателей. Оформление профиля и флажки чатов хранятся отдельно.','Копия может содержать данные, сохранённые до обновления. Импортировать её в Tinker нельзя.'];
-  expect((await sharedRecovery(page).locator('p').allTextContents()).slice(0,3)).toEqual(copy);for(let index=0;index<3;index++)await expect(sharedRecovery(page).locator('p').nth(index)).toBeVisible();
-  await expect(sharedRecovery(page).getByText(language==='en'?'No recovery copy is available.':'Копия для восстановления недоступна.',{exact:true})).toBeVisible();
-  await expect(sharedRecovery(page).getByRole('button')).toHaveCount(0);await expect(unreadRecovery(page)).toHaveCount(0);await expect(tabpanel(page,'features',language).getByRole('switch',{includeHidden:true})).toHaveCount(6);await panel(page).screenshot({path:testInfo.outputPath(`settings-recovery-${language}.png`)});
+  const backup=tabpanel(page,'recovery',language);
+  await expect(backup.getByRole('button')).toHaveText([tabs[language].download,tabs[language].choose]);
+  for(const text of language==='en'?[
+    'Create a backup','Save all Tinker settings in one JSON file, including workspace icons, profile appearance and chat flags.',
+    'Restore from a backup','Review the changes first. The backup will replace your current settings only after you confirm.',
+  ]:[
+    'Создать резервную копию','В файл JSON войдут все настройки Tinker, включая значки рабочих пространств, оформление профиля и флажки чатов.',
+    'Восстановить из копии','Сначала вы увидите, что изменится. Настройки из файла заменят текущие только после вашего подтверждения.',
+  ])await expect(backup.getByText(text,{exact:true})).toBeVisible();
+  await expect(backup.locator('svg[aria-hidden=true]')).toHaveCount(2);
+  await expect(sharedRecovery(page)).toHaveCount(0);await expect(unreadRecovery(page)).toHaveCount(0);await expect(tabpanel(page,'features',language).getByRole('switch',{includeHidden:true})).toHaveCount(6);await panel(page).screenshot({path:testInfo.outputPath(`settings-backup-${language}.png`)});
 });
 test('Chinese settings and flag recovery follow the active locale without resetting the tab or touching storage', async ({ page }) => {
   const seed = { [UNREAD_STORAGE_KEY]: '{broken' };
   await mount(page, { language: 'zh', records: seed, trackStorage: true });
   const settings = panel(page), list = settings.getByRole('tablist'), alert = settings.getByRole('alert');
   await expect(list).toHaveAccessibleName('Tinker 设置');
-  await expect(list.getByRole('tab')).toHaveText(['功能', '恢复']);
+  await expect(list.getByRole('tab')).toHaveText(['功能', '备份']);
   const features = settings.getByRole('tabpanel', { name: '功能', exact: true });
   await expect(features.getByRole('heading', { name: '外观', exact: true })).toBeVisible();
   await expect(features.getByRole('switch', { name: /\p{Script=Han}/u })).toHaveCount(6);
@@ -88,8 +97,11 @@ test('Chinese settings and flag recovery follow the active locale without resett
   }
   await expect(features.locator('.wsp-settings-feature-description')).toHaveText(Array(6).fill(/\p{Script=Han}/u));
   await expect(alert).toHaveText('无法读取会话旗标。重置前请先保存副本。');
-  await list.getByRole('tab', { name: '恢复', exact: true }).click();
-  await expect(settings.getByRole('tabpanel', { name: '恢复', exact: true })).toBeVisible();
+  await list.getByRole('tab', { name: '备份', exact: true }).click();
+  const backup = settings.getByRole('tabpanel', { name: '备份', exact: true });
+  await expect(backup).toBeVisible();
+  await expect(backup.getByRole('button', { name: '下载文件', exact: true })).toBeVisible();
+  await expect(backup.getByRole('button', { name: '选择文件…', exact: true })).toBeVisible();
   await expect(unreadRecovery(page)).toHaveAccessibleName('会话旗标');
   await expect(unreadRecovery(page).getByRole('button')).toHaveText(['保存恢复副本', '重新读取会话旗标', '移除会话旗标']);
   await page.evaluate(() => window.fixture.setLanguage('ru'));
@@ -110,7 +122,13 @@ for(const language of ['en','ru'])test(`settings tabs expose stable ARIA relatio
   expect(new Set(relations.flatMap(({id,controls})=>[id,controls])).size).toBe(4);for(const relation of relations){expect(relation.id).toBeTruthy();expect(relation.controls).toBeTruthy();expect(relation.role).toBe('tabpanel');expect(relation.labelledby).toBe(relation.id);expect(relation.tabindex).toBe('0');}
   await tab(page,'features',language).focus();await page.keyboard.press('Tab');await expect(tabpanel(page,'features',language)).toBeFocused();await page.keyboard.press('Tab');await expect(panel(page).getByRole('switch').first()).toBeFocused();
   await tab(page,'features',language).focus();await page.keyboard.press('ArrowRight');await expectSelected(page,'recovery',language);await expect(tab(page,'recovery',language)).toBeFocused();
-  await page.keyboard.press('Tab');await expect(tabpanel(page,'recovery',language)).toBeFocused();await page.keyboard.press('Tab');await expect(sharedRecovery(page).getByRole('button',{name:language==='en'?'Save recovery copy':'Сохранить копию для восстановления',exact:true})).toBeFocused();
+  await expect(sharedRecovery(page).getByRole('heading',{level:3})).toHaveText(language==='en'?'Advanced: recovery copy':'Дополнительно: копия для восстановления');
+  const copy=language==='en'?['A limited recovery copy, not a full backup','Includes Workspace appearance and five feature settings only. Profile appearance and chat flags are separate and are not included.','This file may contain data saved before an update. It can’t be imported as a full backup.']:['В копию входят не все настройки.','В ней только значки рабочих пространств и состояния пяти переключателей. Оформление профиля и флажки чатов хранятся отдельно.','Копия может содержать данные, сохранённые до обновления. Импортировать её в Tinker нельзя.'];
+  await expect(sharedRecovery(page).locator('p')).toHaveText(copy);for(let index=0;index<3;index++)await expect(sharedRecovery(page).locator('p').nth(index)).toBeVisible();
+  await page.keyboard.press('Tab');await expect(tabpanel(page,'recovery',language)).toBeFocused();
+  const order=[tabs[language].download,tabs[language].choose,language==='en'?'Save recovery copy':'Сохранить копию для восстановления'];
+  for(const name of order){await page.keyboard.press('Tab');await expect(tabpanel(page,'recovery',language).getByRole('button',{name,exact:true})).toBeFocused();}
+  await page.keyboard.press('Shift+Tab');await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');await expect(tabpanel(page,'recovery',language)).toBeFocused();await page.keyboard.press('Shift+Tab');await expect(tab(page,'recovery',language)).toBeFocused();
   for(const[key,name]of[['ArrowRight','features'],['ArrowLeft','recovery'],['ArrowLeft','features'],['End','recovery'],['Home','features']]){await page.keyboard.press(key);await expectSelected(page,name,language);await expect(tab(page,name,language)).toBeFocused();}
   await tab(page,'recovery',language).focus();await page.keyboard.press('Enter');await expectSelected(page,'recovery',language);await expect(tab(page,'recovery',language)).toBeFocused();
@@ -120,7 +138,9 @@ for(const language of ['en','ru'])test(`settings tabs expose stable ARIA relatio
 for(const scenario of ['fresh','current','legacy'])test(`tab navigation and locale rerender never mutate storage or repeat migration (${scenario})`,async({page})=>{
   const legacy='{"version":1,"profiles":{"saved":{"kind":"emoji","emoji":"📚"}},"bindings":{"w1":"saved"},"features":{"composer":false}}';
   const seed=scenario==='fresh'?{}:{[STORAGE_KEY]:scenario==='legacy'?legacy:'{"version":2,"appearances":{"w1":{"kind":"emoji","emoji":"📚"}},"features":{"composer":false}}',[PROFILE_STORAGE_KEY]:'{"version":1,"enabled":false,"name":"Keep me","image":null}',[UNREAD_STORAGE_KEY]:'{"version":1,"unread":{"other":true}}','unrelated-preference':'keep exact bytes',...(scenario==='current'?{[LEGACY_BACKUP_KEY]:'old raw recovery bytes'}:{})};
-  await mount(page,{records:seed,trackStorage:true});const before=await records(page),writes=await page.evaluate(()=>window.settingsStorageWrites),ids=await panel(page).getByRole('tab').evaluateAll(nodes=>nodes.map(node=>({id:node.id,controls:node.getAttribute('aria-controls'),labelledby:document.getElementById(node.getAttribute('aria-controls'))?.getAttribute('aria-labelledby')}))),switches=await panel(page).getByRole('switch').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-checked')));
+  await mount(page,{records:seed,trackStorage:true});
+  if(scenario==='legacy')await expect.poll(async()=>JSON.parse((await records(page))[STORAGE_KEY]).version).toBe(2);
+  const before=await records(page),writes=await page.evaluate(()=>window.settingsStorageWrites),ids=await panel(page).getByRole('tab').evaluateAll(nodes=>nodes.map(node=>({id:node.id,controls:node.getAttribute('aria-controls'),labelledby:document.getElementById(node.getAttribute('aria-controls'))?.getAttribute('aria-labelledby')}))),switches=await panel(page).getByRole('switch').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-checked')));
   if(scenario==='legacy'){expect(JSON.parse(before[STORAGE_KEY]).version).toBe(2);expect(before[LEGACY_BACKUP_KEY]).toBe(legacy);expect(writes.map(({method,args})=>[method,args[0]])).toEqual([['setItem',LEGACY_BACKUP_KEY],['setItem',STORAGE_KEY]]);}else{expect(writes).toEqual([]);expect(before).toEqual(seed);}
   await tab(page,'recovery').click();await page.keyboard.press('ArrowLeft');await page.keyboard.press('End');await expectSelected(page,'recovery');
   await page.evaluate(()=>window.fixture.setLanguage('ru'));await expectSelected(page,'recovery','ru');await expect(panel(page).getByRole('tablist',{name:tabs.ru.label,exact:true})).toBeVisible();
@@ -141,7 +161,9 @@ for(const dark of [true,false])test(`native Switch geometry and styling are not 
 });
 test('Workspace entry is absent from Settings; controls persist through their original independent stores',async({page})=>{
   await mount(page);await expect(panel(page).locator('#wsp-workspace')).toHaveCount(0);await expect(panel(page).getByRole('combobox')).toHaveCount(0);
-  for(const name of labels.en)await panel(page).getByRole('switch',{name,exact:true}).click();
+  for(const name of labels.en){
+    const control=panel(page).getByRole('switch',{name,exact:true});await control.click();await expect(control).toHaveAttribute('aria-checked','false');
+  }
   const records=await page.evaluate(keys=>keys.map(key=>localStorage.getItem(key)),[STORAGE_KEY,PROFILE_STORAGE_KEY,UNREAD_STORAGE_KEY]);
   expect(JSON.parse(records[0]).features).toEqual({workspaces:false,composer:false,sessions:false,unread:false,branding:false});expect(JSON.parse(records[1]).enabled).toBe(false);expect(records[2]).toBeNull();
   await page.reload();await page.addStyleTag({content:fixture.css});await page.addScriptTag({content:fixture.js});await page.evaluate(()=>window.settingsFixture.mount());
@@ -159,27 +181,32 @@ test('profile write error disables its switch until the original profile retry p
   await mount(page);await page.evaluate(key=>window.settingsFixture.failWrites(key),PROFILE_STORAGE_KEY);const control=panel(page).getByRole('switch',{name:'Profile appearance',exact:true});await control.click();
   await expect(control).toBeDisabled();await expect(control).toHaveAttribute('aria-checked','true');expect(await page.evaluate(key=>localStorage.getItem(key),PROFILE_STORAGE_KEY)).toBeNull();
   const retry=tabpanel(page,'features').getByRole('button',{name:'Retry reading saved settings',exact:true});await expect(retry).toBeVisible();
-  await tab(page,'recovery').click();await expect(retry).toBeHidden();await expect(panel(page).getByRole('button',{name:'Retry reading saved settings',exact:true})).toHaveCount(0);await expect(panel(page).getByRole('alert')).toContainText('Profile appearance could not be saved');
+  await tab(page,'recovery').click();await expect(retry).toBeHidden();await expect(tabpanel(page,'recovery').getByRole('button',{name:'Retry reading saved settings',exact:true})).toBeVisible();await expect(panel(page).getByRole('alert')).toContainText('Profile appearance could not be saved');
   await tab(page,'features').click();await page.evaluate(()=>window.settingsFixture.restoreWrites());await retry.click();await expect(control).toBeEnabled();await control.click();await expect(control).toHaveAttribute('aria-checked','false');
 });
-test('legacy recovery copy is immediately expanded in Recovery with its original bytes and no import',async({page})=>{
+test('legacy recovery copy is immediately expanded in Backup with its original bytes and no legacy import',async({page})=>{
   const backup=' {"version":1,"profiles":{},"bindings":{}}\r\n';await mount(page,{records:{[LEGACY_BACKUP_KEY]:backup}});const before=await records(page);
   await expectSelected(page,'features');await expect(sharedRecovery(page)).toBeHidden();await expect(panel(page).getByRole('button',{name:'Save recovery copy',exact:true})).not.toBeVisible();
   await tab(page,'recovery').click();await expectSelected(page,'recovery');await expect(panel(page).locator('details,summary')).toHaveCount(0);
-  const recovery=sharedRecovery(page);await expect(recovery.getByRole('heading',{level:3})).toHaveText('Advanced: recovery copy');await expect(recovery).toContainText('five feature settings only');await expect(recovery).toContainText('Profile appearance and chat flags');await expect(recovery).toContainText('No import is available');
+  const recovery=sharedRecovery(page);await expect(recovery.getByRole('heading',{level:3})).toHaveText('Advanced: recovery copy');await expect(recovery).toContainText('five feature settings only');await expect(recovery).toContainText('Profile appearance and chat flags');await expect(recovery).toContainText('It can’t be imported as a full backup.');
   for(let index=0;index<3;index++)await expect(recovery.locator('p').nth(index)).toBeVisible();await expect(recovery.getByRole('button')).toHaveCount(1);await expect(recovery.getByText('No recovery copy is available.',{exact:true})).toHaveCount(0);
   await expectDownload(page,recovery,'tinker-recovery.json',backup);expect(await records(page)).toEqual(before);await expect(unreadRecovery(page)).toHaveCount(0);await expect(panel(page).getByRole('button',{name:/import|export/i})).toHaveCount(0);
 });
-for(const scenario of ['fresh','current'])test(`healthy ${scenario} settings expose empty Recovery without save/reset/import/export`,async({page})=>{
+for(const scenario of ['fresh','current'])test(`healthy ${scenario} settings expose full Backup without emergency controls`,async({page})=>{
   const seed=scenario==='fresh'?{}:{[STORAGE_KEY]:'{"version":2,"appearances":{},"features":{"composer":false}}'};await mount(page,{records:seed});
-  await expectSelected(page,'features');await tab(page,'recovery').click();await expectSelected(page,'recovery');await expect(sharedRecovery(page).getByText('No recovery copy is available.',{exact:true})).toBeVisible();
-  await expect(sharedRecovery(page).getByRole('heading',{level:3})).toHaveText('Advanced: recovery copy');await expect(panel(page).locator('details,summary,input[type=file]')).toHaveCount(0);await expect(tabpanel(page,'recovery').getByRole('button')).toHaveCount(0);await expect(unreadRecovery(page)).toHaveCount(0);
+  await expectSelected(page,'features');await tab(page,'recovery').click();await expectSelected(page,'recovery');await expect(sharedRecovery(page)).toHaveCount(0);
+  await expect(panel(page).locator('details,summary')).toHaveCount(0);await expect(tabpanel(page,'recovery').getByRole('button')).toHaveText([tabs.en.download,tabs.en.choose]);await expect(unreadRecovery(page)).toHaveCount(0);
+  await expect(tabpanel(page,'recovery').locator('input[type=file]')).toHaveCount(1);
   expect(await records(page)).toEqual(seed);
 });
-test('profile read error and its retry remain in Features, not Recovery',async({page})=>{
+test('profile read error leaves the Features retry intact and offers the raw profile separately in Backup',async({page})=>{
   const raw='{bad-profile';await mount(page,{records:{[PROFILE_STORAGE_KEY]:raw}});const before=await records(page),features=tabpanel(page,'features'),retry=features.getByRole('button',{name:'Retry reading saved settings',exact:true});
   await expect(features.getByRole('alert')).toContainText('Saved profile appearance is invalid');await expect(retry).toBeVisible();await expect(features.getByRole('switch',{name:'Profile appearance',exact:true})).toBeDisabled();
-  await tab(page,'recovery').click();await expect(panel(page).getByRole('alert')).toHaveCount(0);await expect(panel(page).getByRole('button',{name:'Retry reading saved settings',exact:true})).toHaveCount(0);await expect(sharedRecovery(page).getByRole('button')).toHaveCount(0);expect(await records(page)).toEqual(before);
+  await tab(page,'recovery').click();const backup=tabpanel(page,'recovery');await expect(retry).toBeHidden();await expect(backup.getByRole('heading',{name:'Advanced: recovery copy'})).toHaveCount(0);
+  await expect(backup.getByRole('heading',{name:'Profile appearance',exact:true})).toBeVisible();
+  await expect(backup.getByRole('alert')).toContainText('Saved profile appearance is invalid');
+  await expectDownload(page,backup,'tinker-profile-recovery.json',raw);
+  await backup.getByRole('button',{name:'Retry reading saved settings',exact:true}).click();expect(await records(page)).toEqual(before);
   const valid='{"version":1,"enabled":false,"name":"Keep me","image":null}';await page.evaluate(({key,value})=>localStorage.setItem(key,value),{key:PROFILE_STORAGE_KEY,value:valid});await tab(page,'features').click();await retry.click();
   await expect(features.getByRole('alert')).toHaveCount(0);await expect(features.getByRole('switch',{name:'Profile appearance',exact:true})).toBeEnabled();await expect(features.getByRole('switch',{name:'Profile appearance',exact:true})).toHaveAttribute('aria-checked','false');expect(await records(page)).toEqual({[PROFILE_STORAGE_KEY]:valid});
 });
@@ -190,7 +217,7 @@ test('corrupt shared data uses existing raw recovery/reset and preserves separat
   await tab(page,'recovery').click();const recovery=sharedRecovery(page);await expect(panel(page).getByRole('alert')).toBeVisible();await expect(recovery.getByRole('button')).toHaveCount(3);await expect(unreadRecovery(page)).toHaveCount(0);await expectDownload(page,recovery,'tinker-recovery.json',raw);
   await recovery.getByRole('button',{name:'Retry reading saved settings',exact:true}).click();expect(await records(page)).toEqual(before);
   await resetRecovery(page,recovery,sharedResetConfirm,false);expect(await records(page)).toEqual(before);await resetRecovery(page,recovery,sharedResetConfirm);
-  await expectSelected(page,'recovery');await expect(panel(page).getByRole('alert')).toHaveCount(0);await expect(recovery.getByRole('button')).toHaveCount(0);await expect(recovery.getByText('No recovery copy is available.',{exact:true})).toBeVisible();await expect(panel(page).locator('details,summary')).toHaveCount(0);
+  await expectSelected(page,'recovery');await expect(panel(page).getByRole('alert')).toHaveCount(0);await expect(recovery).toHaveCount(0);await expect(panel(page).locator('details,summary')).toHaveCount(0);
   const after=await records(page);expect(after[PROFILE_STORAGE_KEY]).toBe(profile);expect(after[UNREAD_STORAGE_KEY]).toBe(unread);expect(after[LEGACY_BACKUP_KEY]).toBeUndefined();expect(JSON.parse(after[STORAGE_KEY])).toEqual({version:2,appearances:{},features:{workspaces:true,composer:true,sessions:true,unread:true,branding:true}});
 });
 test('unread error retains its separate recovery download and retry/reset controls',async({page})=>{

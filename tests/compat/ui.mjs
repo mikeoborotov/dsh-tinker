@@ -60,8 +60,11 @@ async function checkSettings(page) {
   await page.getByRole('button', { name: /^Tinker\b/ }).click();
   const panel = page.locator('.wsp-panel');
   await expect(panel.getByRole('heading', { name: 'Tinker' })).toBeVisible();
-  await panel.getByRole('tab', { name: 'Recovery' }).click();
-  await expect(panel.getByRole('tabpanel', { name: 'Recovery' })).toBeVisible();
+  const backup = panel.getByRole('tab', { name: 'Backup' });
+  await backup.click();
+  await expect(panel.getByRole('tabpanel', { name: 'Backup' })).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent('download'), button(panel, 'Download file').click()]);
+  expect(download.suggestedFilename()).toMatch(/^tinker-backup-.*\.json$/);
   await panel.getByRole('tab', { name: 'Features' }).click();
   const features = panel.getByRole('tabpanel', { name: 'Features' });
   const logo = 'Hide DeepSeek Harness logo';
@@ -73,6 +76,24 @@ async function checkSettings(page) {
     await expect(control).toHaveAttribute('aria-checked', 'true');
   }
   const toggle = features.getByRole('switch', { name: logo });
+  await toggle.click();
+  await checkLogo(page, false);
+  await backup.click();
+  const input = panel.locator('input[type=file]');
+  const original = await storageSnapshot(page);
+  const review = page.getByRole('dialog', { name: 'Restore Tinker settings?', exact: true });
+  await input.setInputFiles(await download.path());
+  await expect(review.getByRole('table')).toContainText(logo);
+  await button(review, 'Cancel').click();
+  expect(await storageSnapshot(page)).toEqual(original);
+  await input.setInputFiles(await download.path());
+  await button(review, 'Restore settings').click();
+  const done = page.getByRole('dialog', { name: 'Tinker settings restored', exact: true });
+  await expect(done.getByRole('button')).toHaveCount(1);
+  await button(done, 'Close').click();
+  await checkLogo(page, true);
+  await panel.getByRole('tab', { name: 'Features' }).click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await toggle.click();
   await checkLogo(page, false);
   await toggle.click();
@@ -245,7 +266,7 @@ export async function exercise(page, options) {
     await expect(preview(page)).toBeHidden();
     expect((await storageSnapshot(page)).count).toBe(0);
   });
-  await test.step('Check six switches, Recovery, and restoring and hiding the logo', () => checkSettings(page));
+  await test.step('Check six switches, backup, cancel, restore and logo updates', () => checkSettings(page));
   for (const workspace of workspaces) {
     await test.step(`Create ${workspace.name} and save ${workspace.hex} through Appearance`,
       () => customize(page, options, workspace));
