@@ -167,8 +167,14 @@ test('RU labels, write failure and corrupt-state recovery are visible instead of
   await page.evaluate(()=>window.sidebarFixture.failWrites()); await action.click();
   const failure='Не удалось сохранить флажок. В локальном хранилище не хватает места. Освободите место и повторите попытку.';
   await expect(row(page,'s2').getByRole('alert')).toHaveText(failure); await expectFailureToast(page,failure); expect(await page.evaluate(()=>window.sidebarFixture.unread().s2)).toBeUndefined();
+  await page.getByRole('tab',{name:'Резервная копия',exact:true}).click();
+  const backup=page.getByRole('tabpanel',{name:'Резервная копия',exact:true});
+  await expect(backup.getByRole('button')).toHaveText(['Скачать файл','Выбрать файл…','Загрузить флажки ещё раз','Удалить флажки чатов']);
+  await backup.getByRole('button',{name:'Загрузить флажки ещё раз',exact:true}).click();
+  await expect(backup.locator('.wsp-settings-unread-recovery')).toHaveCount(0);
+  expect(await page.evaluate(key=>localStorage.getItem(key),UNREAD_STORAGE_KEY)).toBeNull();
   await page.reload(); await attach(page); await page.evaluate(()=>window.sidebarFixture.corruptUnread());
-  await page.reload(); await attach(page); await expect(page.getByRole('alert').first()).toContainText('Chat flags could not be read');
+  await page.reload(); await attach(page); await expect(page.getByRole('alert').first()).toHaveText('Chat flags could not be read.');
   await page.getByRole('tablist',{name:'Tinker settings',exact:true}).getByRole('tab',{name:'Backup',exact:true}).click();
   page.once('dialog',dialog=>dialog.accept()); await page.locator('.wsp-settings-unread-recovery').getByRole('button',{name:'Remove chat flags',exact:true}).click();
   await mark(page,'s2'); await expect(reminder(page,'s2')).toBeVisible();

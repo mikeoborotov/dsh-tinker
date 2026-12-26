@@ -98,12 +98,10 @@ export function createPreferences(storage, iconIds, scheduleMigration) {
   const empty = () => validateSettings({ version: 2, appearances: {}, features: DEFAULT_FEATURES }, iconIds);
   let legacyPending = false;
   function load(mode = 'read') {
-    let recoveryAvailable = false, fallback = empty();
+    let fallback = empty();
     try {
       const raw = storage.getItem(STORAGE_KEY);
-      const backup = storage.getItem(LEGACY_BACKUP_KEY);
-      recoveryAvailable = backup !== null;
-      if (raw === null) return Object.freeze({ ...empty(), error: null, recoveryAvailable });
+      if (raw === null) return Object.freeze({ ...fallback, error: null });
       const input = JSON.parse(raw);
       let settings;
       if (mode !== 'read' && input?.version === 1) {
@@ -114,14 +112,14 @@ export function createPreferences(storage, iconIds, scheduleMigration) {
           const migrated = serialize(settings);
           if (mode === 'preview') {
             legacyPending = true;
-            return Object.freeze({ ...fallback, error: null, recoveryAvailable });
+            return Object.freeze({ ...fallback, error: null });
           }
           if (mode === 'denied') throw storageError('migrationFailed', 'Could not acquire the settings lock');
           // Preserve ALL original bytes, including unused saved appearances, outside the active schema.
           // If either write fails, the original primary key is untouched and nothing is published.
+          const backup = storage.getItem(LEGACY_BACKUP_KEY);
           if (backup !== null && backup !== raw) throw storageError('migrationConflict', 'A different pre-upgrade recovery copy already exists');
           if (backup === null) storage.setItem(LEGACY_BACKUP_KEY, raw);
-          recoveryAvailable = true;
           storage.setItem(STORAGE_KEY, migrated);
         } catch (reason) {
           const key = reason.name === 'QuotaExceededError' ? 'migrationFull' : storageErrorKey(reason, 'migrationFailed');
@@ -131,8 +129,8 @@ export function createPreferences(storage, iconIds, scheduleMigration) {
         settings = validateSettings(input, iconIds);
         serialize(settings);
       }
-      return Object.freeze({ ...settings, error: null, recoveryAvailable });
-    } catch (reason) { return Object.freeze({ ...fallback, error: reason.message, errorKey: storageErrorKey(reason, 'settingsRead'), recoveryAvailable }); }
+      return Object.freeze({ ...settings, error: null });
+    } catch (reason) { return Object.freeze({ ...fallback, error: reason.message, errorKey: storageErrorKey(reason, 'settingsRead') }); }
   }
   const state = createStore(load(scheduleMigration ? 'preview' : 'migrate'));
   // Only legacy records need an initial write. Reread under the same lock as
@@ -147,11 +145,11 @@ export function createPreferences(storage, iconIds, scheduleMigration) {
   function latest() {
     // Another window may have restored settings before its storage event arrives.
     const current = load();
-    if (state.getSnapshot().error || current.error) throw storageError('settingsRead', 'Saved settings are unavailable. Retry or save a recovery copy before resetting.');
+    if (state.getSnapshot().error || current.error) throw storageError('settingsRead', 'Saved settings are unavailable. Retry reading them.');
     return current;
   }
   function publish(next, pending) {
-    state.set(Object.freeze({ ...next, error: null, recoveryAvailable: state.getSnapshot().recoveryAvailable }), pending);
+    state.set(Object.freeze({ ...next, error: null }), pending);
   }
   function commit(next) {
     next = validateSettings(next, iconIds);
@@ -177,16 +175,6 @@ export function createPreferences(storage, iconIds, scheduleMigration) {
       if (!Object.hasOwn(DEFAULT_FEATURES, key)) return;
       if (typeof enabled !== 'boolean') throw new Error('Invalid feature value');
       const s = latest(); commit({ ...s, features: { ...s.features, [key]: enabled } });
-    },
-    // Recovery copies are the original bytes, not the portable backup format.
-    backup({ active = false } = {}) {
-      if (active) {
-        const raw = storage.getItem(STORAGE_KEY);
-        if (typeof raw !== 'string') throw storageError('backupFailed', 'No active settings to recover');
-        return raw;
-      }
-      return (state.getSnapshot().error ? storage.getItem(STORAGE_KEY) : storage.getItem(LEGACY_BACKUP_KEY))
-        ?? storage.getItem(STORAGE_KEY) ?? '{}';
     },
     refresh() { state.set(load()); },
     publishRestored: publish,

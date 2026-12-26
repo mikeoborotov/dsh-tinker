@@ -121,6 +121,8 @@ test('one UTF-8 download includes defaults, disabled features and PNGs, not host
   };
   const initial = { ...stored(data), ...untouched };
   await mount(page, initial);
+  await expect(page.locator('.wsp-backup').getByRole('button')).toHaveText(['Download file', 'Choose file…']);
+  await expect(page.locator('.wsp-settings-recovery, .wsp-settings-unread-recovery')).toHaveCount(0);
   const metadata = { format: 'dsh-tinker-backup', formatVersion: 1, tinkerVersion: manifest.version, exportedAt: '2026-12-31T22:04:05.000Z' };
   const exported = await download(page);
   expect(JSON.parse(exported)).toEqual({ ...metadata, ...data });
@@ -235,6 +237,8 @@ test('damaged, partial, legacy and future files only offer Close; choosing the s
     [{ ...file, flags: undefined }, 'Can’t read this backup'],
     [{ ...file, profile: { ...file.profile, image: png.slice(0, -4) } }, 'Can’t read this backup'],
     [{ version: 1, profiles: {}, bindings: {} }, 'This backup is incomplete'],
+    [before.settings, 'This backup is incomplete'],
+    [before.profile, 'Can’t read this backup'],
     [before.flags, 'This backup is incomplete'],
     [{ ...file, formatVersion: 2 }, 'Unsupported backup version'],
   ]) {
@@ -251,19 +255,53 @@ test('damaged, partial, legacy and future files only offer Close; choosing the s
   expect(await writes(page)).toEqual([]);
 });
 
-test('an unreadable current section blocks export, but can be replaced after a warning and confirmation', async ({ page }) => {
-  const initial = { ...seed, [PROFILE_STORAGE_KEY]: '{bad-profile' };
+// Only the stricter backup checks detect a truncated PNG or duplicate JSON keys.
+const truncated = png.slice(0, -4);
+const duplicateFlags = '{"version":1,"unread":{"s2":true},"unread":{"s1":true}}';
+const profileActions = ['Retry reading saved settings'];
+const flagActions = ['Retry reading chat flags', 'Remove chat flags'];
+for (const [section, key, raw, label, next, initialActions, actions = initialActions] of [
+  ['settings', STORAGE_KEY, '{bad-settings', 'Model logos in the picker', 'On', ['Retry reading saved settings', 'Reset plugin settings']],
+  ['profile', PROFILE_STORAGE_KEY, '{bad-profile', 'Display name', 'Ира', profileActions],
+  ['flags', UNREAD_STORAGE_KEY, '{bad-flags', 'API <v2>', 'Flagged', flagActions],
+  ['workspace PNG', STORAGE_KEY, JSON.stringify({ ...before.settings, appearances: { w1: { kind: 'image', data: truncated } } }), 'Model logos in the picker', 'On', []],
+  ['profile PNG', PROFILE_STORAGE_KEY, JSON.stringify({ ...before.profile, image: truncated }), 'Display name', 'Ира', [], profileActions],
+  ['duplicate unread', UNREAD_STORAGE_KEY, duplicateFlags, 'API <v2>', 'Flagged', [], flagActions],
+]) test(`unreadable ${section} blocks export without a fallback download and can be replaced after confirmation`, async ({ page }) => {
+  const initial = { ...seed, [key]: raw };
   const downloads = []; page.on('download', item => downloads.push(item.suggestedFilename()));
   await mount(page, initial);
+  const buttons = page.locator('.wsp-backup').getByRole('button');
+  const errorSections = page.locator('.wsp-settings-recovery, .wsp-settings-unread-recovery');
+  async function expectActions(extra, sectionCount) {
+    await expect(buttons).toHaveText(['Download file', 'Choose file…', ...extra]);
+    await expect(errorSections).toHaveCount(sectionCount);
+    if (sectionCount) {
+      await expect(errorSections.getByRole('heading')).toHaveText(key === STORAGE_KEY ? 'Plugin settings' : key === PROFILE_STORAGE_KEY ? 'Profile appearance' : 'Chat flags');
+      await expect(errorSections.getByRole('button')).toHaveText(extra);
+      if (!initialActions.length) await expect(errorSections.getByRole('alert')).toHaveText({
+        [STORAGE_KEY]: 'Check your workspace icons and feature settings. Replace any damaged images.',
+        [PROFILE_STORAGE_KEY]: 'Check your display name and avatar. If the image is damaged, choose it again.',
+        [UNREAD_STORAGE_KEY]: 'Chat flags could not be read.',
+      }[key]);
+    }
+  }
+  await expectActions(initialActions, initialActions.length ? 1 : 0);
+  if (!initialActions.length) await expect(page.getByRole('alert')).toHaveCount(0);
   await button(page, 'Download file').click();
   const blocked = await result(page, 'Couldn’t create a backup');
-  await expect(blocked).toContainText('Not all current settings could be read.');
+  await expect(blocked.locator('p')).toHaveText('Not all current settings could be read. Try again.');
   await button(blocked, 'Close').click();
   await expect(button(page, 'Download file')).toBeFocused();
+  await expectActions(actions, 1);
   await choose(page);
-  await expect(dialog(page).getByRole('alert')).toContainText('Some current settings can’t be read.');
-  await expect(row(page, 'Display name').getByRole('cell')).toHaveText(['Unreadable', 'Ира']);
+  const warning = dialog(page).getByRole('alert');
+  await expect(warning.locator('strong')).toHaveText('Some current settings can’t be read.');
+  await expect(warning.locator('p')).toHaveText('Restoring will replace the unreadable data too.');
+  await expect(row(page, label).getByRole('cell')).toHaveText(['Unreadable', next]);
+  await expect(dialog(page).locator('footer').getByRole('button')).toHaveText(['Cancel', 'Restore settings']);
   await button(dialog(page), 'Cancel').click();
+  await expectActions(actions, 1);
   expect(await records(page)).toEqual(initial);
   expect(await writes(page)).toEqual([]);
   expect(downloads).toEqual([]);
@@ -271,7 +309,59 @@ test('an unreadable current section blocks export, but can be replaced after a w
   await button(dialog(page), 'Restore settings').click();
   await button(await result(page, 'Tinker settings restored'), 'Close').click();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  expect(JSON.parse((await records(page))[PROFILE_STORAGE_KEY])).toEqual(file.profile);
+  await expectActions([], 0);
+  const after = await records(page);
+  for (const [name, value] of Object.entries(stored(file))) expect(JSON.parse(after[name])).toEqual(JSON.parse(value));
+  expect(after).toMatchObject(untouched);
+  expect(downloads).toEqual([]);
+});
+
+test('duplicate unread detected by review before export allows only confirmed flag removal, then full backup', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-31T22:04:05.000Z'));
+  const initial = { ...seed, [UNREAD_STORAGE_KEY]: duplicateFlags };
+  const downloads = []; page.on('download', item => downloads.push(item.suggestedFilename()));
+  await mount(page, initial);
+  const buttons = page.locator('.wsp-backup').getByRole('button');
+  const base = ['Download file', 'Choose file…'];
+  const flags = page.locator('.wsp-settings-unread-recovery');
+  await expect(buttons).toHaveText(base);
+  await expect(flags).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await choose(page);
+  await expect(dialog(page).getByRole('alert')).toContainText('Restoring will replace the unreadable data too.');
+  await expect(row(page, 'API <v2>').getByRole('cell')).toHaveText(['Unreadable', 'Flagged']);
+  await button(dialog(page), 'Cancel').click();
+  await expect(button(page, 'Choose file…')).toBeFocused();
+  await expect(buttons).toHaveText([...base, ...flagActions]);
+  await expect(flags.getByRole('button')).toHaveText(flagActions);
+  expect(await records(page)).toEqual(initial);
+  expect(await writes(page)).toEqual([]);
+  for (const accept of [false, true]) {
+    const confirmation = page.waitForEvent('dialog').then(async prompt => {
+      const message = prompt.message();
+      if (accept) await prompt.accept(); else await prompt.dismiss();
+      return message;
+    });
+    await button(flags, 'Remove chat flags').click();
+    expect(await confirmation).toBe('Remove only chat flags? Appearance and chats will not change.');
+    if (!accept) {
+      await expect(buttons).toHaveText([...base, ...flagActions]);
+      expect(await records(page)).toEqual(initial);
+      expect(await writes(page)).toEqual([]);
+    }
+  }
+  await expect(flags).toHaveCount(0);
+  await expect(buttons).toHaveText(base);
+  const remaining = { ...initial }; delete remaining[UNREAD_STORAGE_KEY];
+  expect(await records(page)).toEqual(remaining);
+  expect(downloads).toEqual([]);
+  expect(JSON.parse(await download(page))).toEqual({
+    format: 'dsh-tinker-backup', formatVersion: 1, tinkerVersion: manifest.version, exportedAt: '2026-12-31T22:04:05.000Z',
+    settings: before.settings, profile: before.profile, flags: defaults.flags,
+  });
+  expect(await writes(page)).toEqual([['removeItem', UNREAD_STORAGE_KEY]]);
+  expect(await records(page)).toEqual(remaining);
+  expect(downloads).toEqual(['tinker-backup-2027-01-01_01-04-05.json']);
 });
 
 test('a concurrent change from another window invalidates the preview without overwriting it', async ({ page, context }) => {

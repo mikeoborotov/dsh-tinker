@@ -78,11 +78,10 @@ export function createProfilePreferences(storage) {
     }
     return snapshot;
   }
-  function readRaw() {
-    try { return storage.getItem(PROFILE_STORAGE_KEY); } catch { fail('profileReadError'); }
-  }
   function readLatest() {
-    return parseProfile(readRaw());
+    let raw;
+    try { raw = storage.getItem(PROFILE_STORAGE_KEY); } catch { fail('profileReadError'); }
+    return parseProfile(raw);
   }
   function refresh() {
     try { return publish(readLatest()); }
@@ -117,10 +116,5 @@ export function createProfilePreferences(storage) {
     refresh,
     publishRestored(next, pending) { publish(next, null, pending); },
     retry: refresh,
-    backup() {
-      const raw = readRaw();
-      if (typeof raw !== 'string') fail('profileReadError');
-      return raw;
-    },
   };
 }

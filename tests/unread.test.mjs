@@ -62,7 +62,12 @@ test('quota failure does not publish false success or remove a durable reminder'
 test('invalid/corrupt storage is preserved until explicit recovery reset', async () => {
   const disk = storage('{broken'), reminders = createUnreadStore(disk);
   assert.ok(reminders.getSnapshot().error); await assert.rejects(reminders.markUnread('s1'), /JSON/);
-  assert.equal(reminders.backup(), '{broken'); await reminders.resetAll(); await reminders.markUnread('s1'); assert.equal(reminders.isUnread('s1'), true);
+  reminders.refresh(); assert.equal(disk.getItem(UNREAD_STORAGE_KEY), '{broken');
+  disk.fail = true; await assert.rejects(reminders.resetAll(), /Quota/);
+  assert.ok(reminders.getSnapshot().error); assert.equal(disk.getItem(UNREAD_STORAGE_KEY), '{broken');
+  disk.fail = false; await reminders.resetAll();
+  assert.equal(reminders.getSnapshot().error, null); assert.equal(disk.getItem(UNREAD_STORAGE_KEY), null);
+  await reminders.markUnread('s1'); assert.equal(reminders.isUnread('s1'), true);
 });
 
 test('malicious IDs and unknown schema cannot become reminder records', async () => {

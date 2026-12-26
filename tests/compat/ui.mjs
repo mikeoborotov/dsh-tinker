@@ -45,7 +45,7 @@ async function checkLogo(page, hidden) {
   await expect(mark).toBeVisible({ visible: !hidden });
 }
 
-async function checkSettings(page) {
+async function openBackup(page) {
   const account = button(page, 'Account menu');
   await expect(account.or(button(page, 'Settings')).first()).toBeVisible();
   if (await account.isVisible()) {
@@ -62,7 +62,15 @@ async function checkSettings(page) {
   await expect(panel.getByRole('heading', { name: 'Tinker' })).toBeVisible();
   const backup = panel.getByRole('tab', { name: 'Backup' });
   await backup.click();
-  await expect(panel.getByRole('tabpanel', { name: 'Backup' })).toBeVisible();
+  const contents = panel.getByRole('tabpanel', { name: 'Backup' });
+  await expect(contents).toBeVisible();
+  await expect(contents.getByRole('heading')).toHaveText(['Create a backup', 'Restore from a backup']);
+  await expect(contents.getByRole('button')).toHaveText(['Download file', 'Choose file…']);
+  return { panel, backup };
+}
+
+async function checkSettings(page) {
+  const { panel, backup } = await openBackup(page);
   const [download] = await Promise.all([page.waitForEvent('download'), button(panel, 'Download file').click()]);
   expect(download.suggestedFilename()).toMatch(/^tinker-backup-.*\.json$/);
   await panel.getByRole('tab', { name: 'Features' }).click();
@@ -289,6 +297,12 @@ export async function exercise(page, options) {
   await test.step('Verify both icons and all four records after page reload', async () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await checkRetained(page, options.version, snapshot);
+  });
+  await test.step('A pre-upgrade record adds no backup actions and stays unchanged', async () => {
+    const { panel } = await openBackup(page);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    expect(await storageSnapshot(page)).toEqual(snapshot);
   });
   return snapshot;
 }

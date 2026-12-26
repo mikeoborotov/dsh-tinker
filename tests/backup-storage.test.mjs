@@ -93,15 +93,18 @@ test('capture fails on unreadable storage or an inconsistent read instead of exp
   assert.deepEqual(writes, []);
 });
 
-test('emergency downloads preserve raw bytes, distinguish the legacy copy and do not invent missing profiles', () => {
-  const { disk, prefs, profilePrefs, storage, writes } = fixture(old);
-  assert.equal(prefs.backup(), 'legacy');
-  assert.equal(prefs.backup({ active: true }), old[0][1]);
-  assert.equal(profilePrefs.backup(), old[1][1]);
-  disk.set(PROFILE_STORAGE_KEY, ' {broken'); assert.equal(profilePrefs.backup(), ' {broken');
-  disk.delete(PROFILE_STORAGE_KEY); assert.throws(() => profilePrefs.backup(), { code: 'profileReadError' });
-  storage.getItem = () => { throw new Error('unavailable'); };
-  assert.throws(() => profilePrefs.backup(), { code: 'profileReadError' });
+test('stores expose no individual backup methods and capture keeps original bytes separate', () => {
+  const { disk, prefs, profilePrefs, reminders, backup, writes } = fixture(old);
+  for (const store of [prefs, profilePrefs, reminders]) assert.equal('backup' in store, false);
+  const current = backup.capture();
+  assert.equal(current.profile.name, 'A'); assert.equal(current.settings.features.sessions, false);
+  assert.deepEqual(keys.map(key => [key, disk.get(key)]), old);
+  assert.equal(disk.get(LEGACY_BACKUP_KEY), 'legacy');
+  disk.set(PROFILE_STORAGE_KEY, ' {broken');
+  assert.equal(profilePrefs.retry().error, 'profileInvalidData'); assert.equal(backup.capture().profile, null);
+  assert.equal(disk.get(PROFILE_STORAGE_KEY), ' {broken');
+  disk.delete(PROFILE_STORAGE_KEY); assert.equal(profilePrefs.retry().error, null);
+  assert.equal(disk.has(PROFILE_STORAGE_KEY), false);
   assert.deepEqual(writes, []);
 });
 
@@ -123,7 +126,7 @@ test('restore replaces all sections under the flags lock and observers see only 
   assert.deepEqual(new Set(writes), new Set(keys));
   assert.deepEqual(plain(backup.capture()), data);
   assert.equal(disk.get(LEGACY_BACKUP_KEY), 'legacy'); assert.equal(disk.get('other'), 'unrelated');
-  assert.deepEqual(plain(snapshots()), [{ ...data.settings, error: null, recoveryAvailable: true },
+  assert.deepEqual(plain(snapshots()), [{ ...data.settings, error: null },
     { ...data.profile, error: null }, { ...data.flags, error: null, lastError: null }]);
   assert.deepEqual(notices, [snapshots(), snapshots(), snapshots()]); assert.deepEqual(events, [snapshots()]);
   assert.equal(other.isUnread('chat'), true); assert.equal(other.isUnread('old'), false);
@@ -148,7 +151,7 @@ test('lack or denial of a Web Lock never falls back to unlocked writes', async (
 });
 
 test('waiting for migration preserves legacy switches and rereads the latest version under the lock', async () => {
-  const { disk, storage, writes } = fixture();
+  const { disk, storage, reads, writes } = fixture();
   disk.set(STORAGE_KEY, JSON.stringify({ version: 1, profiles: {}, features: { branding: false, unread: false } }));
   let migrate;
   const prefs = createPreferences(storage, iconIds, callback => { migrate = callback; });
@@ -157,16 +160,18 @@ test('waiting for migration preserves legacy switches and rereads the latest ver
   disk.set(STORAGE_KEY, JSON.stringify(data.settings));
   await migrate();
   assert.deepEqual(prefs.getSnapshot().features, data.settings.features);
+  assert.equal(reads.includes(LEGACY_BACKUP_KEY), false);
   assert.deepEqual(writes, []);
 });
 
 test('a denied migration lock keeps disabled features and reports a migration failure, not a bad version', async () => {
-  const { disk, storage, writes } = fixture();
+  const { disk, storage, reads, writes } = fixture();
   disk.set(STORAGE_KEY, JSON.stringify({ version: 1, profiles: {}, features: { branding: false, unread: false } }));
   const prefs = createPreferences(storage, iconIds, async () => { throw new Error('denied'); });
   await new Promise(resolve => prefs.subscribe(resolve));
   assert.equal(prefs.getSnapshot().errorKey, 'migrationFailed');
   assert.deepEqual(prefs.getSnapshot().features, { ...DEFAULT_FEATURES, branding: false, unread: false });
+  assert.equal(reads.includes(LEGACY_BACKUP_KEY), false);
   assert.deepEqual(writes, []);
 });
 

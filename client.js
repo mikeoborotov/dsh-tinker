@@ -129,12 +129,10 @@ function createPreferences(storage, iconIds, scheduleMigration) {
   const empty2 = () => validateSettings({ version: 2, appearances: {}, features: DEFAULT_FEATURES }, iconIds);
   let legacyPending = false;
   function load(mode = "read") {
-    let recoveryAvailable = false, fallback = empty2();
+    let fallback = empty2();
     try {
       const raw = storage.getItem(STORAGE_KEY);
-      const backup = storage.getItem(LEGACY_BACKUP_KEY);
-      recoveryAvailable = backup !== null;
-      if (raw === null) return Object.freeze({ ...empty2(), error: null, recoveryAvailable });
+      if (raw === null) return Object.freeze({ ...fallback, error: null });
       const input = JSON.parse(raw);
       let settings;
       if (mode !== "read" && input?.version === 1) {
@@ -144,12 +142,12 @@ function createPreferences(storage, iconIds, scheduleMigration) {
           const migrated = serialize(settings);
           if (mode === "preview") {
             legacyPending = true;
-            return Object.freeze({ ...fallback, error: null, recoveryAvailable });
+            return Object.freeze({ ...fallback, error: null });
           }
           if (mode === "denied") throw storageError("migrationFailed", "Could not acquire the settings lock");
+          const backup = storage.getItem(LEGACY_BACKUP_KEY);
           if (backup !== null && backup !== raw) throw storageError("migrationConflict", "A different pre-upgrade recovery copy already exists");
           if (backup === null) storage.setItem(LEGACY_BACKUP_KEY, raw);
-          recoveryAvailable = true;
           storage.setItem(STORAGE_KEY, migrated);
         } catch (reason) {
           const key = reason.name === "QuotaExceededError" ? "migrationFull" : storageErrorKey(reason, "migrationFailed");
@@ -159,9 +157,9 @@ function createPreferences(storage, iconIds, scheduleMigration) {
         settings = validateSettings(input, iconIds);
         serialize(settings);
       }
-      return Object.freeze({ ...settings, error: null, recoveryAvailable });
+      return Object.freeze({ ...settings, error: null });
     } catch (reason) {
-      return Object.freeze({ ...fallback, error: reason.message, errorKey: storageErrorKey(reason, "settingsRead"), recoveryAvailable });
+      return Object.freeze({ ...fallback, error: reason.message, errorKey: storageErrorKey(reason, "settingsRead") });
     }
   }
   const state = createStore(load(scheduleMigration ? "preview" : "migrate"));
@@ -177,11 +175,11 @@ function createPreferences(storage, iconIds, scheduleMigration) {
   }
   function latest() {
     const current = load();
-    if (state.getSnapshot().error || current.error) throw storageError("settingsRead", "Saved settings are unavailable. Retry or save a recovery copy before resetting.");
+    if (state.getSnapshot().error || current.error) throw storageError("settingsRead", "Saved settings are unavailable. Retry reading them.");
     return current;
   }
   function publish(next, pending) {
-    state.set(Object.freeze({ ...next, error: null, recoveryAvailable: state.getSnapshot().recoveryAvailable }), pending);
+    state.set(Object.freeze({ ...next, error: null }), pending);
   }
   function commit(next) {
     next = validateSettings(next, iconIds);
@@ -211,15 +209,6 @@ function createPreferences(storage, iconIds, scheduleMigration) {
       if (typeof enabled !== "boolean") throw new Error("Invalid feature value");
       const s = latest();
       commit({ ...s, features: { ...s.features, [key]: enabled } });
-    },
-    // Recovery copies are the original bytes, not the portable backup format.
-    backup({ active = false } = {}) {
-      if (active) {
-        const raw = storage.getItem(STORAGE_KEY);
-        if (typeof raw !== "string") throw storageError("backupFailed", "No active settings to recover");
-        return raw;
-      }
-      return (state.getSnapshot().error ? storage.getItem(STORAGE_KEY) : storage.getItem(LEGACY_BACKUP_KEY)) ?? storage.getItem(STORAGE_KEY) ?? "{}";
     },
     refresh() {
       state.set(load());
@@ -1327,7 +1316,7 @@ var en = {
   backupLater: "When available",
   backupUnknown: "Unreadable",
   backupDamaged: "Some current settings can\u2019t be read.",
-  backupDamagedHint: "Restoring will replace the unreadable data too. Cancel to save a recovery copy first.",
+  backupDamagedHint: "Restoring will replace the unreadable data too.",
   backupReplace: "This replaces all Tinker settings. Your chats and files won\u2019t change.",
   backupApply: "Restore settings",
   backupDoneTitle: "Tinker settings restored",
@@ -1343,7 +1332,9 @@ var en = {
   backupVersion: "This version of Tinker can\u2019t open that backup. Your settings haven\u2019t changed.",
   backupTooLarge: "The file exceeds the 5 MB limit or contains more data than Tinker can store. Nothing was restored.",
   backupExportFailed: "Couldn\u2019t create a backup",
-  backupReadFailed: "Not all current settings could be read. Check the recovery options and try again.",
+  backupReadFailed: "Not all current settings could be read. Try again.",
+  backupCheckSettings: "Check your workspace icons and feature settings. Replace any damaged images.",
+  backupCheckProfile: "Check your display name and avatar. If the image is damaged, choose it again.",
   backupStaleTitle: "Settings have changed",
   backupStale: "Choose the file again to compare it with your latest settings.",
   backupWriteTitle: "Couldn\u2019t restore Tinker settings",
@@ -1409,7 +1400,7 @@ var en = {
   unreadLabel: "Flagged for later",
   unreadFailed: "Could not save the flag.",
   unreadRecoveryTitle: "Chat flags",
-  unreadRecovery: "Chat flags could not be read. Back up before resetting.",
+  unreadRecovery: "Chat flags could not be read.",
   unreadResetConfirm: "Remove only chat flags? Appearance and chats will not change.",
   branding: "Hide DeepSeek Harness logo",
   brandingDescription: "Keep navigation without the sidebar brand",
@@ -1441,26 +1432,20 @@ var en = {
   off: "Off",
   editWorkspace: "Workspace appearance",
   chooseWorkspace: "Choose a Workspace",
-  recoveryTitle: "Advanced: recovery copy",
-  recoveryHint: "A limited recovery copy, not a full backup",
-  recoveryScope: "Includes Workspace appearance and five feature settings only. Profile appearance and chat flags are separate and are not included.",
-  recoverySource: "This file may contain data saved before an update. It can\u2019t be imported as a full backup.",
-  backup: "Save recovery copy",
   retry: "Retry reading saved settings",
   resetAll: "Reset plugin settings",
-  resetConfirm: "Reset workspace icons and five feature switches? Save a recovery copy first.",
+  resetConfirm: "Reset workspace icons and five feature switches? Profile appearance and chat flags will not change.",
   resetFlags: "Remove chat flags",
   retryFlags: "Retry reading chat flags",
   flagsLimit: "Chat flags are limited to 10,000 entries and 1 MB.",
   flagsLocks: "Chat flags require Web Locks in a secure browser context.",
   storageFull: "Not enough local storage. Free up space and try again.",
-  settingsRead: "Could not read Tinker settings. Save a recovery copy before resetting.",
+  settingsRead: "Could not read Tinker settings.",
   settingsWrite: "Could not save Tinker settings. Check browser storage and try again.",
-  backupFailed: "Could not save the recovery copy.",
   settingsVersion: "Unsupported settings version. Use a compatible version of Tinker.",
   settingsSize: "Settings exceed 2 MB. Try using fewer images.",
   migrationFailed: "Could not upgrade saved workspace icons. Your original settings are unchanged.",
-  migrationConflict: "A different recovery copy already exists. Your original settings are unchanged.",
+  migrationConflict: "The saved settings differ from the copy kept before the upgrade. Your original settings are unchanged.",
   migrationFull: "Not enough space to upgrade saved workspace icons. Free up space and try again."
 };
 var ru = {
@@ -1509,7 +1494,7 @@ var ru = {
   backupLater: "\u041A\u043E\u0433\u0434\u0430 \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F",
   backupUnknown: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C",
   backupDamaged: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0447\u0430\u0441\u0442\u044C \u0442\u0435\u043A\u0443\u0449\u0438\u0445 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A.",
-  backupDamagedHint: "\u041A\u043E\u043F\u0438\u044F \u0437\u0430\u043C\u0435\u043D\u0438\u0442 \u0438 \u043F\u043E\u0432\u0440\u0435\u0436\u0434\u0451\u043D\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435. \u0427\u0442\u043E\u0431\u044B \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0438\u0445, \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041E\u0442\u043C\u0435\u043D\u0430\xBB \u0438 \u0441\u043A\u0430\u0447\u0430\u0439\u0442\u0435 \u043A\u043E\u043F\u0438\u044E \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F.",
+  backupDamagedHint: "\u041A\u043E\u043F\u0438\u044F \u0437\u0430\u043C\u0435\u043D\u0438\u0442 \u0438 \u0442\u0435 \u0434\u0430\u043D\u043D\u044B\u0435, \u043A\u043E\u0442\u043E\u0440\u044B\u0435 \u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C.",
   backupReplace: "\u041A\u043E\u043F\u0438\u044F \u0437\u0430\u043C\u0435\u043D\u0438\u0442 \u0432\u0441\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker. \u0427\u0430\u0442\u044B \u0438 \u0444\u0430\u0439\u043B\u044B \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u044F\u0442\u0441\u044F.",
   backupApply: "\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438",
   backupDoneTitle: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u044B",
@@ -1525,7 +1510,9 @@ var ru = {
   backupVersion: "\u042D\u0442\u0430 \u0432\u0435\u0440\u0441\u0438\u044F Tinker \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0442\u0430\u043A\u0443\u044E \u043A\u043E\u043F\u0438\u044E. \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C.",
   backupTooLarge: "\u0420\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 5 \u041C\u0411 \u0438\u043B\u0438 \u0432 \u043A\u043E\u043F\u0438\u0438 \u0431\u043E\u043B\u044C\u0448\u0435 \u0434\u0430\u043D\u043D\u044B\u0445, \u0447\u0435\u043C \u043C\u043E\u0436\u0435\u0442 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C Tinker. \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C.",
   backupExportFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u0440\u0435\u0437\u0435\u0440\u0432\u043D\u0443\u044E \u043A\u043E\u043F\u0438\u044E",
-  backupReadFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0432\u0441\u0435 \u0442\u0435\u043A\u0443\u0449\u0438\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0440\u0430\u0437\u0434\u0435\u043B \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
+  backupReadFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0432\u0441\u0435 \u0442\u0435\u043A\u0443\u0449\u0438\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438. \u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
+  backupCheckSettings: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0437\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432 \u0438 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0444\u0443\u043D\u043A\u0446\u0438\u0439. \u0417\u0430\u043C\u0435\u043D\u0438\u0442\u0435 \u043F\u043E\u0432\u0440\u0435\u0436\u0434\u0451\u043D\u043D\u044B\u0435 \u0438\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u044F.",
+  backupCheckProfile: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043E\u0442\u043E\u0431\u0440\u0430\u0436\u0430\u0435\u043C\u043E\u0435 \u0438\u043C\u044F \u0438 \u0430\u0432\u0430\u0442\u0430\u0440. \u0415\u0441\u043B\u0438 \u0438\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u0435 \u043F\u043E\u0432\u0440\u0435\u0436\u0434\u0435\u043D\u043E, \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0435\u0433\u043E \u0437\u0430\u043D\u043E\u0432\u043E.",
   backupStaleTitle: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C",
   backupStale: "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0444\u0430\u0439\u043B \u0435\u0449\u0451 \u0440\u0430\u0437, \u0447\u0442\u043E\u0431\u044B \u0441\u0440\u0430\u0432\u043D\u0438\u0442\u044C \u0435\u0433\u043E \u0441 \u0430\u043A\u0442\u0443\u0430\u043B\u044C\u043D\u044B\u043C\u0438 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u043C\u0438.",
   backupWriteTitle: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker",
@@ -1591,7 +1578,7 @@ var ru = {
   unreadLabel: "\u041E\u0442\u043C\u0435\u0447\u0435\u043D\u043E \u043D\u0430 \u043F\u043E\u0442\u043E\u043C",
   unreadFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0444\u043B\u0430\u0436\u043E\u043A.",
   unreadRecoveryTitle: "\u0424\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432",
-  unreadRecovery: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432. \u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0435 \u043A\u043E\u043F\u0438\u044E \u043F\u0435\u0440\u0435\u0434 \u0441\u0431\u0440\u043E\u0441\u043E\u043C.",
+  unreadRecovery: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432.",
   unreadResetConfirm: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0442\u043E\u043B\u044C\u043A\u043E \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432? \u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u0438 \u0447\u0430\u0442\u044B \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u044F\u0442\u0441\u044F.",
   branding: "\u0421\u043A\u0440\u044B\u0442\u044C \u043B\u043E\u0433\u043E\u0442\u0438\u043F DeepSeek Harness",
   brandingDescription: "\u041E\u0441\u0432\u043E\u0431\u043E\u0434\u0438\u0442\u044C \u043C\u0435\u0441\u0442\u043E \u0432\u0432\u0435\u0440\u0445\u0443 \u0431\u043E\u043A\u043E\u0432\u043E\u0439 \u043F\u0430\u043D\u0435\u043B\u0438, \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0432 \u0432\u0441\u0435 \u043F\u0443\u043D\u043A\u0442\u044B \u043C\u0435\u043D\u044E",
@@ -1623,26 +1610,20 @@ var ru = {
   off: "\u0412\u044B\u043A\u043B.",
   editWorkspace: "\u0417\u043D\u0430\u0447\u043E\u043A \u0440\u0430\u0431\u043E\u0447\u0435\u0433\u043E \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432\u0430",
   chooseWorkspace: "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0440\u0430\u0431\u043E\u0447\u0435\u0435 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432\u043E",
-  recoveryTitle: "\u0414\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u043E: \u043A\u043E\u043F\u0438\u044F \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F",
-  recoveryHint: "\u0412 \u043A\u043E\u043F\u0438\u044E \u0432\u0445\u043E\u0434\u044F\u0442 \u043D\u0435 \u0432\u0441\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438.",
-  recoveryScope: "\u0412 \u043D\u0435\u0439 \u0442\u043E\u043B\u044C\u043A\u043E \u0437\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432 \u0438 \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u044F \u043F\u044F\u0442\u0438 \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u0442\u0435\u043B\u0435\u0439. \u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0438 \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432 \u0445\u0440\u0430\u043D\u044F\u0442\u0441\u044F \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u043E.",
-  recoverySource: "\u041A\u043E\u043F\u0438\u044F \u043C\u043E\u0436\u0435\u0442 \u0441\u043E\u0434\u0435\u0440\u0436\u0430\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0435, \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0435 \u0434\u043E \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F. \u0418\u043C\u043F\u043E\u0440\u0442\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0435\u0451 \u0432 Tinker \u043D\u0435\u043B\u044C\u0437\u044F.",
-  backup: "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043A\u043E\u043F\u0438\u044E \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F",
   retry: "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C \u0447\u0442\u0435\u043D\u0438\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A",
   resetAll: "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043F\u043B\u0430\u0433\u0438\u043D\u0430",
-  resetConfirm: "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0437\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432 \u0438 \u043F\u044F\u0442\u044C \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u0442\u0435\u043B\u0435\u0439? \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0435 \u043A\u043E\u043F\u0438\u044E \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F.",
+  resetConfirm: "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0437\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432 \u0438 \u043F\u044F\u0442\u044C \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u0442\u0435\u043B\u0435\u0439? \u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0438 \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u044F\u0442\u0441\u044F.",
   resetFlags: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432",
   retryFlags: "\u0417\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0444\u043B\u0430\u0436\u043A\u0438 \u0435\u0449\u0451 \u0440\u0430\u0437",
   flagsLimit: "\u041C\u043E\u0436\u043D\u043E \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0434\u043E 10 000 \u0444\u043B\u0430\u0436\u043A\u043E\u0432 \u043E\u0431\u0449\u0438\u043C \u043E\u0431\u044A\u0451\u043C\u043E\u043C \u0434\u043E 1 \u041C\u0411.",
   flagsLocks: "\u0414\u043B\u044F \u0444\u043B\u0430\u0436\u043A\u043E\u0432 \u043D\u0443\u0436\u0435\u043D \u0431\u0440\u0430\u0443\u0437\u0435\u0440 \u0441 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u043E\u0439 Web Locks \u0438 \u0437\u0430\u0449\u0438\u0449\u0451\u043D\u043D\u043E\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435.",
   storageFull: "\u0412 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E\u043C \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u043D\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043C\u0435\u0441\u0442\u0430. \u041E\u0441\u0432\u043E\u0431\u043E\u0434\u0438\u0442\u0435 \u043C\u0435\u0441\u0442\u043E \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
-  settingsRead: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker. \u041F\u0435\u0440\u0435\u0434 \u0441\u0431\u0440\u043E\u0441\u043E\u043C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0435 \u043A\u043E\u043F\u0438\u044E \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F.",
+  settingsRead: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker.",
   settingsWrite: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
-  backupFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043A\u043E\u043F\u0438\u044E \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F.",
   settingsVersion: "\u042D\u0442\u043E\u0442 \u0444\u043E\u0440\u043C\u0430\u0442 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F. \u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u0441\u043E\u0432\u043C\u0435\u0441\u0442\u0438\u043C\u0443\u044E \u0432\u0435\u0440\u0441\u0438\u044E Tinker.",
   settingsSize: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0437\u0430\u043D\u0438\u043C\u0430\u044E\u0442 \u0431\u043E\u043B\u044C\u0448\u0435 2 \u041C\u0411. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C \u043C\u0435\u043D\u044C\u0448\u0435 \u0438\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u0439.",
   migrationFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0435\u0440\u0435\u043D\u0435\u0441\u0442\u0438 \u0437\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432. \u0418\u0441\u0445\u043E\u0434\u043D\u044B\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u044B.",
-  migrationConflict: "\u0423\u0436\u0435 \u0435\u0441\u0442\u044C \u0434\u0440\u0443\u0433\u0430\u044F \u043A\u043E\u043F\u0438\u044F \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F. \u0418\u0441\u0445\u043E\u0434\u043D\u044B\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u044B.",
+  migrationConflict: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043E\u0442\u043B\u0438\u0447\u0430\u044E\u0442\u0441\u044F \u043E\u0442 \u043A\u043E\u043F\u0438\u0438, \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u043E\u0439 \u0434\u043E \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F. \u0418\u0441\u0445\u043E\u0434\u043D\u044B\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u044B.",
   migrationFull: "\u041D\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043C\u0435\u0441\u0442\u0430 \u0434\u043B\u044F \u043F\u0435\u0440\u0435\u043D\u043E\u0441\u0430 \u0437\u043D\u0430\u0447\u043A\u043E\u0432 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432. \u041E\u0441\u0432\u043E\u0431\u043E\u0434\u0438\u0442\u0435 \u043C\u0435\u0441\u0442\u043E \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443."
 };
 var zh = {
@@ -1691,7 +1672,7 @@ var zh = {
   backupLater: "\u53EF\u7528\u65F6\u663E\u793A",
   backupUnknown: "\u65E0\u6CD5\u8BFB\u53D6",
   backupDamaged: "\u65E0\u6CD5\u8BFB\u53D6\u90E8\u5206\u5F53\u524D\u8BBE\u7F6E\u3002",
-  backupDamagedHint: "\u6062\u590D\u4E5F\u4F1A\u8986\u76D6\u65E0\u6CD5\u8BFB\u53D6\u7684\u6570\u636E\u3002\u5982\u9700\u5148\u4FDD\u5B58\u8FD9\u4E9B\u6570\u636E\uFF0C\u8BF7\u53D6\u6D88\u5E76\u4E0B\u8F7D\u6062\u590D\u526F\u672C\u3002",
+  backupDamagedHint: "\u6062\u590D\u65F6\u4E5F\u4F1A\u8986\u76D6\u65E0\u6CD5\u8BFB\u53D6\u7684\u6570\u636E\u3002",
   backupReplace: "\u5907\u4EFD\u5C06\u66FF\u6362\u6240\u6709 Tinker \u8BBE\u7F6E\uFF0C\u4E0D\u4F1A\u66F4\u6539\u4F1A\u8BDD\u5185\u5BB9\u6216\u6587\u4EF6\u3002",
   backupApply: "\u6062\u590D\u8BBE\u7F6E",
   backupDoneTitle: "\u5DF2\u6062\u590D Tinker \u8BBE\u7F6E",
@@ -1707,7 +1688,9 @@ var zh = {
   backupVersion: "\u5F53\u524D\u7248\u672C\u7684 Tinker \u65E0\u6CD5\u8BFB\u53D6\u6B64\u5907\u4EFD\u3002\u8BBE\u7F6E\u672A\u66F4\u6539\u3002",
   backupTooLarge: "\u6587\u4EF6\u5927\u5C0F\u8D85\u8FC7 5 MB \u6216\u5907\u4EFD\u6570\u636E\u8D85\u51FA Tinker \u7684\u5B58\u50A8\u9650\u5236\u3002\u8BBE\u7F6E\u672A\u66F4\u6539\u3002",
   backupExportFailed: "\u65E0\u6CD5\u521B\u5EFA\u5907\u4EFD",
-  backupReadFailed: "\u65E0\u6CD5\u8BFB\u53D6\u6240\u6709\u5F53\u524D\u8BBE\u7F6E\u3002\u8BF7\u68C0\u67E5\u6062\u590D\u9009\u9879\u540E\u91CD\u8BD5\u3002",
+  backupReadFailed: "\u65E0\u6CD5\u8BFB\u53D6\u5168\u90E8\u5F53\u524D\u8BBE\u7F6E\u3002\u8BF7\u91CD\u8BD5\u3002",
+  backupCheckSettings: "\u8BF7\u68C0\u67E5\u5DE5\u4F5C\u533A\u56FE\u6807\u548C\u529F\u80FD\u8BBE\u7F6E\uFF0C\u66FF\u6362\u5DF2\u635F\u574F\u7684\u56FE\u7247\u3002",
+  backupCheckProfile: "\u8BF7\u68C0\u67E5\u6635\u79F0\u548C\u5934\u50CF\u3002\u5982\u679C\u56FE\u7247\u5DF2\u635F\u574F\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002",
   backupStaleTitle: "\u8BBE\u7F6E\u5DF2\u66F4\u6539",
   backupStale: "\u8BF7\u91CD\u65B0\u9009\u62E9\u6587\u4EF6\uFF0C\u4E0E\u6700\u65B0\u8BBE\u7F6E\u8FDB\u884C\u6BD4\u8F83\u3002",
   backupWriteTitle: "\u65E0\u6CD5\u6062\u590D Tinker \u8BBE\u7F6E",
@@ -1773,7 +1756,7 @@ var zh = {
   unreadLabel: "\u5DF2\u6807\u8BB0\u4E3A\u7A0D\u540E\u67E5\u770B",
   unreadFailed: "\u65E0\u6CD5\u4FDD\u5B58\u4F1A\u8BDD\u65D7\u6807\u3002",
   unreadRecoveryTitle: "\u4F1A\u8BDD\u65D7\u6807",
-  unreadRecovery: "\u65E0\u6CD5\u8BFB\u53D6\u4F1A\u8BDD\u65D7\u6807\u3002\u91CD\u7F6E\u524D\u8BF7\u5148\u4FDD\u5B58\u526F\u672C\u3002",
+  unreadRecovery: "\u65E0\u6CD5\u8BFB\u53D6\u4F1A\u8BDD\u65D7\u6807\u3002",
   unreadResetConfirm: "\u786E\u5B9A\u53EA\u79FB\u9664\u4F1A\u8BDD\u65D7\u6807\u5417\uFF1F\u5916\u89C2\u8BBE\u7F6E\u548C\u4F1A\u8BDD\u5185\u5BB9\u4E0D\u4F1A\u6539\u53D8\u3002",
   branding: "\u9690\u85CF DeepSeek Harness \u6807\u5FD7",
   brandingDescription: "\u9690\u85CF\u4FA7\u8FB9\u680F\u9876\u90E8\u7684\u6807\u5FD7\uFF0C\u4FDD\u7559\u6240\u6709\u5BFC\u822A\u9879",
@@ -1805,26 +1788,20 @@ var zh = {
   off: "\u5173",
   editWorkspace: "\u5DE5\u4F5C\u533A\u56FE\u6807",
   chooseWorkspace: "\u9009\u62E9\u5DE5\u4F5C\u533A",
-  recoveryTitle: "\u9AD8\u7EA7\u9009\u9879\uFF1A\u6062\u590D\u526F\u672C",
-  recoveryHint: "\u6062\u590D\u526F\u672C\u4E0D\u662F\u5B8C\u6574\u5907\u4EFD\u3002",
-  recoveryScope: "\u526F\u672C\u4EC5\u5305\u542B\u5DE5\u4F5C\u533A\u56FE\u6807\u548C\u4E94\u4E2A\u529F\u80FD\u5F00\u5173\u7684\u72B6\u6001\u3002\u672C\u5730\u6635\u79F0\u3001\u5934\u50CF\u548C\u4F1A\u8BDD\u65D7\u6807\u5355\u72EC\u4FDD\u5B58\uFF0C\u4E0D\u5305\u542B\u5728\u526F\u672C\u4E2D\u3002",
-  recoverySource: "\u6B64\u6587\u4EF6\u53EF\u80FD\u5305\u542B\u66F4\u65B0\u524D\u4FDD\u5B58\u7684\u6570\u636E\uFF0C\u4E0D\u80FD\u4F5C\u4E3A\u5B8C\u6574\u5907\u4EFD\u5BFC\u5165\u3002",
-  backup: "\u4FDD\u5B58\u6062\u590D\u526F\u672C",
   retry: "\u91CD\u65B0\u8BFB\u53D6\u8BBE\u7F6E",
   resetAll: "\u91CD\u7F6E\u63D2\u4EF6\u8BBE\u7F6E",
-  resetConfirm: "\u786E\u5B9A\u91CD\u7F6E\u5DE5\u4F5C\u533A\u56FE\u6807\u548C\u4E94\u4E2A\u529F\u80FD\u5F00\u5173\u5417\uFF1F\u8BF7\u5148\u4FDD\u5B58\u6062\u590D\u526F\u672C\u3002",
+  resetConfirm: "\u786E\u5B9A\u91CD\u7F6E\u5DE5\u4F5C\u533A\u56FE\u6807\u548C\u4E94\u4E2A\u529F\u80FD\u5F00\u5173\u5417\uFF1F\u6635\u79F0\u3001\u5934\u50CF\u548C\u4F1A\u8BDD\u65D7\u6807\u4E0D\u4F1A\u6539\u53D8\u3002",
   resetFlags: "\u79FB\u9664\u4F1A\u8BDD\u65D7\u6807",
   retryFlags: "\u91CD\u65B0\u8BFB\u53D6\u4F1A\u8BDD\u65D7\u6807",
   flagsLimit: "\u6700\u591A\u53EF\u4FDD\u5B58 1 \u4E07\u4E2A\u4F1A\u8BDD\u65D7\u6807\uFF0C\u603B\u5927\u5C0F\u4E0D\u80FD\u8D85\u8FC7 1 MB\u3002",
   flagsLocks: "\u4F1A\u8BDD\u65D7\u6807\u9700\u8981\u5728\u652F\u6301 Web Locks \u7684\u5B89\u5168\u6D4F\u89C8\u5668\u73AF\u5883\u4E2D\u4F7F\u7528\u3002",
   storageFull: "\u672C\u5730\u5B58\u50A8\u7A7A\u95F4\u4E0D\u8DB3\uFF0C\u8BF7\u91CA\u653E\u7A7A\u95F4\u540E\u91CD\u8BD5\u3002",
-  settingsRead: "\u65E0\u6CD5\u8BFB\u53D6 Tinker \u8BBE\u7F6E\u3002\u91CD\u7F6E\u524D\u8BF7\u5148\u4FDD\u5B58\u6062\u590D\u526F\u672C\u3002",
+  settingsRead: "\u65E0\u6CD5\u8BFB\u53D6 Tinker \u8BBE\u7F6E\u3002",
   settingsWrite: "\u65E0\u6CD5\u4FDD\u5B58 Tinker \u8BBE\u7F6E\u3002\u8BF7\u68C0\u67E5\u6D4F\u89C8\u5668\u5B58\u50A8\u7A7A\u95F4\u540E\u91CD\u8BD5\u3002",
-  backupFailed: "\u65E0\u6CD5\u4FDD\u5B58\u6062\u590D\u526F\u672C\u3002",
   settingsVersion: "\u4E0D\u652F\u6301\u5F53\u524D\u8BBE\u7F6E\u683C\u5F0F\uFF0C\u8BF7\u4F7F\u7528\u517C\u5BB9\u7684 Tinker \u7248\u672C\u3002",
   settingsSize: "\u8BBE\u7F6E\u5927\u5C0F\u8D85\u8FC7 2 MB\uFF0C\u8BF7\u5C1D\u8BD5\u51CF\u5C11\u4F7F\u7528\u7684\u56FE\u7247\u6570\u91CF\u3002",
   migrationFailed: "\u65E0\u6CD5\u8FC1\u79FB\u5DE5\u4F5C\u533A\u56FE\u6807\uFF0C\u539F\u6709\u8BBE\u7F6E\u672A\u53D8\u3002",
-  migrationConflict: "\u5DF2\u6709\u53E6\u4E00\u4EFD\u6062\u590D\u526F\u672C\uFF0C\u539F\u6709\u8BBE\u7F6E\u672A\u53D8\u3002",
+  migrationConflict: "\u5F53\u524D\u8BBE\u7F6E\u4E0E\u5347\u7EA7\u524D\u4FDD\u5B58\u7684\u526F\u672C\u4E0D\u4E00\u81F4\u3002\u539F\u6709\u8BBE\u7F6E\u672A\u66F4\u6539\u3002",
   migrationFull: "\u6CA1\u6709\u8DB3\u591F\u7684\u7A7A\u95F4\u8FC1\u79FB\u5DE5\u4F5C\u533A\u56FE\u6807\uFF0C\u8BF7\u91CA\u653E\u7A7A\u95F4\u540E\u91CD\u8BD5\u3002"
 };
 var dictionaries = { en, ru, zh };
@@ -1945,9 +1922,6 @@ function createUnreadStore(storage, { locks = globalThis.navigator?.locks } = {}
         const key = ["flagsLimit", "flagsLocks", "storageFull"].includes(event.detail.errorKey) ? event.detail.errorKey : "unreadFailed";
         reportError(storageError(key, event.detail.error), false);
       }
-    },
-    backup() {
-      return storage.getItem(UNREAD_STORAGE_KEY) ?? "{}";
     },
     async resetAll() {
       if (!locks?.request) throw storageError("flagsLocks", "Chat flags require Web Locks in a secure browser context.");
@@ -6765,15 +6739,14 @@ function createProfilePreferences(storage) {
     }
     return snapshot;
   }
-  function readRaw() {
+  function readLatest() {
+    let raw;
     try {
-      return storage.getItem(PROFILE_STORAGE_KEY);
+      raw = storage.getItem(PROFILE_STORAGE_KEY);
     } catch {
       fail("profileReadError");
     }
-  }
-  function readLatest() {
-    return parseProfile(readRaw());
+    return parseProfile(raw);
   }
   function refresh() {
     try {
@@ -6821,12 +6794,7 @@ function createProfilePreferences(storage) {
     publishRestored(next, pending) {
       publish(next, null, pending);
     },
-    retry: refresh,
-    backup() {
-      const raw = readRaw();
-      if (typeof raw !== "string") fail("profileReadError");
-      return raw;
-    }
+    retry: refresh
   };
 }
 
@@ -7954,18 +7922,19 @@ function download(text, name) {
 function BackupCard({ icon, title, hint, label, onClick, disabled, buttonRef }) {
   return /* @__PURE__ */ import_react8.default.createElement("section", { className: "wsp-settings-card wsp-backup-card" }, /* @__PURE__ */ import_react8.default.createElement(BackupIcon, { name: icon }), /* @__PURE__ */ import_react8.default.createElement("div", null, /* @__PURE__ */ import_react8.default.createElement("h3", null, title), /* @__PURE__ */ import_react8.default.createElement("p", { className: "wsp-settings-feature-description" }, hint)), /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { ref: buttonRef, variant: "outline", disabled, onClick }, label));
 }
-function Recovery({ prefs, profilePrefs, reminders, state, profileState, unreadState, safe, t, tabsId, damaged }) {
-  const broken = state.error || damaged.icons === state;
-  return /* @__PURE__ */ import_react8.default.createElement(import_react8.default.Fragment, null, (broken || state.recoveryAvailable) && /* @__PURE__ */ import_react8.default.createElement("section", { className: "wsp-settings-recovery" }, /* @__PURE__ */ import_react8.default.createElement("h3", null, t("recoveryTitle")), /* @__PURE__ */ import_react8.default.createElement("p", null, t("recoveryHint")), /* @__PURE__ */ import_react8.default.createElement("p", null, t("recoveryScope")), /* @__PURE__ */ import_react8.default.createElement("p", null, t("recoverySource")), /* @__PURE__ */ import_react8.default.createElement("div", { className: "wsp-row" }, /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", variant: "outline", onClick: () => safe(() => download(prefs.backup({ active: Boolean(broken) }), "tinker-recovery.json"), "backupFailed") }, t("backup")), state.error && /* @__PURE__ */ import_react8.default.createElement(import_react8.default.Fragment, null, /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", onClick: () => safe(() => withSettingsLock(() => prefs.retry())) }, t("retry")), /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", onClick: () => safe(() => {
+function StorageErrors({ prefs, profilePrefs, reminders, state, profileState, unreadState, safe, t, tabsId, damaged }) {
+  const flagError = unreadState.error || unreadState.lastError;
+  return /* @__PURE__ */ import_react8.default.createElement(import_react8.default.Fragment, null, (state.error || damaged.settings === state) && /* @__PURE__ */ import_react8.default.createElement("section", { className: "wsp-settings-recovery" }, /* @__PURE__ */ import_react8.default.createElement("h3", null, t("backupSettings")), state.error ? /* @__PURE__ */ import_react8.default.createElement("div", { className: "wsp-row" }, /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", onClick: () => safe(() => withSettingsLock(() => prefs.retry())) }, t("retry")), /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", onClick: () => safe(() => {
     if (window.confirm(t("resetConfirm"))) return withSettingsLock(() => prefs.resetAll());
-  }) }, t("resetAll"))))), (profileState.error || damaged.profile === profileState) && /* @__PURE__ */ import_react8.default.createElement("section", { className: "wsp-settings-recovery" }, /* @__PURE__ */ import_react8.default.createElement("h3", null, t("profileFeature")), profileState.error && /* @__PURE__ */ import_react8.default.createElement("p", { role: "alert", className: "wsp-error" }, t(profileState.error)), /* @__PURE__ */ import_react8.default.createElement("div", { className: "wsp-row" }, /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", variant: "outline", onClick: () => safe(() => download(profilePrefs.backup(), "tinker-profile-recovery.json"), "backupFailed") }, t("backup")), /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", onClick: () => safe(() => profilePrefs.retry()) }, t("retry")))), (unreadState.error || unreadState.lastError || damaged.flags === unreadState) && /* @__PURE__ */ import_react8.default.createElement("section", { className: "wsp-settings-unread-recovery", "aria-labelledby": `${tabsId}-unread-recovery-title` }, /* @__PURE__ */ import_react8.default.createElement("h3", { id: `${tabsId}-unread-recovery-title` }, t("unreadRecoveryTitle")), /* @__PURE__ */ import_react8.default.createElement("div", { className: "wsp-row" }, /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", variant: "outline", onClick: () => safe(() => download(reminders.backup(), "tinker-unread-recovery.json"), "backupFailed") }, t("backup")), /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", onClick: () => safe(() => reminders.refresh()) }, t("retryFlags")), /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", onClick: () => safe(() => {
+  }) }, t("resetAll"))) : /* @__PURE__ */ import_react8.default.createElement("p", { role: "alert", className: "wsp-error" }, t("backupCheckSettings"))), (profileState.error || damaged.profile === profileState) && /* @__PURE__ */ import_react8.default.createElement("section", { className: "wsp-settings-recovery" }, /* @__PURE__ */ import_react8.default.createElement("h3", null, t("profileFeature")), /* @__PURE__ */ import_react8.default.createElement("p", { role: "alert", className: "wsp-error" }, t(profileState.error || "backupCheckProfile")), /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", onClick: () => safe(() => profilePrefs.retry()) }, t("retry"))), (flagError || damaged.flags === unreadState) && /* @__PURE__ */ import_react8.default.createElement("section", { className: "wsp-settings-unread-recovery", "aria-labelledby": `${tabsId}-unread-recovery-title` }, /* @__PURE__ */ import_react8.default.createElement("h3", { id: `${tabsId}-unread-recovery-title` }, t("unreadRecoveryTitle")), !flagError && /* @__PURE__ */ import_react8.default.createElement("p", { role: "alert", className: "wsp-error" }, t("unreadRecovery")), /* @__PURE__ */ import_react8.default.createElement("div", { className: "wsp-row" }, /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", onClick: () => safe(() => reminders.refresh()) }, t("retryFlags")), /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", onClick: () => safe(() => {
     if (window.confirm(t("unreadResetConfirm"))) return reminders.resetAll();
   }, "unreadFailed") }, t("resetFlags")))));
 }
 function BackupTab({ backups, directories, t, onRestored, ...stores }) {
   const picker = (0, import_react8.useRef)(null), choose = (0, import_react8.useRef)(null), save = (0, import_react8.useRef)(null), anchor = (0, import_react8.useRef)(null);
   const active = (0, import_react8.useRef)(false), pending = (0, import_react8.useRef)(false);
-  const [busy, setBusy] = (0, import_react8.useState)(false), [dialog, setDialog] = (0, import_react8.useState)(null), [damaged, setDamaged] = (0, import_react8.useState)({});
+  const [busy, setBusy] = (0, import_react8.useState)(false), [dialog, setDialog] = (0, import_react8.useState)(null);
+  const [damaged, setDamaged] = (0, import_react8.useState)({});
   (0, import_react8.useLayoutEffect)(() => {
     active.current = true;
     return () => {
@@ -8007,7 +7976,11 @@ function BackupTab({ backups, directories, t, onRestored, ...stores }) {
     } catch {
       current.profile = null;
     }
-    if (active.current) setDamaged({ icons: !current.settings && stores.state, profile: !current.profile && stores.profileState, flags: !current.flags && stores.unreadState });
+    if (active.current) setDamaged({
+      settings: !current.settings && stores.state,
+      profile: !current.profile && stores.profileState,
+      flags: !current.flags && stores.unreadState
+    });
     return current;
   }
   function exportFile() {
@@ -8027,7 +8000,10 @@ function BackupTab({ backups, directories, t, onRestored, ...stores }) {
         await currentValues(snapshot);
         throw error;
       }
-      if (active.current) download(file.text, file.name);
+      if (active.current) {
+        setDamaged({});
+        download(file.text, file.name);
+      }
     }, "backupExportFailed", "backupReadFailed");
   }
   function openFile(event) {
@@ -8065,7 +8041,7 @@ function BackupTab({ backups, directories, t, onRestored, ...stores }) {
       setDialog({ title: "backupDoneTitle", body: dialog.changes.savesMissing ? "backupSavedMissing" : "backupDone" });
     }, "backupWriteTitle", "backupWriteFailed");
   }
-  return /* @__PURE__ */ import_react8.default.createElement("div", { className: "wsp-backup" }, /* @__PURE__ */ import_react8.default.createElement(BackupCard, { buttonRef: save, icon: "save", title: t("backupCreate"), hint: t("backupCreateHint"), label: t("backupDownload"), onClick: exportFile, disabled: busy }), /* @__PURE__ */ import_react8.default.createElement(BackupCard, { buttonRef: choose, icon: "open", title: t("backupOpen"), hint: t("backupOpenHint"), label: t("backupChoose"), onClick: () => picker.current?.click(), disabled: busy }), /* @__PURE__ */ import_react8.default.createElement("input", { hidden: true, ref: picker, type: "file", accept: ".json,application/json", "aria-label": t("backupChoose"), onChange: openFile }), busy && !dialog && /* @__PURE__ */ import_react8.default.createElement("progress", { "aria-label": t("loading") }), /* @__PURE__ */ import_react8.default.createElement(Recovery, { ...stores, t, damaged }), dialog && (dialog.changes ? /* @__PURE__ */ import_react8.default.createElement(BackupReview, { review: dialog, t, defaultName: directories.defaultName, close, restore, busy }) : /* @__PURE__ */ import_react8.default.createElement(BackupResult, { result: dialog, t, close })));
+  return /* @__PURE__ */ import_react8.default.createElement("div", { className: "wsp-backup" }, /* @__PURE__ */ import_react8.default.createElement(BackupCard, { buttonRef: save, icon: "save", title: t("backupCreate"), hint: t("backupCreateHint"), label: t("backupDownload"), onClick: exportFile, disabled: busy }), /* @__PURE__ */ import_react8.default.createElement(BackupCard, { buttonRef: choose, icon: "open", title: t("backupOpen"), hint: t("backupOpenHint"), label: t("backupChoose"), onClick: () => picker.current?.click(), disabled: busy }), /* @__PURE__ */ import_react8.default.createElement("input", { hidden: true, ref: picker, type: "file", accept: ".json,application/json", "aria-label": t("backupChoose"), onChange: openFile }), busy && !dialog && /* @__PURE__ */ import_react8.default.createElement("progress", { "aria-label": t("loading") }), /* @__PURE__ */ import_react8.default.createElement(StorageErrors, { ...stores, t, damaged }), dialog && (dialog.changes ? /* @__PURE__ */ import_react8.default.createElement(BackupReview, { review: dialog, t, defaultName: directories.defaultName, close, restore, busy }) : /* @__PURE__ */ import_react8.default.createElement(BackupResult, { result: dialog, t, close })));
 }
 
 // src/backup-styles.js
@@ -8262,7 +8238,7 @@ function apply(ctx) {
   ctx.effect(() => {
     const onStorage = (event) => {
       if (event.storageArea !== window.localStorage) return;
-      if (event.key === STORAGE_KEY || event.key === LEGACY_BACKUP_KEY || event.key === null) prefs.refresh();
+      if (event.key === STORAGE_KEY || event.key === null) prefs.refresh();
       if (event.key === UNREAD_STORAGE_KEY || event.key === null) reminders.refresh();
       if (event.key === PROFILE_STORAGE_KEY || event.key === null) profilePrefs.refresh();
     };

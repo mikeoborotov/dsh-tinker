@@ -10,7 +10,8 @@ function memory() {
   return { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k) };
 }
 function legacy(storage, profiles = { shared: icon }, bindings = { one: 'shared', two: 'shared' }, features = { composer: false }) {
-  const raw = JSON.stringify({ version: 1, profiles, bindings, features }); storage.setItem(STORAGE_KEY, raw); return raw;
+  const raw = ` ${JSON.stringify({ version: 1, profiles, bindings, features })}\n`;
+  storage.setItem(STORAGE_KEY, raw); return raw;
 }
 
 test('workspace appearances survive restart without names, profiles, bindings or transfer APIs', () => {
@@ -29,8 +30,8 @@ test('v1 migration durably backs up original bytes and independently clones all 
     { one: 'icon', two: 'icon', three: 'emoji', four: 'emoji', five: 'image', six: 'image' },
     { workspaces: false, composer: false, sessions: false, unread: false, branding: false });
   const p = createPreferences(storage, ids), snapshot = p.getSnapshot();
-  assert.equal(snapshot.error, null); assert.equal(snapshot.recoveryAvailable, true);
-  assert.equal(storage.getItem(LEGACY_BACKUP_KEY), raw); assert.equal(p.backup(), raw);
+  assert.equal(snapshot.error, null); assert.equal('recoveryAvailable' in snapshot, false);
+  assert.equal(storage.getItem(LEGACY_BACKUP_KEY), raw);
   assert.equal(JSON.parse(storage.getItem(STORAGE_KEY)).version, 2);
   assert.deepEqual(snapshot.features, { workspaces: false, composer: false, sessions: false, unread: false, branding: false });
   for (const [a, b, value] of [['one', 'two', icon], ['three', 'four', emoji], ['five', 'six', image]]) {
@@ -40,6 +41,7 @@ test('v1 migration durably backs up original bytes and independently clones all 
   p.save('one', emoji); assert.deepEqual(p.appearance('two'), icon);
   p.resetWorkspace('three'); assert.deepEqual(p.appearance('four'), emoji);
   assert.equal(JSON.parse(storage.getItem(STORAGE_KEY)).profiles, undefined);
+  assert.equal(storage.getItem(LEGACY_BACKUP_KEY), raw);
   assert.equal(JSON.parse(storage.getItem(LEGACY_BACKUP_KEY)).profiles.unused.emoji, '💻');
 });
 
@@ -52,6 +54,25 @@ test('v1 migration happens once and v2 restart does not write or recreate a back
   assert.equal(storage.getItem(STORAGE_KEY), before); assert.equal(storage.getItem(LEGACY_BACKUP_KEY), backup);
 });
 
+test('only migration needs the legacy key and fails closed if it cannot be read', () => {
+  const storage = memory(), get = storage.getItem;
+  let legacyReads = 0;
+  storage.getItem = key => {
+    if (key === LEGACY_BACKUP_KEY) { legacyReads++; throw new Error('unavailable'); }
+    return get(key);
+  };
+  const p = createPreferences(storage, ids);
+  p.save('one', icon); p.toggle('branding', false); p.refresh(); p.retry();
+  assert.deepEqual(createPreferences(storage, ids).appearance('one'), icon);
+  const raw = legacy(storage);
+  p.refresh(); assert.ok(p.getSnapshot().error); assert.equal(legacyReads, 0);
+  p.retry(); assert.equal(legacyReads, 1); assert.equal(p.getSnapshot().errorKey, 'migrationFailed');
+  assert.equal(p.getSnapshot().features.composer, false); assert.equal(p.appearance('one'), undefined);
+  assert.equal(get(STORAGE_KEY), raw); assert.equal(get(LEGACY_BACKUP_KEY), null);
+  storage.getItem = get; p.retry();
+  assert.equal(p.getSnapshot().error, null); assert.equal(get(LEGACY_BACKUP_KEY), raw);
+});
+
 for (const failAt of [LEGACY_BACKUP_KEY, STORAGE_KEY]) test(`migration failure at ${failAt} keeps old bytes and publishes no partial appearances`, () => {
   const storage = memory(), raw = legacy(storage), set = storage.setItem;
   storage.setItem = (key, value) => { if (key === failAt) throw new Error('quota'); set(key, value); };
@@ -59,9 +80,11 @@ for (const failAt of [LEGACY_BACKUP_KEY, STORAGE_KEY]) test(`migration failure a
   assert.match(p.getSnapshot().error, /could not be migrated: quota/);
   assert.equal(p.getSnapshot().errorKey, 'migrationFailed');
   assert.equal(p.getSnapshot().features.composer, false);
-  assert.equal(p.appearance('one'), undefined); assert.equal(storage.getItem(STORAGE_KEY), raw); assert.equal(p.backup(), raw);
+  assert.equal(p.appearance('one'), undefined); assert.equal(storage.getItem(STORAGE_KEY), raw);
+  assert.equal(storage.getItem(LEGACY_BACKUP_KEY), failAt === LEGACY_BACKUP_KEY ? null : raw);
   assert.throws(() => p.save('new', emoji)); assert.throws(() => p.toggle('sessions', false));
   storage.setItem = set; p.retry(); assert.equal(p.getSnapshot().error, null); assert.deepEqual(p.appearance('one'), icon);
+  assert.equal(storage.getItem(LEGACY_BACKUP_KEY), raw);
 });
 
 test('migration refuses to overwrite a different original recovery copy', () => {
@@ -117,10 +140,14 @@ test('unsafe images, invalid emoji/colors, prototype IDs and unsupported schemas
 });
 
 for (const raw of ['{"version":999}', '{bad JSON', '', JSON.stringify({ version: 1, profiles: { shared: icon }, bindings: { one: 'missing' } }), JSON.stringify({ version: 1, profiles: { shared: icon }, bindings: [] })])
-  test(`invalid storage is preserved for recovery: ${raw.slice(0, 35)}`, () => {
-    const storage = memory(); storage.setItem(STORAGE_KEY, raw); const p = createPreferences(storage, ids);
-    assert.ok(p.getSnapshot().error); assert.equal(p.backup(), raw); assert.throws(() => p.save('one', icon));
-    assert.equal(storage.getItem(STORAGE_KEY), raw); p.resetAll(); p.save('one', icon); assert.deepEqual(p.appearance('one'), icon);
+  test(`invalid storage is preserved until explicit reset: ${raw.slice(0, 35)}`, () => {
+    const storage = memory(); storage.setItem(STORAGE_KEY, raw); storage.setItem(LEGACY_BACKUP_KEY, 'older original');
+    const p = createPreferences(storage, ids);
+    assert.ok(p.getSnapshot().error); assert.equal('recoveryAvailable' in p.getSnapshot(), false);
+    assert.throws(() => p.save('one', icon), { translationKey: 'settingsRead' });
+    p.retry(); assert.ok(p.getSnapshot().error); assert.equal(storage.getItem(STORAGE_KEY), raw);
+    p.resetAll(); assert.equal(p.getSnapshot().error, null); assert.equal(storage.getItem(LEGACY_BACKUP_KEY), 'older original');
+    p.save('one', icon); assert.deepEqual(p.appearance('one'), icon);
   });
 
 test('read errors do not trigger any write, and retry can recover without clearing saved bytes', () => {

@@ -74,7 +74,7 @@ for (const language of ['en', 'ru']) test(`Tinker settings identify the plugin a
   await expect(page.locator('#settings .wsp-profile-name, #settings .wsp-profile-portrait')).toHaveCount(0);
   await expect(page.locator('#settings')).not.toContainText('Workspace Plus');
   await page.locator('#settings').screenshot({ path: testInfo.outputPath(`tinker-settings-${language}.png`), animations: 'disabled' });
-  // The recovery-only reset path must use the new label without changing its data key.
+  // Only a read error offers reset. Dismissing it must preserve the original bytes.
   await page.evaluate(() => localStorage.setItem('dsh-workspace-plus:v1', '{invalid'));
   await page.reload();
   await page.addStyleTag({ content: fixture.css });
@@ -85,7 +85,7 @@ for (const language of ['en', 'ru']) test(`Tinker settings identify the plugin a
   });
   await page.locator('#settings').getByRole('tab', { name: language === 'en' ? 'Backup' : 'Резервная копия', exact: true }).click();
   await page.locator('#settings .wsp-settings-recovery').getByRole('button', { name: language === 'en' ? 'Reset plugin settings' : 'Сбросить настройки плагина', exact: true }).click();
-  expect(await confirmation).toBe(language === 'en' ? 'Reset workspace icons and five feature switches? Save a recovery copy first.' : 'Сбросить значки рабочих пространств и пять переключателей? Сначала сохраните копию для восстановления.');
+  expect(await confirmation).toBe(language === 'en' ? 'Reset workspace icons and five feature switches? Profile appearance and chat flags will not change.' : 'Сбросить значки рабочих пространств и пять переключателей? Оформление профиля и флажки чатов не изменятся.');
   expect(await storage(page)).toBe('{invalid');
 });
 
@@ -253,12 +253,11 @@ test('legacy appearances migrate once without profile/name/advanced or transfer 
   const saved = await state(page); expect(saved.version).toBe(2); expect(saved.profiles).toBeUndefined(); expect(saved.bindings).toBeUndefined();
   expect(saved.appearances).toEqual({ w1: seed.profiles.shared, w2: seed.profiles.shared });
   expect(saved.features).toEqual({ ...seed.features, unread: true, branding: true });
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('dsh-workspace-plus:v1:legacy-backup')))).toEqual(seed);
+  expect(await page.evaluate(() => localStorage.getItem('dsh-workspace-plus:v1:legacy-backup'))).toBe(JSON.stringify(seed));
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.locator('#settings').getByRole('tab', { name: 'Backup', exact: true }).click();
-  const recovery = page.locator('#settings .wsp-settings-recovery');
-  await expect(recovery.getByText('A limited recovery copy, not a full backup', { exact: true })).toBeVisible();
-  await expect(recovery.getByText('This file may contain data saved before an update. It can’t be imported as a full backup.', { exact: true })).toBeVisible();
+  await expect(page.locator('#settings .wsp-settings-recovery')).toHaveCount(0);
+  await expect(page.locator('#settings').getByRole('button')).toHaveText(['Download file', 'Choose file…']);
   await expect(page.locator('#settings details, #settings summary')).toHaveCount(0);
 });
 
@@ -274,8 +273,11 @@ for (const quotaKey of [key, key + ':legacy-backup']) test(`migration quota at $
   await page.evaluate(() => window.restoreStorageWrites());
   await page.locator('#settings').getByRole('tab', { name: 'Backup', exact: true }).click();
   await expect(page.locator('#settings [role=alert]')).toHaveText(migrationFull);
+  await expect(page.locator('#settings').getByRole('button')).toHaveText(['Download file', 'Choose file…', 'Retry reading saved settings', 'Reset plugin settings']);
   await page.locator('#settings .wsp-settings-recovery').getByRole('button', { name: 'Retry reading saved settings', exact: true }).click();
   await expect(page.locator('#settings [role=alert]')).toHaveCount(0);
+  await expect(page.locator('#settings .wsp-settings-recovery')).toHaveCount(0);
+  await expect(page.locator('#settings').getByRole('button')).toHaveText(['Download file', 'Choose file…']);
   await expect(page.locator('.wsp-workspace-icon')).toHaveText('📚');
   expect((await state(page)).appearances).toEqual({ w1: seed.profiles.shared, w2: seed.profiles.shared });
   expect(await page.evaluate(() => localStorage.getItem('dsh-workspace-plus:v1:legacy-backup'))).toBe(JSON.stringify(seed));
@@ -547,17 +549,18 @@ test('failed durable reset Save leaves original appearance and bytes intact', as
   await expect(page.locator('.wsp-workspace-icon')).toHaveText('📚'); expect(await state(page)).toEqual(seed);
 });
 
-test('unsupported saved settings keep raw recovery separate from the full backup picker', async ({ page }) => {
+test('unsupported saved settings offer retry and reset alongside the full backup picker', async ({ page }) => {
   await setup(page, { seed: { version: 999 } });
   const settingsVersion = 'Unsupported settings version. Use a compatible version of Tinker.';
   await expect(page.locator('#settings [role=alert]')).toHaveText(settingsVersion);
   await page.locator('#settings').getByRole('tab', { name: 'Backup', exact: true }).click();
   await expect(page.locator('#settings [role=alert]')).toHaveText(settingsVersion);
-  await expect(page.getByRole('button', { name: 'Save recovery copy' })).toBeVisible();
+  await expect(page.locator('#settings').getByRole('button')).toHaveText(['Download file', 'Choose file…', 'Retry reading saved settings', 'Reset plugin settings']);
   await expect(page.getByRole('button', { name: 'Retry reading saved settings' })).toBeVisible();
   await expect(page.locator('#settings .wsp-settings-recovery input[type=file]')).toHaveCount(0);
   await expect(page.locator('#settings .wsp-backup input[type=file]')).toHaveCount(1);
-  const original = await storage(page);
+  const original = JSON.stringify({ version: 999 });
+  expect(await storage(page)).toBe(original);
   await page.getByRole('button', { name: 'Retry reading saved settings' }).click(); expect(await storage(page)).toBe(original);
 });
 

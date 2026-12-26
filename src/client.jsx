@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives';
-import { createPreferences, createStore, storageErrorKey, STORAGE_KEY, LEGACY_BACKUP_KEY } from './store.js';
+import { createPreferences, createStore, storageErrorKey, STORAGE_KEY } from './store.js';
 import { ICON_IDS } from './icons.js';
 import { createDOMAdapter, attachComposerIcon } from './adapters.js';
 import { nativeWorkspaceMenuLabels } from './appearance-menu.js';
@@ -108,7 +108,7 @@ export function apply(ctx) {
   ctx.effect(() => {
     const onStorage = event => {
       if (event.storageArea !== window.localStorage) return;
-      if (event.key === STORAGE_KEY || event.key === LEGACY_BACKUP_KEY || event.key === null) prefs.refresh();
+      if (event.key === STORAGE_KEY || event.key === null) prefs.refresh();
       if (event.key === UNREAD_STORAGE_KEY || event.key === null) reminders.refresh();
       if (event.key === PROFILE_STORAGE_KEY || event.key === null) profilePrefs.refresh();
     };

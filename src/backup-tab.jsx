@@ -23,30 +23,28 @@ function BackupCard({ icon, title, hint, label, onClick, disabled, buttonRef }) 
   </section>;
 }
 
-// Old single-record downloads are for manual recovery, not import. Preserve the
-// original bytes even when stricter portable-format checks failed on a PNG.
-function Recovery({ prefs, profilePrefs, reminders, state, profileState, unreadState, safe, t, tabsId, damaged }) {
-  const broken = state.error || damaged.icons === state;
+function StorageErrors({ prefs, profilePrefs, reminders, state, profileState, unreadState, safe, t, tabsId, damaged }) {
+  const flagError = unreadState.error || unreadState.lastError;
   return <>
-    {(broken || state.recoveryAvailable) && <section className="wsp-settings-recovery">
-      <h3>{t('recoveryTitle')}</h3>
-      <p>{t('recoveryHint')}</p><p>{t('recoveryScope')}</p><p>{t('recoverySource')}</p>
-      <div className="wsp-row">
-        <Button size="sm" variant="outline" onClick={() => safe(() => download(prefs.backup({ active: Boolean(broken) }), 'tinker-recovery.json'), 'backupFailed')}>{t('backup')}</Button>
-        {state.error && <><Button size="sm" onClick={() => safe(() => withSettingsLock(() => prefs.retry()))}>{t('retry')}</Button><Button size="sm" onClick={() => safe(() => { if (window.confirm(t('resetConfirm'))) return withSettingsLock(() => prefs.resetAll()); })}>{t('resetAll')}</Button></>}
-      </div>
+    {(state.error || damaged.settings === state) && <section className="wsp-settings-recovery">
+      <h3>{t('backupSettings')}</h3>
+      {state.error ? <div className="wsp-row">
+        <Button size="sm" onClick={() => safe(() => withSettingsLock(() => prefs.retry()))}>{t('retry')}</Button>
+        <Button size="sm" onClick={() => safe(() => { if (window.confirm(t('resetConfirm'))) return withSettingsLock(() => prefs.resetAll()); })}>{t('resetAll')}</Button>
+      </div> : <p role="alert" className="wsp-error">{t('backupCheckSettings')}</p>}
     </section>}
     {(profileState.error || damaged.profile === profileState) && <section className="wsp-settings-recovery">
       <h3>{t('profileFeature')}</h3>
-      {profileState.error && <p role="alert" className="wsp-error">{t(profileState.error)}</p>}
-      <div className="wsp-row"><Button size="sm" variant="outline" onClick={() => safe(() => download(profilePrefs.backup(), 'tinker-profile-recovery.json'), 'backupFailed')}>{t('backup')}</Button>
-        <Button size="sm" onClick={() => safe(() => profilePrefs.retry())}>{t('retry')}</Button></div>
+      <p role="alert" className="wsp-error">{t(profileState.error || 'backupCheckProfile')}</p>
+      <Button size="sm" onClick={() => safe(() => profilePrefs.retry())}>{t('retry')}</Button>
     </section>}
-    {(unreadState.error || unreadState.lastError || damaged.flags === unreadState) && <section className="wsp-settings-unread-recovery" aria-labelledby={`${tabsId}-unread-recovery-title`}>
+    {(flagError || damaged.flags === unreadState) && <section className="wsp-settings-unread-recovery" aria-labelledby={`${tabsId}-unread-recovery-title`}>
       <h3 id={`${tabsId}-unread-recovery-title`}>{t('unreadRecoveryTitle')}</h3>
-      <div className="wsp-row"><Button size="sm" variant="outline" onClick={() => safe(() => download(reminders.backup(), 'tinker-unread-recovery.json'), 'backupFailed')}>{t('backup')}</Button>
+      {!flagError && <p role="alert" className="wsp-error">{t('unreadRecovery')}</p>}
+      <div className="wsp-row">
         <Button size="sm" onClick={() => safe(() => reminders.refresh())}>{t('retryFlags')}</Button>
-        <Button size="sm" onClick={() => safe(() => { if (window.confirm(t('unreadResetConfirm'))) return reminders.resetAll(); }, 'unreadFailed')}>{t('resetFlags')}</Button></div>
+        <Button size="sm" onClick={() => safe(() => { if (window.confirm(t('unreadResetConfirm'))) return reminders.resetAll(); }, 'unreadFailed')}>{t('resetFlags')}</Button>
+      </div>
     </section>}
   </>;
 }
@@ -54,7 +52,8 @@ function Recovery({ prefs, profilePrefs, reminders, state, profileState, unreadS
 export function BackupTab({ backups, directories, t, onRestored, ...stores }) {
   const picker = useRef(null), choose = useRef(null), save = useRef(null), anchor = useRef(null);
   const active = useRef(false), pending = useRef(false);
-  const [busy, setBusy] = useState(false), [dialog, setDialog] = useState(null), [damaged, setDamaged] = useState({});
+  const [busy, setBusy] = useState(false), [dialog, setDialog] = useState(null);
+  const [damaged, setDamaged] = useState({});
   useLayoutEffect(() => {
     active.current = true;
     return () => { active.current = false; };
@@ -81,7 +80,13 @@ export function BackupTab({ backups, directories, t, onRestored, ...stores }) {
     // display copy may mark an otherwise valid but undecodable image unreadable.
     try { await validateBackupImages(current.settings, null); } catch { current.settings = null; }
     try { await validateBackupImages(null, current.profile); } catch { current.profile = null; }
-    if (active.current) setDamaged({ icons: !current.settings && stores.state, profile: !current.profile && stores.profileState, flags: !current.flags && stores.unreadState });
+    // Stricter backup checks can fail even when ordinary reads succeed.
+    // Show repair actions only for the corresponding store snapshots.
+    if (active.current) setDamaged({
+      settings: !current.settings && stores.state,
+      profile: !current.profile && stores.profileState,
+      flags: !current.flags && stores.unreadState,
+    });
     return current;
   }
   function exportFile() {
@@ -93,7 +98,10 @@ export function BackupTab({ backups, directories, t, onRestored, ...stores }) {
       let file;
       try { file = await createBackup(snapshot, ICON_IDS, version); }
       catch (error) { await currentValues(snapshot); throw error; }
-      if (active.current) download(file.text, file.name);
+      if (active.current) {
+        setDamaged({});
+        download(file.text, file.name);
+      }
     }, 'backupExportFailed', 'backupReadFailed');
   }
   function openFile(event) {
@@ -135,7 +143,7 @@ export function BackupTab({ backups, directories, t, onRestored, ...stores }) {
     <BackupCard buttonRef={choose} icon="open" title={t('backupOpen')} hint={t('backupOpenHint')} label={t('backupChoose')} onClick={() => picker.current?.click()} disabled={busy} />
     <input hidden ref={picker} type="file" accept=".json,application/json" aria-label={t('backupChoose')} onChange={openFile} />
     {busy && !dialog && <progress aria-label={t('loading')} />}
-    <Recovery {...stores} t={t} damaged={damaged} />
+    <StorageErrors {...stores} t={t} damaged={damaged} />
     {dialog && (dialog.changes ? <BackupReview review={dialog} t={t} defaultName={directories.defaultName} close={close} restore={restore} busy={busy} />
       : <BackupResult result={dialog} t={t} close={close} />)}
   </div>;

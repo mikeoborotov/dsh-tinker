@@ -104,7 +104,6 @@ export function createUnreadStore(storage, { locks = globalThis.navigator?.locks
         reportError(storageError(key, event.detail.error), false);
       }
     },
-    backup() { return storage.getItem(UNREAD_STORAGE_KEY) ?? '{}'; },
     async resetAll() {
       if (!locks?.request) throw storageError('flagsLocks', 'Chat flags require Web Locks in a secure browser context.');
       return locks.request(UNREAD_STORAGE_KEY, async () => {
