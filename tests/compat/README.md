@@ -1,14 +1,14 @@
 # Windows Host/Web compatibility checks
 
-Run the same Tinker tarball against either pinned DSH series without installing Desktop: 23 versions in 0.2.x or five in 0.3.x. This is separate from the unit tests and the browser fixtures. It exercises the distribution's Web UI in headless Edge, not Electron window controls, macOS, sign-in or model requests.
+Run the same Tinker tarball against either pinned DSH series without installing Desktop: 23 versions in 0.2.x or six in 0.3.x. This is separate from the unit tests and the browser fixtures. It exercises the distribution's Web UI in headless Edge, not Electron window controls, macOS, sign-in or model requests.
 
 From the project root on Windows x64, with the locked development dependencies already installed:
 
 ```bash
-python -B tests/compat/run.py path/to/dsh-tinker-0.3.1.tgz --series 0.2
-python -B tests/compat/run.py path/to/dsh-tinker-0.3.1.tgz --series 0.2 --offline
-python -B tests/compat/run.py path/to/dsh-tinker-0.3.1.tgz --series 0.3
-python -B tests/compat/run.py path/to/dsh-tinker-0.3.1.tgz --series 0.3 --offline
+python -B tests/compat/run.py path/to/dsh-tinker-0.3.2.tgz --series 0.2
+python -B tests/compat/run.py path/to/dsh-tinker-0.3.2.tgz --series 0.2 --offline
+python -B tests/compat/run.py path/to/dsh-tinker-0.3.2.tgz --series 0.3
+python -B tests/compat/run.py path/to/dsh-tinker-0.3.2.tgz --series 0.3 --offline
 ```
 
 Supply a trusted local release archive with its adjacent `.tgz.sha256` or pass `--sha256 HEX`. The runner checks the digest and compares every installed file with the archive. It does not rebuild the plugin. Run `python -B tests/compat/test_runner.py` to check the stand itself, including failure diagnostics, without downloading or running DSH.
@@ -28,7 +28,7 @@ The runner exits nonzero if any requested runtime is unavailable or any check fa
 
 ## Distributions
 
-- 14 versions of 0.2.x and all five versions of 0.3.x use signed Windows Desktop payloads. The earliest CLI (`0.2.0-rc.1`) finds its bundled pnpm via a temporary launcher on the isolated PATH. Later versions accept an explicit package manager.
+- 14 versions of 0.2.x and all six versions of 0.3.x use signed Windows Desktop payloads. The earliest CLI (`0.2.0-rc.1`) finds its bundled pnpm via a temporary launcher on the isolated PATH. Later versions accept an explicit package manager.
 - `0.2.1-alpha.1` through `.5`, `0.2.1-rc.4`, `0.2.2-alpha.2` and `0.2.2-rc.4` use the corresponding published npm Web packages. All npm scenarios additionally require the `0.2.3-alpha.2` cache for its pnpm executable only, not its Host or UI.
 - **`0.2.2-alpha.2` is an upgrade test.** On an empty profile its unmodified Host rejects Preview Notice with `settings/rejected: next is not a function`, even without Tinker. The suite clicks Continue in stock `0.2.1-rc.4` without Tinker, closes that browser context and Host, and uses the same profile with the original `0.2.2-alpha.2` CLI for installation and all plugin checks. No settings are patched. Reports record `upgradeFrom` and each Host version. To diagnose first-run onboarding instead, use `--versions 0.2.2-alpha.2 --fresh`; expect a failure on the affected distribution.
 - **`0.2.3-alpha.1` is a separate Web fixture**, not a pass on the stock npm CLI. On preparation, the unmodified CLI must reproduce the missing `EntryValidationError` export before the plugin is installed. A separate copy uses seven dependencies built from the [matching DSH commit](https://github.com/deepseek-ai/deepseek-harness/tree/d98f5d68519215da48f3002da2cb9c9d2068d81d). The locked npm tarballs and source inputs have pinned integrity values. Do not generalize this result to a different distribution.

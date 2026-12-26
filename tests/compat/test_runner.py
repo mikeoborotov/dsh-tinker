@@ -72,7 +72,8 @@ class Stand(unittest.TestCase):
     def test_published_series_03(self):
         args = run.argument_parser().parse_args(['plugin.tgz', '--series', '0.3', '--offline'])
         versions = run.series_versions(args.series)
-        self.assertEqual(versions, ['0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4'])
+        self.assertEqual(versions, ['0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2',
+                                    '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5'])
         sources = run.catalog()
         self.assertTrue(all(sources[v] == 'desktop' for v in versions))
 

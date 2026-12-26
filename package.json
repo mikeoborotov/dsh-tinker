@@ -1,6 +1,6 @@
 {
   "name": "dsh-tinker",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Everyday usability upgrades - workspace icons, AI model logos, chat flags, profile styling, cleaner sidebar.",
   "type": "module",
   "license": "MIT",
@@ -43,7 +43,7 @@
     "THIRD_PARTY_NOTICES.md"
   ],
   "engines": {
-    "dsh": ">=0.2.0-rc.1 <=0.2.3-alpha.4 || 0.3.0-alpha.1 || 0.3.0-rc.1 || 0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4"
+    "dsh": ">=0.2.0-rc.1 <=0.2.3-alpha.4 || 0.3.0-alpha.1 || 0.3.0-rc.1 || 0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4 || 0.3.0-rc.5"
   },
   "dsh": {
     "bundle": {
