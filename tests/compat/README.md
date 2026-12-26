@@ -27,7 +27,7 @@ Requires Python 3.12+ with pywin32, Node.js 24 with npm, PowerShell 7 (`pwsh`), 
 
 The runner exits nonzero if any requested runtime is unavailable or any check fails. Check the stage and failed Playwright step before attributing a failure to Tinker. `host.spec.mjs` owns the lifecycle. The installer checks the actual CLI version even on releases that lack Web version metadata. `ui.mjs` checks plugin registration, settings, logo, two workspaces and their colors, reload and restart. On all three series it measures the Workspace appearance dialog, search field and icon grid in the running Host's Web UI and checks for horizontal overflow. Versions before 0.2.3 have no workspace filter: check both icons and the absence of the filter there, and exercise the filter where supported. The Host API creates workspaces; appearance changes use the UI. On 0.4 the test also adds a second folder via the API, checks both folders in the native editor and verifies that the icon stays with the workspace. Three synthetic records check retention only. They are not a test of a real account or chat.
 
-After the restart on 0.3 and 0.4 the test selects the first workspace, checks the chip icon, the composer logo and the native dropdown arrow, then opens and closes the model picker. No provider, sign-in or model turn is needed.
+On 0.3 and 0.4 the test selects the first workspace from the open list after clearing the search, checks the chip icon, the composer logo and the native dropdown arrow, then opens and closes the model picker. No provider, sign-in or model turn is needed.
 
 ## Distributions
 

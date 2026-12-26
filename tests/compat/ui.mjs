@@ -179,8 +179,19 @@ async function checkPicker(page, searchable) {
   } else {
     await expect(search).toHaveCount(0);
   }
+}
+
+async function pickAndCheckComposer(page) {
+  await page.getByRole('menuitem').filter({ hasText: workspaces[0].name }).click();
+  const chip = button(page, 'Choose workspace');
+  await expect(chip.locator('.wsp-workspace-picker-icon')).toHaveCSS('color', workspaces[0].rgb);
+  const model = page.locator('[data-slot="conversation.input.model"] button[aria-haspopup="menu"][aria-busy]');
+  await expect(model.locator('.wsp-composer-icon:visible')).toHaveCount(1);
+  await expect(model.locator(':scope > svg[data-icon="dsw-icon-chevron-down-outline-regular"]')).toBeVisible();
+  await model.click();
+  await expect(page.locator('[data-model-menu]')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(icons).toHaveCount(0);
+  await expect(model).toHaveAttribute('aria-expanded', 'false');
 }
 
 async function storageSnapshot(page) {
@@ -242,6 +253,10 @@ export async function exercise(page, options) {
   const searchable = !/^0\.2\.[012]-/.test(options.version);
   await test.step(searchable ? 'Check both workspace icons before, during and after search'
     : 'Check both workspace icons in the picker without search', () => checkPicker(page, searchable));
+  // Use the already open picker. A late Get started dialog can dismiss a new popup on restart.
+  if (options.version.startsWith('0.2.')) await page.keyboard.press('Escape');
+  else await test.step('Pick a workspace and check the composer without sending a turn', () => pickAndCheckComposer(page));
+  await expect(page.locator('.wsp-workspace-picker-menu-icon')).toHaveCount(0);
   const snapshot = await test.step('Seed three retention fixtures alongside the saved workspace settings', async () => {
     await page.evaluate(records => {
       for (const [key, value] of Object.entries(records)) localStorage.setItem(key, JSON.stringify(value));
@@ -262,19 +277,4 @@ export async function verifyRestart(page, options, snapshot) {
     await openHost(page, options);
     await checkRetained(page, options.version, snapshot);
   });
-  if (!options.version.startsWith('0.2.')) {
-    await test.step('Pick a workspace and check the composer without sending a turn', async () => {
-      const chip = button(page, 'Choose workspace');
-      await chip.click();
-      await page.getByRole('menuitem').filter({ hasText: workspaces[0].name }).click();
-      await expect(chip.locator('.wsp-workspace-picker-icon')).toHaveCSS('color', workspaces[0].rgb);
-      const model = page.locator('[data-slot="conversation.input.model"] button[aria-haspopup="menu"][aria-busy]');
-      await expect(model.locator('.wsp-composer-icon:visible')).toHaveCount(1);
-      await expect(model.locator(':scope > svg[data-icon="dsw-icon-chevron-down-outline-regular"]')).toBeVisible();
-      await model.click();
-      await expect(page.locator('[data-model-menu]')).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(model).toHaveAttribute('aria-expanded', 'false');
-    });
-  }
 }
