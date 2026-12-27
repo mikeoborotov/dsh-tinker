@@ -16,13 +16,20 @@ Um plug-in para o [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-har
 
 1. Abra **Plug-ins / Adicionar plug-in**.
 2. Selecione **Registro oficial do npm**.
-3. Digite o nome do pacote:
+3. Cole a linha inteira no campo **Nome ou endereço do pacote**:
 
    ```text
-   dsh-tinker
+   dsh-tinker@0.5.0
    ```
 
 4. Clique em **Instalar** e ative o plug-in.
+
+<details>
+<summary>Por que incluir o número da versão?</summary>
+
+Para garantir que você instale a versão mais recente do plug-in. Se você digitar apenas `dsh-tinker` nas primeiras 24 horas após o lançamento de uma nova versão, o DSH poderá instalar uma versão anterior. Isso se deve às configurações de segurança do [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0), o gerenciador de pacotes que o DSH usa.
+
+</details>
 
 ## Recursos
 

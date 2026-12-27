@@ -16,13 +16,20 @@ Un complemento para [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-h
 
 1. Abre **Complementos / Agregar complemento**.
 2. Selecciona **Registro oficial de npm**.
-3. Escribe el nombre del paquete:
+3. Pega la línea completa en el campo **Nombre o dirección del paquete**:
 
    ```text
-   dsh-tinker
+   dsh-tinker@0.5.0
    ```
 
 4. Haz clic en **Instalar** y habilita el complemento.
+
+<details>
+<summary>¿Por qué se incluye el número de versión?</summary>
+
+Para asegurarte de instalar la última versión del complemento. Si escribes solo `dsh-tinker` en las primeras 24 horas tras la publicación de una nueva versión, DSH puede instalar una versión anterior. Esto se debe a la configuración de seguridad de [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0), el gestor de paquetes que usa DSH.
+
+</details>
 
 ## Funciones
 

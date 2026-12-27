@@ -33,17 +33,36 @@ test('README translations link to one another and share the original images and 
   const targets = text => [...text.matchAll(/\]\(([^\s)]+)/g)].map(m => m[1]).filter(href => !href.startsWith('README.'));
   const headings = text => [...text.matchAll(/^(#{1,3}) +\S/gm)].map(match => match[1]);
   const original = (await read('README.md')).toString();
-  for (const { language, readme: file } of documents) {
+  for (const { language, readme: file, detail } of documents) {
     const text = (await read(file)).toString().replaceAll('\r\n', '\n');
     const navigation = documents.map(doc =>
       doc.language === language ? `**${doc.label}**` : `[${doc.label}](${doc.readme})`).join(' | ');
     assert.deepEqual(text.split('\n').slice(4, 7), ['# DSH Tinker', '', navigation], file);
     assert.deepEqual(targets(text), targets(original), file);
     assert.deepEqual(headings(text), headings(original), file);
-    assert.equal(text.match(/<details>\s*<summary>[^<]*\S<\/summary>/g)?.length, 3, file);
-    assert.equal(text.match(/<\/details>/g)?.length, 3, file);
-    assert.match(text, /```text\n +dsh-tinker\n +```/);
+    const features = (await read(detail)).toString();
+    assert.equal(features.match(/<details>\s*<summary>[^<]*\S<\/summary>/g)?.length, 3, detail);
+    assert.equal(features.match(/<\/details>/g)?.length, 3, detail);
     assert.ok(text.includes('`Ctrl+Alt+U`'), file);
+  }
+});
+
+test('every README pins the install snippet to this release and explains why after step four', async () => {
+  const { name, version } = JSON.parse(await read('package.json'));
+  for (const { readme, heading } of documents) {
+    const bytes = await read(readme);
+    const detail = detailFromReadme(bytes, heading);
+    const prefix = bytes.subarray(0, bytes.length - detail.length).toString().replaceAll('\r\n', '\n');
+    const snippets = [...prefix.matchAll(/^   ```text\n   (.+)\n   ```$/gm)];
+    assert.deepEqual(snippets.map(match => match[1]), [`${name}@${version}`], readme);
+    assert.equal(prefix.match(/<details>/g)?.length, 1, readme);
+    assert.equal(prefix.match(/<\/details>/g)?.length, 1, readme);
+    const afterSnippet = prefix.slice(snippets[0].index + snippets[0][0].length);
+    assert.match(afterSnippet, /^\n\n4\. .+\n\n<details>\n<summary>[^<]+<\/summary>\n\n/, readme);
+    const explanation = afterSnippet.split('</summary>')[1].split('</details>')[0];
+    assert.ok(explanation.includes('`' + name + '`'), readme);
+    assert.match(explanation, /\b24\b/, readme);
+    assert.ok(explanation.includes('[pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0)'), readme);
   }
 });
 

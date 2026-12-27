@@ -16,13 +16,20 @@ Ein Plugin für [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harne
 
 1. Öffnen Sie **Plugins / Plugin hinzufügen**.
 2. Wählen Sie **Offizielle npm-Registrierung**.
-3. Geben Sie den Paketnamen ein:
+3. Fügen Sie die gesamte Zeile in das Feld **Name oder Adresse des Pakets** ein:
 
    ```text
-   dsh-tinker
+   dsh-tinker@0.5.0
    ```
 
 4. Klicken Sie auf **Installieren** und aktivieren Sie das Plugin.
+
+<details>
+<summary>Warum ist die Versionsnummer angegeben?</summary>
+
+So stellen Sie sicher, dass Sie die neueste Version des Plugins installieren. Wenn Sie in den ersten 24 Stunden nach der Veröffentlichung nur `dsh-tinker` eingeben, installiert DSH möglicherweise eine ältere Version. Das liegt an den Sicherheitseinstellungen von [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0), dem Paketmanager von DSH.
+
+</details>
 
 ## Funktionen
 

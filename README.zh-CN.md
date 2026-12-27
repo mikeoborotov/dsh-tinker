@@ -16,13 +16,20 @@
 
 1. 打开**插件**，点击**添加插件**。
 2. 选择 **npm 官方源**。
-3. 输入插件包名：
+3. 将下面这行内容完整粘贴到 **包名或地址** 输入框中：
 
    ```text
-   dsh-tinker
+   dsh-tinker@0.5.0
    ```
 
 4. 点击**安装**，然后启用插件。
+
+<details>
+<summary>为什么要指定版本号？</summary>
+
+这样可以确保安装的是最新版插件。新版本发布后的 24 小时内，如果只输入 `dsh-tinker`，DSH 可能会安装旧版本。这是由 DSH 使用的包管理器 [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0) 的安全设置决定的。
+
+</details>
 
 ## 功能
 
