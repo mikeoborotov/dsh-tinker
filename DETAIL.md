@@ -115,6 +115,7 @@ Turn each feature on or off in **Settings / Tinker**.
 - Appearance settings and flags stay in this browser or desktop profile. They don’t sync across devices.
 - A custom name or avatar applies to every account in this profile.
 - Disabling Tinker keeps your settings. Clearing profile storage deletes them.
+- In **Settings / Tinker / Backup**, save your Tinker settings as a JSON file and review changes before restoring them.
 
 ## Compatibility
 
