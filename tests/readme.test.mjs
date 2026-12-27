@@ -36,7 +36,7 @@ test('README translations link to one another and share the original images and 
   for (const { language, readme: file, detail } of documents) {
     const text = (await read(file)).toString().replaceAll('\r\n', '\n');
     const navigation = documents.map(doc =>
-      doc.language === language ? `**${doc.label}**` : `[${doc.label}](${doc.readme})`).join(' | ');
+      doc.language === language ? `**${doc.label}**` : `[${doc.label}](${doc.readme})`).join(' \u00b7 ');
     assert.deepEqual(text.split('\n').slice(4, 7), ['# DSH Tinker', '', navigation], file);
     assert.deepEqual(targets(text), targets(original), file);
     assert.deepEqual(headings(text), headings(original), file);

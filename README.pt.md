@@ -4,7 +4,7 @@
 
 # DSH Tinker
 
-[English](README.md) | [中文](README.zh-CN.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Русский](README.ru.md) | **Português**
+[English](README.md) · [中文](README.zh-CN.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · **Português**
 
 Um plug-in para o [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Ícones para espaços de trabalho, logotipos dos modelos de IA, bandeiras nas conversas, perfil personalizado e uma barra lateral mais simples.
 
