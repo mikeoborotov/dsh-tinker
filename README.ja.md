@@ -4,7 +4,7 @@
 
 # DSH Tinker
 
-[English](README.md) | [中文](README.zh-CN.md) | **日本語** | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Русский](README.ru.md) | [Português](README.pt.md)
+[English](README.md) · [中文](README.zh-CN.md) · **日本語** · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
 
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) をもっと使いやすくするプラグインです。ワークスペースのアイコンやプロフィールの表示設定を変更できます。AIモデルのロゴも表示されます。セッションにフラグを付けたり、サイドバーをすっきりさせたりできます。
 
