@@ -156,7 +156,7 @@ test('manifest and lockfile preserve 0.2 and 0.3 compatibility and admit only th
   const supported = [
     '>=0.2.0-rc.1 <=0.2.3-alpha.4',
     '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5',
-    '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-rc.1',
+    '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-alpha.3', '0.4.0-rc.1',
   ];
   assert.deepEqual(manifest.engines, { dsh: supported.join(' || ') });
   assert.deepEqual(lock.packages[''].engines, manifest.engines);

@@ -86,7 +86,10 @@ def prepare(version, cache, offline, kind, pnpm=None, scratch=None):
             from desktop import prepare as load
         if kind != 'desktop' and not pnpm:
             raise RuntimeError('Missing verified pnpm carrier')
-        runtime = load(version, cache, offline, **({'pnpm': pnpm} if kind == 'npm' else {}))
+        if kind == 'npm':
+            runtime = load(version, cache, offline, pnpm=pnpm, scratch=scratch)
+        else:
+            runtime = load(version, cache, offline)
         if kind != 'desktop':
             runtime['pnpm'] = pnpm
         runtime.setdefault('kind', 'desktop')

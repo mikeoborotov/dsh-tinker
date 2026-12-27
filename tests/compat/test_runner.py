@@ -51,6 +51,35 @@ class Stand(unittest.TestCase):
         run.remove_profiles(self.root, scratch)
         self.assertTrue(Path(entry['exe']).exists())
 
+    def test_npm_helper_writes_only_in_verified_disposable_copy(self):
+        version = '0.4.0-alpha.3'
+        cache, scratch = self.root/'cache', self.root/'qa-run'
+        base = cache/version
+        cli = base/web.CLI
+        cli.parent.mkdir(parents=True)
+        cli.write_bytes(b'cli')
+        helper = Path('node_modules/@deepseek-ai/dsh-cua-windows/native/bin/win-x64')
+
+        def prepare():
+            return run.prepare(version, cache, True, 'npm', pnpm='verified', scratch=scratch)
+
+        with patch.object(npm_web, '_lock', return_value=({}, {'treeSha256': web._digest(base)})):
+            self.assertEqual(Path(prepare()['cli']), cli)
+        (base/helper).mkdir(parents=True)
+        (base/helper/'helper.exe').write_bytes(b'helper')
+        pins = {'treeSha256': web._digest(base)}
+        with patch.object(npm_web, '_lock', return_value=({}, pins)):
+            entry = prepare()
+            copy = scratch/'apps'/version
+            self.assertEqual(Path(entry['cli']), copy/web.CLI)
+            self.assertEqual(entry['pnpm'], 'verified')
+            self.assertEqual(web._digest(copy), pins['treeSha256'])
+            (copy/helper/'dsh-cua-windows.log').touch()
+            run.remove_profiles(self.root, scratch)
+            self.assertEqual(web._digest(base), pins['treeSha256'])
+            with patch.object(shutil, 'copytree', side_effect=lambda src, dst, **kw: dst.mkdir(parents=True)):
+                self.assertIn('tree mismatch', prepare()['error'])
+
     def test_wrong_digest_rejected_before_unpack(self):
         fake = self.root/'archive.tgz'
         fake.write_bytes(b'wrong')
@@ -60,7 +89,8 @@ class Stand(unittest.TestCase):
     def test_failed_runtime_copy_blocks_only_that_version(self):
         args = run.argument_parser().parse_args(['plugin.tgz', '--series', '0.4', '--offline', '--workers', '1'])
         versions = run.series_versions(args.series)
-        payload = dict(kind='desktop', hit=True, downloadBytes=0, exe='test.exe')
+        hit = dict(hit=True, downloadBytes=0)
+        payload = dict(hit, kind='desktop', exe='test.exe', pnpm='verified')
 
         def copy_runtime(entry, version, scratch):
             if version == versions[0]:
@@ -70,6 +100,7 @@ class Stand(unittest.TestCase):
         with patch.dict('os.environ', LOCALAPPDATA=str(self.root)), \
              patch.object(run, 'artifact', return_value=dict(sha256='test', version='test')), \
              patch.object(desktop, 'prepare', side_effect=lambda *a: payload.copy()), \
+             patch.object(npm_web, 'prepare', return_value=dict(hit, kind='npm', exe='node')), \
              patch.object(desktop, 'for_run', side_effect=copy_runtime), \
              patch.object(run, 'browser_tests', return_value=1) as tests:
             self.assertEqual(run.run(args), 1)
@@ -123,8 +154,9 @@ class Stand(unittest.TestCase):
     def test_published_series_04(self):
         args = run.argument_parser().parse_args(['plugin.tgz', '--series', '0.4', '--offline'])
         versions = run.series_versions(args.series)
-        self.assertEqual(versions, ['0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-rc.1'])
-        self.assertTrue(all(run.catalog()[v] == 'desktop' for v in versions))
+        self.assertEqual(versions, ['0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-alpha.3', '0.4.0-rc.1'])
+        sources = run.catalog()
+        self.assertEqual([sources[v] for v in versions], ['desktop', 'desktop', 'npm', 'desktop'])
 
     def test_default_selection_is_still_the_pilot(self):
         args = run.argument_parser().parse_args(['plugin.tgz'])
@@ -163,7 +195,7 @@ class Stand(unittest.TestCase):
              patch.object(npm_web, 'prepare', return_value=dict(hit, kind='npm')) as load:
             result = run.prepare_all([version, run.PNPM_SOURCE], run.catalog(), self.root, True, 1)
             carrier.assert_called_once_with(run.PNPM_SOURCE, self.root, True)
-            load.assert_called_once_with(version, self.root, True, pnpm='verified')
+            load.assert_called_once_with(version, self.root, True, pnpm='verified', scratch=None)
             self.assertEqual(result[version]['pnpm'], 'verified')
 
     def test_npm_offline_miss_and_corrupt_tree(self):
