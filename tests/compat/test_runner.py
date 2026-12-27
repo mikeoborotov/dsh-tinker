@@ -59,22 +59,28 @@ class Stand(unittest.TestCase):
 
     def test_failed_runtime_copy_blocks_only_that_version(self):
         args = run.argument_parser().parse_args(['plugin.tgz', '--series', '0.4', '--offline', '--workers', '1'])
-        first, second = run.series_versions(args.series)
+        versions = run.series_versions(args.series)
         payload = dict(kind='desktop', hit=True, downloadBytes=0, exe='test.exe')
+
+        def copy_runtime(entry, version, scratch):
+            if version == versions[0]:
+                raise OSError('out of space')
+            return entry
+
         with patch.dict('os.environ', LOCALAPPDATA=str(self.root)), \
              patch.object(run, 'artifact', return_value=dict(sha256='test', version='test')), \
              patch.object(desktop, 'prepare', side_effect=lambda *a: payload.copy()), \
-             patch.object(desktop, 'for_run', side_effect=[OSError('out of space'), payload.copy()]), \
+             patch.object(desktop, 'for_run', side_effect=copy_runtime), \
              patch.object(run, 'browser_tests', return_value=1) as tests:
             self.assertEqual(run.run(args), 1)
         report = tests.call_args.args[0]
         result = json.loads((report/'summary.json').read_bytes())
         self.assertEqual(result['exitCode'], 1)
         self.assertTrue(result['profilesRemoved'])
-        self.assertEqual([row['version'] for row in result['versions']], [first, second])
+        self.assertEqual([row['version'] for row in result['versions']], versions)
         self.assertEqual(result['versions'][0]['status'], 'blocked')
         self.assertIn('out of space', result['versions'][0]['error'])
-        self.assertEqual([v['version'] for v in json.loads((report/'plan.json').read_bytes())['versions']], [second])
+        self.assertEqual([v['version'] for v in json.loads((report/'plan.json').read_bytes())['versions']], versions[1:])
 
     def test_web_offline_miss_and_mismatched_metadata(self):
         with patch.object(web, '_prepare', side_effect=AssertionError) as fetch:
@@ -117,7 +123,7 @@ class Stand(unittest.TestCase):
     def test_published_series_04(self):
         args = run.argument_parser().parse_args(['plugin.tgz', '--series', '0.4', '--offline'])
         versions = run.series_versions(args.series)
-        self.assertEqual(versions, ['0.4.0-alpha.1', '0.4.0-alpha.2'])
+        self.assertEqual(versions, ['0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-rc.1'])
         self.assertTrue(all(run.catalog()[v] == 'desktop' for v in versions))
 
     def test_default_selection_is_still_the_pilot(self):
