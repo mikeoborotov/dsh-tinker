@@ -23,7 +23,7 @@ from urllib.request import urlopen
 from web import CLI, REGISTRY, _check, _digest, _environment
 
 VERSIONS = tuple(f'0.2.1-alpha.{n}' for n in range(1, 6)) + (
-    '0.2.1-rc.4', '0.2.2-alpha.2', '0.2.2-rc.4')
+    '0.2.1-rc.4', '0.2.2-alpha.2', '0.2.2-rc.4', '0.4.0-alpha.3')
 PINS = Path(__file__).with_name('npm-locks.json')
 BUCKETS = [Lock() for _ in range(64)]
 
@@ -146,7 +146,7 @@ def _install(work, shared, node, packages, pnpm):
     return release
 
 
-def prepare(version: str, cache: Path, offline: bool, *, pnpm=None) -> dict:
+def prepare(version: str, cache: Path, offline: bool, *, pnpm=None, scratch=None) -> dict:
     """Use a verified local release, or acquire only missing npm tarballs."""
     _check(version in VERSIONS and cache.is_absolute(), 'Expected pinned version and absolute cache root')
     root = cache / version
@@ -172,5 +172,11 @@ def prepare(version: str, cache: Path, offline: bool, *, pnpm=None) -> dict:
             if 'treeSha256' in pins:
                 _check(digest == pins['treeSha256'], f'Unexpected npm Web tree: {version}')
             release.rename(root)
+    # As on Desktop, the Windows helper can create a log beside its executable.
+    if scratch is not None and (root / 'node_modules/@deepseek-ai/dsh-cua-windows').is_dir():
+        target = scratch / 'apps' / version
+        shutil.copytree(root, target, symlinks=True, copy_function=shutil.copyfile)
+        _check(_digest(target) == digest, f'Temporary npm Web tree mismatch: {version}')
+        root = target
     return dict(kind='npm', exe=str(node), cli=str(root / CLI), source=_url('@deepseek-ai/dsh', version),
                 sha256=digest, hit=hit, downloadBytes=downloaded)

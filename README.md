@@ -136,6 +136,16 @@ Turn each feature on or off in **Settings / Tinker**.
 
 </div>
 
+## Back up and restore your settings
+
+In **Settings / Tinker / Backup**, save your Tinker settings as a JSON file. To restore them, choose the file and review the changes before you confirm.
+
+<div align="center">
+
+![The restore preview compares your current workspace icons and profile picture with those in the backup](docs/images/restore-preview.png)
+
+</div>
+
 ## Your settings stay local
 
 - Appearance settings and flags stay in this browser or desktop profile. They don’t sync across devices.

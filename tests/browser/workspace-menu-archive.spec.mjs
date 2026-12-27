@@ -36,6 +36,55 @@ for (const format of ['legacy', 'current']) test(`no Archive action, ${format} o
   expect(await page.getByRole('menuitem').allTextContents()).toEqual(['Rename', 'Appearance', 'Show in folder', 'Delete workspace']);
 });
 
+test('0.4.0-alpha.1 and alpha.2: insert Appearance immediately after Edit workspace', async ({ page }, testInfo) => {
+  await open(page, { edit: true });
+  await page.clock.runFor(64);
+  expect(await page.getByRole('menuitem').allTextContents()).toEqual([
+    'Edit workspace…', 'Appearance', 'Show in folder', 'Archive all sessions', 'Delete workspace',
+  ]);
+  await page.getByRole('menu').screenshot({ path: testInfo.outputPath('workspace-edit.png') });
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('[data-wsp-menu="w2"]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.clock.runFor(150);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page.locator('#trigger')).toBeFocused();
+  expect(await page.evaluate(() => window.archiveMenu.events)).toEqual([['w2', 'trigger']]);
+});
+
+test('localized Edit workspace without optional actions survives Appearance disposal', async ({ page }) => {
+  await open(page, { edit: true, lang: 'ru', reveal: false, archive: 'absent' });
+  await page.clock.runFor(64);
+  expect(await page.getByRole('menuitem').allTextContents()).toEqual([
+    'Изменить рабочее пространство…', 'Изменить значок', 'Удалить рабочее пространство',
+  ]);
+  await page.evaluate(() => window.archiveMenu.dispose());
+  expect(await page.evaluate(() => window.nativeUnchanged())).toBe(true);
+  await page.getByRole('menuitem', { name: 'Изменить рабочее пространство…' }).click();
+  expect(await page.evaluate(() => window.archiveMenu.events)).toEqual(['edit']);
+});
+
+for (const change of ['untagged', 'foreign-icon', 'rename-and-edit', 'stale-rename', 'raw-key', 'missing-edit']) {
+  test('Edit workspace rejects ' + change, async ({ page }) => {
+    await open(page, { edit: true, format: change === 'untagged' ? 'legacy' : 'current', archive: 'absent' });
+    await page.evaluate(change => {
+      const [edit, reveal] = document.querySelectorAll('[role="menuitem"]');
+      if (change === 'foreign-icon') edit.querySelector('[data-slot]').dataset.plugin = 'another-plugin';
+      if (change === 'rename-and-edit') {
+        const rename = edit.parentElement.cloneNode(true);
+        rename.querySelector('button').lastElementChild.textContent = 'Rename';
+        reveal.parentElement.replaceWith(rename);
+      }
+      if (change === 'stale-rename') edit.lastElementChild.textContent = 'Rename';
+      if (change === 'raw-key') edit.lastElementChild.textContent = 'project.edit';
+      if (change === 'missing-edit') edit.parentElement.remove();
+    }, change);
+    await page.clock.runFor(1100);
+    await expect(page.locator('[data-wsp-menu]')).toHaveCount(0);
+  });
+}
+
 for (const reveal of [true, false]) for (const disabled of [true, false]) {
   test(`Archive all sessions: reveal=${reveal}, disabled=${disabled}`, async ({ page }, testInfo) => {
     await open(page, { reveal: reveal && 'menu.reveal', archive: disabled ? 'disabled' : 'enabled' });

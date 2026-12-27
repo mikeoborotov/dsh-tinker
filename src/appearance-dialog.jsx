@@ -2,6 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } f
 import { Modal, Button, Menu, IconChevronDownOutlineRegular, IconFolderCloseRegular, observeComposition } from '@deepseek-ai/dsh-client-ui-primitives';
 import { ICONS, ICON_IDS, PALETTE, fillAppearance } from './icons.js';
 import { storageErrorKey, validateAppearance } from './store.js';
+import { withSettingsLock } from './unread.js';
 import { useStore } from './use-store.js';
 import { EMOJI_GROUPS, normalizeSearch, searchEmoji } from './emoji-catalog.js';
 import { IMAGE_ACCEPT, imageData } from './image-upload.js';
@@ -41,6 +42,8 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
   }));
   const appearance = drafts[kind];
   const [error, setError] = useState(''), [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const editor = useRef(null);
   const [iconQuery, setIconQuery] = useState(''), [emojiQuery, setEmojiQuery] = useState('');
   const [emojiGroup, setEmojiGroup] = useState('all'), [emojiLimit, setEmojiLimit] = useState(PAGE_SIZE);
   const [categoryOpen, setCategoryOpen] = useState(false), categoryTrigger = useRef(null);
@@ -153,9 +156,19 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
   const matchingEmoji = useMemo(() => searchEmoji(emojiQuery, emojiGroup), [emojiQuery, emojiGroup]);
   let valid = true;
   if (!restoring) try { validateAppearance(appearance, ICON_IDS); } catch { valid = false; }
-  const canSave = !loading && valid;
-  function run(fn) { try { fn(); close(); } catch (reason) { setError(storageErrorKey(reason)); } }
-  const save = () => { if (canSave) run(() => restoring ? prefs.resetWorkspace(target.id) : prefs.save(target.id, appearance)); };
+  const canSave = !loading && !saving && valid;
+  async function save() {
+    if (!canSave) return;
+    closeColorPicker(); closeCategory(); setSaving(true);
+    try {
+      await withSettingsLock(() => {
+        if (!editor.current || ui.getSnapshot().target !== target) return;
+        if (restoring) prefs.resetWorkspace(target.id);
+        else prefs.save(target.id, appearance);
+      });
+      if (editor.current && ui.getSnapshot().target === target) close();
+    } catch (reason) { setSaving(false); setError(storageErrorKey(reason)); }
+  }
   async function upload(files) {
     if (!files?.length) return;
     const generation = ++uploadGeneration.current; setRestoring(false); setDragging(false); dragDepth.current = 0;
@@ -195,11 +208,11 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
       }
     }}
     footer={<>
-      <Button className="wsp-reset-action" variant="ghost" onClick={restoreDefault}>{t('reset')}</Button>
+      <Button className="wsp-reset-action" variant="ghost" disabled={saving} onClick={restoreDefault}>{t('reset')}</Button>
       <Button variant="outline" onClick={close}>{t('cancel')}</Button>
       <Button variant="primary" disabled={!canSave} onClick={save}>{loading ? t('loading') : t('save')}</Button>
     </>}>
-    <div className="wsp-appearance-body">
+    <div className="wsp-appearance-body" ref={editor} inert={saving}>
       <div className="wsp-appearance-context">
         <div className="wsp-preview-section">
           <span id="wsp-preview-label" className="wsp-field-label">{t('previewLabel')}</span>

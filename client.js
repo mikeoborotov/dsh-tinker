@@ -36,8 +36,8 @@ __export(client_exports, {
   inject: () => inject
 });
 module.exports = __toCommonJS(client_exports);
-var import_react7 = __toESM(require("react"), 1);
-var import_dsh_client_ui_primitives5 = require("@deepseek-ai/dsh-client-ui-primitives");
+var import_react9 = __toESM(require("react"), 1);
+var import_dsh_client_ui_primitives7 = require("@deepseek-ai/dsh-client-ui-primitives");
 
 // src/store.js
 var STORAGE_KEY = "dsh-workspace-plus:v1";
@@ -61,11 +61,12 @@ function createStore(initial) {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
-    set(next) {
+    set(next, pending) {
       next = typeof next === "function" ? next(state) : next;
       if (next === state) return;
       state = next;
-      for (const fn of listeners) fn();
+      if (pending) pending.push(...listeners);
+      else for (const fn of listeners) fn();
     }
   };
 }
@@ -124,25 +125,29 @@ function serialize(settings) {
   if (new TextEncoder().encode(raw).length > MAX_SETTINGS_BYTES) throw storageError("settingsSize", "Settings exceed 2 MB");
   return raw;
 }
-function createPreferences(storage, iconIds) {
+function createPreferences(storage, iconIds, scheduleMigration) {
   const empty2 = () => validateSettings({ version: 2, appearances: {}, features: DEFAULT_FEATURES }, iconIds);
-  function load() {
-    let recoveryAvailable = false, fallback = empty2();
+  let legacyPending = false;
+  function load(mode = "read") {
+    let fallback = empty2();
     try {
       const raw = storage.getItem(STORAGE_KEY);
-      const backup = storage.getItem(LEGACY_BACKUP_KEY);
-      recoveryAvailable = backup !== null;
-      if (raw === null) return Object.freeze({ ...empty2(), error: null, recoveryAvailable });
+      if (raw === null) return Object.freeze({ ...fallback, error: null });
       const input = JSON.parse(raw);
       let settings;
-      if (input?.version === 1) {
+      if (mode !== "read" && input?.version === 1) {
         try {
           settings = migrateLegacy(input, iconIds);
           fallback = { ...fallback, features: settings.features };
           const migrated = serialize(settings);
+          if (mode === "preview") {
+            legacyPending = true;
+            return Object.freeze({ ...fallback, error: null });
+          }
+          if (mode === "denied") throw storageError("migrationFailed", "Could not acquire the settings lock");
+          const backup = storage.getItem(LEGACY_BACKUP_KEY);
           if (backup !== null && backup !== raw) throw storageError("migrationConflict", "A different pre-upgrade recovery copy already exists");
           if (backup === null) storage.setItem(LEGACY_BACKUP_KEY, raw);
-          recoveryAvailable = true;
           storage.setItem(STORAGE_KEY, migrated);
         } catch (reason) {
           const key = reason.name === "QuotaExceededError" ? "migrationFull" : storageErrorKey(reason, "migrationFailed");
@@ -152,18 +157,35 @@ function createPreferences(storage, iconIds) {
         settings = validateSettings(input, iconIds);
         serialize(settings);
       }
-      return Object.freeze({ ...settings, error: null, recoveryAvailable });
+      return Object.freeze({ ...settings, error: null });
     } catch (reason) {
-      return Object.freeze({ ...fallback, error: reason.message, errorKey: storageErrorKey(reason, "settingsRead"), recoveryAvailable });
+      return Object.freeze({ ...fallback, error: reason.message, errorKey: storageErrorKey(reason, "settingsRead") });
     }
   }
-  const state = createStore(load());
-  function commit(next, recovery = false) {
-    if (state.getSnapshot().error && !recovery) throw storageError("settingsRead", "Saved settings are unavailable. Retry or save a recovery copy before resetting.");
+  const state = createStore(load(scheduleMigration ? "preview" : "migrate"));
+  if (legacyPending) {
+    async function migrate() {
+      try {
+        await scheduleMigration(() => state.set(load("migrate")));
+      } catch {
+        state.set(load("denied"));
+      }
+    }
+    void migrate();
+  }
+  function latest() {
+    const current = load();
+    if (state.getSnapshot().error || current.error) throw storageError("settingsRead", "Saved settings are unavailable. Retry reading them.");
+    return current;
+  }
+  function publish(next, pending) {
+    state.set(Object.freeze({ ...next, error: null }), pending);
+  }
+  function commit(next) {
     next = validateSettings(next, iconIds);
     const raw = serialize(next);
     storage.setItem(STORAGE_KEY, raw);
-    state.set(Object.freeze({ ...next, error: null, recoveryAvailable: state.getSnapshot().recoveryAvailable }));
+    publish(next);
   }
   return {
     getSnapshot: state.getSnapshot,
@@ -173,30 +195,30 @@ function createPreferences(storage, iconIds) {
     },
     save(id, appearance) {
       validateId(id);
-      const s = state.getSnapshot();
+      const s = latest();
       commit({ ...s, appearances: { ...s.appearances, [id]: appearance } });
     },
     resetWorkspace(id) {
       validateId(id);
-      const s = state.getSnapshot(), appearances = { ...s.appearances };
+      const s = latest(), appearances = { ...s.appearances };
       delete appearances[id];
       commit({ ...s, appearances });
     },
     toggle(key, enabled) {
       if (!Object.hasOwn(DEFAULT_FEATURES, key)) return;
       if (typeof enabled !== "boolean") throw new Error("Invalid feature value");
-      const s = state.getSnapshot();
+      const s = latest();
       commit({ ...s, features: { ...s.features, [key]: enabled } });
     },
-    // Recovery only: there is deliberately no import, portable export or shared-profile API.
-    backup() {
-      return (state.getSnapshot().error ? storage.getItem(STORAGE_KEY) : storage.getItem(LEGACY_BACKUP_KEY)) ?? storage.getItem(STORAGE_KEY) ?? "{}";
-    },
-    retry() {
+    refresh() {
       state.set(load());
     },
+    publishRestored: publish,
+    retry() {
+      state.set(load("migrate"));
+    },
     resetAll() {
-      commit(empty2(), true);
+      commit(empty2());
     }
   };
 }
@@ -237,8 +259,8 @@ function vendorName(selection) {
 function markSVG(selection) {
   const vendor = vendorOf(selection), mark = provider_marks_default[vendor];
   if (!mark) return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="4" width="16" height="16" rx="5"/><path d="M9 9h6v6H9z"/></svg>';
-  const paths = mark.paths.map((p) => '<path d="' + p.d + '"' + (p.fillRule ? ' fill-rule="' + p.fillRule + '"' : "") + (p.clipRule ? ' clip-rule="' + p.clipRule + '"' : "") + (p.opacity ? ' opacity="' + p.opacity + '"' : "") + "/>").join("");
-  return '<svg viewBox="' + mark.viewBox + '" fill="' + (vendor === "deepseek" ? "#4176e6" : "currentColor") + '">' + paths + "</svg>";
+  const paths2 = mark.paths.map((p) => '<path d="' + p.d + '"' + (p.fillRule ? ' fill-rule="' + p.fillRule + '"' : "") + (p.clipRule ? ' clip-rule="' + p.clipRule + '"' : "") + (p.opacity ? ' opacity="' + p.opacity + '"' : "") + "/>").join("");
+  return '<svg viewBox="' + mark.viewBox + '" fill="' + (vendor === "deepseek" ? "#4176e6" : "currentColor") + '">' + paths2 + "</svg>";
 }
 function selectionOf(snapshot, id) {
   return snapshot?.byId?.[id]?.projectionValues?.modelSelection?.next ?? null;
@@ -264,17 +286,46 @@ function fillAppearance(element, appearance) {
 }
 
 // src/composer-target.js
+var targetAttributes = ["data-slot", "aria-haspopup", "aria-busy", "title", "data-icon", "data-state"];
 function composerBoundary(marker) {
+  const toolbar = marker.closest('[data-slot="conversation.input.right"]')?.parentElement;
+  if (toolbar) {
+    const getScopes = () => {
+      const slots = toolbar.querySelectorAll(':scope > [data-slot="conversation.input.model"], :scope > div:not([data-slot], [data-slot-item]) > div[data-slot="conversation.input.model"]');
+      return slots.length === 1 ? slots : [];
+    };
+    return { getScopes, boundary: toolbar, targetAttributes: [...targetAttributes, "data-slot-item"] };
+  }
   const scopes = [];
   for (let el = marker.parentElement, depth = 0; el && depth < 4; el = el.parentElement, depth++) scopes.push(el);
-  return { scopes, boundary: scopes.at(-1) };
+  return { getScopes: () => scopes, boundary: scopes.at(-1), targetAttributes };
 }
-function findComposerTarget(scopes) {
-  for (const scope of scopes) {
+function nativeTarget(trigger) {
+  const seat = trigger.querySelector(":scope > :not([data-wsp-owned])");
+  const wrapped = seat?.matches("span");
+  if (!seat?.nextElementSibling?.matches("span:not([data-state])") || seat.textContent.trim()) return null;
+  const glyph = wrapped ? seat.querySelector(':scope > svg:only-child, :scope > span[data-slot="conversation.input.model.teamIcon"]:only-child > svg:only-child') : seat;
+  if (!glyph?.matches("svg")) return null;
+  const tail = trigger.lastElementChild;
+  const legacy = !wrapped && glyph.matches('[width="16"][height="16"]:not([data-icon], [data-state])');
+  const chevron = legacy ? 'svg[width="14"][height="14"]:not([data-icon], [data-state])' : 'svg[data-icon="dsw-icon-chevron-down-outline-regular"]';
+  const loading = tail.matches('span[data-state="ongoing"]') || !wrapped && tail.matches('svg[data-state="ongoing"]');
+  if (!loading && !tail.matches(chevron)) return null;
+  if (wrapped && glyph.dataset.icon === "dsw-icon-agents-outline-regular") return { trigger, kind: "native", wrapped, original: null };
+  if (legacy || glyph.dataset.icon === "dsw-icon-data-outline-regular") {
+    return { trigger, kind: "native", wrapped, original: seat };
+  }
+  return null;
+}
+function findComposerTarget(getScopes) {
+  for (const scope of getScopes()) {
     const codex = scope.querySelectorAll('button.codexModelSelectTrigger[aria-haspopup="menu"][title]');
     if (codex.length === 1 && codex[0].querySelector(":scope > .codexModelSelectLabel")) return { trigger: codex[0], kind: "codex" };
-    const native = scope.querySelectorAll('button[aria-haspopup="menu"][aria-busy][title]');
-    if (native.length === 1 && native[0].querySelector(":scope > svg")) return { trigger: native[0], kind: "native" };
+    const native = scope.querySelectorAll('button[aria-haspopup="menu"][aria-busy][title]:not(.codexModelSelectTrigger)');
+    if (native.length) {
+      const targets = Array.from(native, nativeTarget).filter(Boolean);
+      return targets.length === 1 ? targets[0] : null;
+    }
   }
   return null;
 }
@@ -297,11 +348,12 @@ function optionalCaption(locale, namespace, key) {
 }
 function nativeWorkspaceMenuLabels(locale) {
   const native = locale.bind("workspace");
-  const rename = native("rename"), remove = native("delete.workspace");
+  const projectEdit = optionalCaption(locale, "workspace", "project.edit");
+  const rename = projectEdit ?? native("rename"), remove = native("delete.workspace");
   if (rename === "rename" || remove === "delete.workspace") return void 0;
   const reveal = ["menu.reveal", "menu.finder"].map((key) => optionalCaption(locale, "open-in-app", key)).filter(Boolean);
   const archive = optionalCaption(locale, "workspace", "menu.archiveAllSessions");
-  return { rename, remove, reveal, archive };
+  return { rename, remove, reveal, archive, requiresTaggedOutlet: Boolean(projectEdit) };
 }
 function knownOutlet(outlet, slot, plugin) {
   return outlet.dataset.slot === slot && outlet.style.display === "contents" && outlet.style.length === 1 && outlet.getAttribute("data-plugin") === plugin && outlet.attributes.length === (plugin ? 3 : 2);
@@ -355,7 +407,7 @@ function workspaceMenuParts(menu, labels = ENGLISH_LABELS, ownedButton) {
     entries[action] = { button, wrapper, icon, text, caption };
   }
   const { rename, remove, archive } = entries;
-  if (!rename || !remove || archive && !taggedOutlet) return null;
+  if (!rename || !remove || (archive || labels.requiresTaggedOutlet) && !taggedOutlet) return null;
   let insertionAnchor = remove.wrapper;
   let preceding = insertionAnchor.previousElementSibling;
   if (ownedButton && preceding === ownedButton.parentElement) preceding = preceding.previousElementSibling;
@@ -648,7 +700,7 @@ function createDOMAdapter({ document: doc, preferences, sessions, workspaces, cu
 }
 function attachComposerIcon(marker, selection) {
   const doc = marker.ownerDocument, win = doc.defaultView;
-  const { scopes, boundary } = composerBoundary(marker);
+  const { getScopes, boundary, targetAttributes: targetAttributes2 } = composerBoundary(marker);
   let attached = null, disposed = false;
   function restore() {
     if (!attached) return;
@@ -658,36 +710,32 @@ function attachComposerIcon(marker, selection) {
   }
   function update() {
     if (disposed) return;
-    const target = findComposerTarget(scopes);
+    const target = findComposerTarget(getScopes);
     if (!target) {
       restore();
       return;
     }
-    if (attached?.trigger === target.trigger && attached.icons.every((icon2) => icon2.parentElement === target.trigger) && (!attached.original || attached.original.parentElement === target.trigger)) return;
+    const { trigger, kind, original } = target;
+    if (attached?.trigger === trigger && attached.kind === kind && attached.original === original && attached.icons.every((icon2) => icon2.parentElement === trigger)) return;
     restore();
-    const { trigger, kind } = target;
     const icon = doc.createElement("span");
     icon.className = "wsp-icon wsp-composer-icon";
     icon.setAttribute(OWNED, "");
     icon.setAttribute("aria-hidden", "true");
     icon.innerHTML = markSVG(selection);
-    if (kind === "codex") {
-      icon.style.display = "inline-flex";
-      trigger.insertBefore(icon, trigger.firstChild);
-      attached = { trigger, original: null, icons: [icon] };
-    } else {
-      const original = trigger.querySelector(":scope > svg"), display = original.style.display;
-      icon.style.display = "var(--dsh-composer-model-icon-display, none)";
-      const captionIcon = icon.cloneNode(true);
-      captionIcon.style.display = "var(--dsh-composer-model-text-display, inline-flex)";
+    icon.style.display = kind === "codex" ? "inline-flex" : "var(--dsh-composer-model-text-display, inline-flex)";
+    attached = { ...target, display: original?.style.display, icons: [icon] };
+    if (original) {
+      const compact = icon.cloneNode(true);
+      compact.style.display = "var(--dsh-composer-model-icon-display, none)";
       original.style.display = "none";
-      trigger.insertBefore(icon, original);
-      trigger.insertBefore(captionIcon, original);
-      attached = { trigger, original, display, icons: [icon, captionIcon] };
+      trigger.insertBefore(compact, original);
+      attached.icons.push(compact);
     }
+    trigger.insertBefore(icon, original ?? trigger.firstChild);
   }
   const observer = new win.MutationObserver(update);
-  if (boundary) observer.observe(boundary, { childList: true, subtree: true });
+  if (boundary) observer.observe(boundary, { childList: true, subtree: true, attributes: true, attributeFilter: targetAttributes2 });
   update();
   return () => {
     disposed = true;
@@ -742,7 +790,7 @@ function ownedMutation(record2, win) {
 }
 function attachModelMenuIcons(marker, directory) {
   const doc = marker.ownerDocument, win = doc.defaultView;
-  const { scopes, boundary } = composerBoundary(marker), icons = /* @__PURE__ */ new Map();
+  const { getScopes, boundary, targetAttributes: targetAttributes2 } = composerBoundary(marker), icons = /* @__PURE__ */ new Map();
   let disposed = false, frame = 0, observedMenu = null;
   function schedule() {
     if (!disposed && !frame) frame = win.requestAnimationFrame(() => {
@@ -756,22 +804,27 @@ function attachModelMenuIcons(marker, directory) {
   const portalObserver = new win.MutationObserver(schedule);
   function update() {
     if (disposed) return;
-    const owner = findComposerTarget(scopes);
+    const owner = findComposerTarget(getScopes);
     const open = owner?.trigger.getAttribute("aria-expanded") === "true";
     const id = owner?.trigger.getAttribute("aria-controls");
     const menu = open && id ? doc.getElementById(id) : null;
     portalObserver.disconnect();
-    if (open && id && !menu) portalObserver.observe(doc.body, { childList: true });
+    if (open && id) {
+      portalObserver.observe(doc.body, { childList: true });
+      if (menu?.parentElement?.hasAttribute("data-document-portal")) portalObserver.observe(menu.parentElement, { childList: true });
+    }
     if (menu !== observedMenu) {
       menuObserver.disconnect();
       observedMenu = menu;
-      if (menu) menuObserver.observe(menu, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["id", "title", "aria-labelledby", "aria-label", "role", "class", "hidden", "data-menu-group"] });
+      if (menu) menuObserver.observe(menu, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["id", "title", "aria-labelledby", "aria-label", "role", "class", "hidden", "data-menu-group", "data-model-menu"] });
     }
     const seen = /* @__PURE__ */ new Set();
     if (menu && menu.getAttribute("role") && !menu.hidden) {
       const groups = directory.getSnapshot().groups ?? [];
       let selector = owner.kind === "codex" ? 'section.codexModelSelectGroup[role="group"]' : 'section[data-menu-group][role="group"]';
-      if (owner.kind === "native" && menu.matches('div[role="menu"][id$="-menu"]')) {
+      if (owner.wrapped) {
+        selector = ':scope[data-model-menu][role="group"] > div.scrollable[role="menu"] > section[data-menu-group][role="group"]';
+      } else if (owner.kind === "native" && menu.matches('div[role="menu"][id$="-menu"]')) {
         selector += ', :scope > div.scrollable > section[role="group"][aria-labelledby]:not([data-menu-group])';
       }
       if (owner.kind === "codex" && menu.matches('.codexModelSelectMenu[role="group"]')) {
@@ -816,7 +869,7 @@ function attachModelMenuIcons(marker, directory) {
   const scopeObserver = new win.MutationObserver((records) => {
     if (records.some((r) => !ownedMutation(r, win))) schedule();
   });
-  if (boundary) scopeObserver.observe(boundary, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-expanded", "aria-controls"] });
+  if (boundary) scopeObserver.observe(boundary, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-expanded", "aria-controls", ...targetAttributes2] });
   const unsubscribe = directory.subscribe(schedule);
   update();
   return () => {
@@ -834,6 +887,7 @@ function attachModelMenuIcons(marker, directory) {
 
 // src/workspace-picker.js
 var OWNED2 = "data-wsp-owned";
+var AMBIGUOUS = /* @__PURE__ */ Symbol("shared workspace title and path");
 var SLOT = '[data-slot="conversation.hero.workspace"]';
 function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, defaultName = () => "Default workspace" }) {
   const displayTitle = (workspace) => workspace.title === "default-workspace" ? defaultName() : workspace.title;
@@ -872,8 +926,8 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
       icon.setAttribute("aria-hidden", "true");
       record2 = { original, display: original.style.display, icon, signature: "" };
       records.set(target, record2);
-      original.before(icon);
     }
+    if (record2.icon.nextElementSibling !== original) original.before(record2.icon);
     original.style.display = "none";
     const signature = JSON.stringify(appearance);
     if (record2.signature !== signature) {
@@ -884,10 +938,16 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
   function owners() {
     return [...doc.querySelectorAll(SLOT)].map((slot) => {
       const root = slot.closest("[data-conversation-content]");
-      const trigger = slot.parentElement?.querySelector(':scope > button[aria-haspopup="menu"][aria-expanded]');
-      const original = trigger?.querySelector(":scope > svg");
-      const label = trigger?.querySelector(":scope > span:not([" + OWNED2 + "])");
-      if (!root || !trigger || !original || !label || trigger.querySelectorAll(":scope > svg").length !== 2) return null;
+      const buttons = slot.parentElement?.querySelectorAll(':scope > button[aria-haspopup="menu"][aria-expanded]');
+      if (!root || buttons?.length !== 1) return null;
+      const trigger = buttons[0], icon = records.get(trigger)?.icon;
+      const parts = [...trigger.children].filter((child) => child !== icon);
+      if (trigger.hasAttribute("aria-labelledby")) {
+        const mark = parts.shift();
+        if (!trigger.id || !mark?.matches("span") || mark.id !== `${trigger.id}-mark` || trigger.getAttribute("aria-labelledby") !== `${mark.id} ${trigger.id}`) return null;
+      }
+      const [original, label, chevron] = parts;
+      if (parts.length !== 3 || !original.matches("svg") || !label.matches("span") || label.children.length || !chevron.matches("svg")) return null;
       return { root, trigger, original, label };
     }).filter(Boolean);
   }
@@ -924,13 +984,17 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
         group.unique = null;
       }
       const path = item.path;
-      group.paths.set(path, group.paths.has(path) ? null : item);
+      group.paths.set(path, group.paths.has(path) ? AMBIGUOUS : item);
     }
     for (const [index2, button] of buttons.entries()) {
-      const [icon, label, check] = button.children;
+      const [icon, label, check2] = button.children;
       const original = icon?.querySelector(":scope > svg");
-      if (!original || icon.tagName !== "SPAN" || label?.tagName !== "SPAN" || button.hasAttribute("aria-haspopup") || button.children.length > 3 || check && !check.matches("svg")) return null;
+      if (!original || icon.tagName !== "SPAN" || label?.tagName !== "SPAN" || button.hasAttribute("aria-haspopup") || button.children.length > 3 || check2 && !check2.matches("svg")) return null;
       const item = resolveLabel(label, byTitle, popup ? null : items[index2]);
+      if (popup && item === AMBIGUOUS) {
+        rows2.push({ button, id: null, selected: !!check2 });
+        continue;
+      }
       const id = item?.workspaceId;
       if (!id || seen.has(id) || !popup && item !== items[index2] || rowIds.has(button) && rowIds.get(button) !== id) return null;
       seen.add(id);
@@ -962,17 +1026,20 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
       const matches = sessionId ? items.filter((w) => w.sessionIds?.includes(sessionId)) : [];
       const workspace = matches.length === 1 ? matches[0] : null;
       const transition = pending.get(root);
-      if (transition && (workspace?.workspaceId === transition.id || sessionId !== transition.sessionId)) pending.delete(root);
+      if (transition && (workspace?.workspaceId === transition.id || sessionId !== transition.sessionId || trigger.hasAttribute("aria-labelledby"))) pending.delete(root);
       const id = !pending.has(root) && workspace && label.textContent === displayTitle(workspace) ? workspace.workspaceId : null;
       decorate(trigger, original, id);
       live.add(trigger);
     }
     for (const root of pending.keys()) if (!root.isConnected) pending.delete(root);
     if (opening && (!currentOwners.some((o) => o.trigger === opening.owner.trigger) || !expanded.get(opening.owner.trigger))) opening = null;
-    for (const row of openRows(items) ?? []) {
-      rowIds.set(row.button, row.id);
-      decorate(row.icon, row.original, row.id, true);
-      live.add(row.icon);
+    const rows2 = openRows(items);
+    if (rows2?.every((row) => row.id)) {
+      for (const row of rows2) {
+        rowIds.set(row.button, row.id);
+        decorate(row.icon, row.original, row.id, true);
+        live.add(row.icon);
+      }
     }
     for (const target of records.keys()) if (!live.has(target) || !target.isConnected) restore(target);
     for (const trigger of expanded.keys()) if (!trigger.isConnected) expanded.delete(trigger);
@@ -991,7 +1058,7 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
       const snapshot = workspaces.list.getSnapshot();
       const rows2 = snapshot?.phase === "ready" ? openRows(snapshot.items) : null;
       const row = rows2?.find((r) => r.button === button);
-      if (row && !button.disabled) {
+      if (row && !row.selected && !button.disabled) {
         const { root, trigger } = opening.owner;
         pending.set(root, { id: row.id, sessionId: root.getAttribute("data-conversation-session") });
         restore(trigger);
@@ -1007,7 +1074,7 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
       return r.type !== "childList" || [...r.addedNodes, ...r.removedNodes].some((n) => !(n instanceof win.Element && n.hasAttribute(OWNED2)));
     })) schedule();
   });
-  observer.observe(doc.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["aria-expanded", "data-conversation-session", "data-slot", "title", "role"] });
+  observer.observe(doc.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["aria-expanded", "aria-labelledby", "id", "data-conversation-session", "data-slot", "title", "role"] });
   const unsub = [preferences.subscribe(schedule), workspaces.list.subscribe(schedule)];
   doc.addEventListener("click", onClick, true);
   scan();
@@ -1210,9 +1277,73 @@ var en = {
   language: "en",
   settingsDescription: en_default.meta.description,
   featuresTab: "Features",
-  recoveryTab: "Recovery",
+  recoveryTab: "Backup",
   settingsTabsLabel: "Tinker settings",
-  recoveryEmpty: "No recovery copy is available.",
+  backupCreate: "Create a backup",
+  backupCreateHint: "Save all Tinker settings in one JSON file, including workspace icons, profile appearance and chat flags.",
+  backupDownload: "Download file",
+  backupOpen: "Restore from a backup",
+  backupOpenHint: "Review the changes first. The backup will replace your current settings only after you confirm.",
+  backupChoose: "Choose file\u2026",
+  backupReview: "Restore Tinker settings?",
+  backupFrom: "Backup from",
+  backupChanges: "What will change",
+  backupNow: "Now",
+  backupAfter: "After restore",
+  backupShortAfter: "After",
+  backupSettings: "Plugin settings",
+  backupIcons: "Workspace icons",
+  backupProfile: "Profile",
+  backupComposer: "Model logos in the picker",
+  backupSessions: "Model logos beside chats",
+  backupName: "Display name",
+  backupPicture: "Profile picture",
+  backupAccountName: "Account name",
+  backupAccountPicture: "Account picture",
+  backupCustomPicture: "Custom picture",
+  backupCustomIcon: "Custom image",
+  backupDefault: "Default",
+  backupFlag: "Flagged",
+  backupNoFlag: "No flag",
+  backupOn: "On",
+  backupOff: "Off",
+  backupUnchanged: "No changes",
+  backupNext: "More changes below",
+  backupTop: "Back to top",
+  backupMissing: "Some workspaces or chats weren\u2019t found",
+  backupMissingHint: "Restoring settings won\u2019t recreate missing workspaces or chats. Icons and flags in the backup will only appear if the original items return.",
+  backupMissingWorkspace: "Workspace not found",
+  backupMissingChat: "Chat not found",
+  backupAbsent: "Not here",
+  backupRemoved: "Removed",
+  backupLater: "When available",
+  backupUnknown: "Unreadable",
+  backupDamaged: "Some current settings can\u2019t be read.",
+  backupDamagedHint: "Restoring will replace the unreadable data too.",
+  backupReplace: "This replaces all Tinker settings. Your chats and files won\u2019t change.",
+  backupApply: "Restore settings",
+  backupDoneTitle: "Tinker settings restored",
+  backupDone: "Your chats and files haven\u2019t changed.",
+  backupSavedMissing: "Icons and flags for missing workspaces and chats have been saved.",
+  backupSameTitle: "Your settings already match",
+  backupSame: "This backup is identical to your current Tinker settings. There\u2019s nothing to restore.",
+  backupInvalidTitle: "Can\u2019t read this backup",
+  backupInvalid: "The file is damaged or isn\u2019t a full Tinker backup. Your settings haven\u2019t changed.",
+  backupLegacyTitle: "This backup is incomplete",
+  backupLegacy: "Older recovery files only contain part of your Tinker settings. Nothing was restored.",
+  backupVersionTitle: "Unsupported backup version",
+  backupVersion: "This version of Tinker can\u2019t open that backup. Your settings haven\u2019t changed.",
+  backupTooLarge: "The file exceeds the 5 MB limit or contains more data than Tinker can store. Nothing was restored.",
+  backupExportFailed: "Couldn\u2019t create a backup",
+  backupReadFailed: "Not all current settings could be read. Try again.",
+  backupCheckSettings: "Check your workspace icons and feature settings. Replace any damaged images.",
+  backupCheckProfile: "Check your display name and avatar. If the image is damaged, choose it again.",
+  backupStaleTitle: "Settings have changed",
+  backupStale: "Choose the file again to compare it with your latest settings.",
+  backupWriteTitle: "Couldn\u2019t restore Tinker settings",
+  backupLocks: "This browser can\u2019t lock settings for restore. Open Harness in a secure context with Web Locks support.",
+  backupWriteFailed: "The backup could not be saved. Check your local storage and try again.",
+  backupRollbackFailed: "Some settings may have changed. Tinker could not undo all the changes. Reload and check your settings before trying again.",
   settingsAppearance: "Appearance",
   settingsModelLogos: "AI model logos",
   settingsChats: "Chats",
@@ -1272,7 +1403,7 @@ var en = {
   unreadLabel: "Flagged for later",
   unreadFailed: "Could not save the flag.",
   unreadRecoveryTitle: "Chat flags",
-  unreadRecovery: "Chat flags could not be read. Back up before resetting.",
+  unreadRecovery: "Chat flags could not be read.",
   unreadResetConfirm: "Remove only chat flags? Appearance and chats will not change.",
   branding: "Hide DeepSeek Harness logo",
   brandingDescription: "Keep navigation without the sidebar brand",
@@ -1304,35 +1435,93 @@ var en = {
   off: "Off",
   editWorkspace: "Workspace appearance",
   chooseWorkspace: "Choose a Workspace",
-  recoveryTitle: "Advanced: recovery copy",
-  recoveryHint: "A limited recovery copy, not a full backup",
-  recoveryScope: "Includes Workspace appearance and five feature settings only. Profile appearance and chat flags are separate and are not included.",
-  recoverySource: "Copy may contain data saved before an update. No import is available.",
-  backup: "Save recovery copy",
   retry: "Retry reading saved settings",
   resetAll: "Reset plugin settings",
-  resetConfirm: "Reset workspace icons and five feature switches? Save a recovery copy first.",
+  resetConfirm: "Reset workspace icons and five feature switches? Profile appearance and chat flags will not change.",
   resetFlags: "Remove chat flags",
   retryFlags: "Retry reading chat flags",
   flagsLimit: "Chat flags are limited to 10,000 entries and 1 MB.",
   flagsLocks: "Chat flags require Web Locks in a secure browser context.",
   storageFull: "Not enough local storage. Free up space and try again.",
-  settingsRead: "Could not read Tinker settings. Save a recovery copy before resetting.",
+  settingsRead: "Could not read Tinker settings.",
   settingsWrite: "Could not save Tinker settings. Check browser storage and try again.",
-  backupFailed: "Could not save the recovery copy.",
   settingsVersion: "Unsupported settings version. Use a compatible version of Tinker.",
   settingsSize: "Settings exceed 2 MB. Try using fewer images.",
   migrationFailed: "Could not upgrade saved workspace icons. Your original settings are unchanged.",
-  migrationConflict: "A different recovery copy already exists. Your original settings are unchanged.",
+  migrationConflict: "The saved settings differ from the copy kept before the upgrade. Your original settings are unchanged.",
   migrationFull: "Not enough space to upgrade saved workspace icons. Free up space and try again."
 };
 var ru = {
   language: "ru",
   settingsDescription: ru_default.meta.description,
   featuresTab: "\u0424\u0443\u043D\u043A\u0446\u0438\u0438",
-  recoveryTab: "\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435",
+  recoveryTab: "\u0420\u0435\u0437\u0435\u0440\u0432\u043D\u0430\u044F \u043A\u043E\u043F\u0438\u044F",
   settingsTabsLabel: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker",
-  recoveryEmpty: "\u041A\u043E\u043F\u0438\u044F \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430.",
+  backupCreate: "\u0421\u043E\u0437\u0434\u0430\u0442\u044C \u0440\u0435\u0437\u0435\u0440\u0432\u043D\u0443\u044E \u043A\u043E\u043F\u0438\u044E",
+  backupCreateHint: "\u0412 \u0444\u0430\u0439\u043B JSON \u0432\u043E\u0439\u0434\u0443\u0442 \u0432\u0441\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker, \u0432\u043A\u043B\u044E\u0447\u0430\u044F \u0437\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432, \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0438 \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432.",
+  backupDownload: "\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0444\u0430\u0439\u043B",
+  backupOpen: "\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0438\u0437 \u043A\u043E\u043F\u0438\u0438",
+  backupOpenHint: "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B \u0443\u0432\u0438\u0434\u0438\u0442\u0435, \u0447\u0442\u043E \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u0441\u044F. \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0438\u0437 \u0444\u0430\u0439\u043B\u0430 \u0437\u0430\u043C\u0435\u043D\u044F\u0442 \u0442\u0435\u043A\u0443\u0449\u0438\u0435 \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u0441\u043B\u0435 \u0432\u0430\u0448\u0435\u0433\u043E \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F.",
+  backupChoose: "\u0412\u044B\u0431\u0440\u0430\u0442\u044C \u0444\u0430\u0439\u043B\u2026",
+  backupReview: "\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker?",
+  backupFrom: "\u041A\u043E\u043F\u0438\u044F \u043E\u0442",
+  backupChanges: "\u0427\u0442\u043E \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u0441\u044F",
+  backupNow: "\u0421\u0435\u0439\u0447\u0430\u0441",
+  backupAfter: "\u041F\u043E\u0441\u043B\u0435 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F",
+  backupShortAfter: "\u0411\u0443\u0434\u0435\u0442",
+  backupSettings: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043F\u043B\u0430\u0433\u0438\u043D\u0430",
+  backupIcons: "\u0417\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432",
+  backupProfile: "\u041F\u0440\u043E\u0444\u0438\u043B\u044C",
+  backupComposer: "\u041B\u043E\u0433\u043E\u0442\u0438\u043F\u044B \u0432 \u043C\u0435\u043D\u044E \u0432\u044B\u0431\u043E\u0440\u0430 \u043C\u043E\u0434\u0435\u043B\u0438",
+  backupSessions: "\u041B\u043E\u0433\u043E\u0442\u0438\u043F\u044B \u043C\u043E\u0434\u0435\u043B\u0435\u0439 \u0432 \u0441\u043F\u0438\u0441\u043A\u0435 \u0447\u0430\u0442\u043E\u0432",
+  backupName: "\u0418\u043C\u044F \u043F\u0440\u043E\u0444\u0438\u043B\u044F",
+  backupPicture: "\u0410\u0432\u0430\u0442\u0430\u0440",
+  backupAccountName: "\u0418\u043C\u044F \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430",
+  backupAccountPicture: "\u0418\u0437 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430",
+  backupCustomPicture: "\u0421\u0432\u043E\u0439 \u0430\u0432\u0430\u0442\u0430\u0440",
+  backupCustomIcon: "\u0421\u0432\u043E\u0439 \u0437\u043D\u0430\u0447\u043E\u043A",
+  backupDefault: "\u0421\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u044B\u0439",
+  backupFlag: "\u0421 \u0444\u043B\u0430\u0436\u043A\u043E\u043C",
+  backupNoFlag: "\u0411\u0435\u0437 \u0444\u043B\u0430\u0436\u043A\u0430",
+  backupOn: "\u0412\u043A\u043B.",
+  backupOff: "\u0412\u044B\u043A\u043B.",
+  backupUnchanged: "\u0411\u0435\u0437 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439",
+  backupNext: "\u041F\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u043D\u0438\u0436\u0435",
+  backupTop: "\u041A \u043D\u0430\u0447\u0430\u043B\u0443",
+  backupMissing: "\u041D\u0435 \u0432\u0441\u0435 \u0440\u0430\u0431\u043E\u0447\u0438\u0435 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432\u0430 \u0438\u043B\u0438 \u0447\u0430\u0442\u044B \u043D\u0430\u0439\u0434\u0435\u043D\u044B",
+  backupMissingHint: "\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u043D\u0435 \u0441\u043E\u0437\u0434\u0430\u0441\u0442 \u0437\u0430\u043D\u043E\u0432\u043E \u0440\u0430\u0431\u043E\u0447\u0438\u0435 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432\u0430 \u0438\u043B\u0438 \u0447\u0430\u0442\u044B. \u0417\u043D\u0430\u0447\u043A\u0438 \u0438 \u0444\u043B\u0430\u0436\u043A\u0438 \u0438\u0437 \u043A\u043E\u043F\u0438\u0438 \u043F\u043E\u044F\u0432\u044F\u0442\u0441\u044F, \u0442\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u0433\u0434\u0430 \u0438\u0441\u0445\u043E\u0434\u043D\u044B\u0435 \u043E\u0431\u044A\u0435\u043A\u0442\u044B \u0441\u043D\u043E\u0432\u0430 \u0441\u0442\u0430\u043D\u0443\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B.",
+  backupMissingWorkspace: "\u041F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432\u043E \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E",
+  backupMissingChat: "\u0427\u0430\u0442 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D",
+  backupAbsent: "\u041D\u0435\u0442 \u0437\u0434\u0435\u0441\u044C",
+  backupRemoved: "\u0423\u0434\u0430\u043B\u0435\u043D\u043E",
+  backupLater: "\u041A\u043E\u0433\u0434\u0430 \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F",
+  backupUnknown: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C",
+  backupDamaged: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0447\u0430\u0441\u0442\u044C \u0442\u0435\u043A\u0443\u0449\u0438\u0445 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A.",
+  backupDamagedHint: "\u041A\u043E\u043F\u0438\u044F \u0437\u0430\u043C\u0435\u043D\u0438\u0442 \u0438 \u0442\u0435 \u0434\u0430\u043D\u043D\u044B\u0435, \u043A\u043E\u0442\u043E\u0440\u044B\u0435 \u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C.",
+  backupReplace: "\u041A\u043E\u043F\u0438\u044F \u0437\u0430\u043C\u0435\u043D\u0438\u0442 \u0432\u0441\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker. \u0427\u0430\u0442\u044B \u0438 \u0444\u0430\u0439\u043B\u044B \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u044F\u0442\u0441\u044F.",
+  backupApply: "\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438",
+  backupDoneTitle: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u044B",
+  backupDone: "\u0427\u0430\u0442\u044B \u0438 \u0444\u0430\u0439\u043B\u044B \u043E\u0441\u0442\u0430\u043B\u0438\u0441\u044C \u0431\u0435\u0437 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439.",
+  backupSavedMissing: "\u0417\u043D\u0430\u0447\u043A\u0438 \u0438 \u0444\u043B\u0430\u0436\u043A\u0438 \u0434\u043B\u044F \u043D\u0435\u043D\u0430\u0439\u0434\u0435\u043D\u043D\u044B\u0445 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432 \u0438 \u0447\u0430\u0442\u043E\u0432 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.",
+  backupSameTitle: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u044E\u0442",
+  backupSame: "\u0412 \u043A\u043E\u043F\u0438\u0438 \u0442\u0435 \u0436\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker, \u0447\u0442\u043E \u0438 \u0441\u0435\u0439\u0447\u0430\u0441. \u0412\u043E\u0441\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0442\u044C \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043D\u0443\u0436\u043D\u043E.",
+  backupInvalidTitle: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043A\u043E\u043F\u0438\u044E",
+  backupInvalid: "\u0424\u0430\u0439\u043B \u043F\u043E\u0432\u0440\u0435\u0436\u0434\u0451\u043D \u0438\u043B\u0438 \u043D\u0435 \u0441\u043E\u0434\u0435\u0440\u0436\u0438\u0442 \u043F\u043E\u043B\u043D\u043E\u0439 \u043A\u043E\u043F\u0438\u0438 Tinker. \u0412\u0430\u0448\u0438 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C.",
+  backupLegacyTitle: "\u0412 \u0441\u0442\u0430\u0440\u043E\u0439 \u043A\u043E\u043F\u0438\u0438 \u043D\u0435 \u0432\u0441\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438",
+  backupLegacy: "\u0421\u0442\u0430\u0440\u0430\u044F \u043A\u043E\u043F\u0438\u044F \u0441\u043E\u0434\u0435\u0440\u0436\u0438\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0447\u0430\u0441\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0445. \u0414\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F \u043D\u0443\u0436\u043D\u0430 \u043F\u043E\u043B\u043D\u0430\u044F \u043A\u043E\u043F\u0438\u044F Tinker. \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C.",
+  backupVersionTitle: "\u0412\u0435\u0440\u0441\u0438\u044F \u043A\u043E\u043F\u0438\u0438 \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F",
+  backupVersion: "\u042D\u0442\u0430 \u0432\u0435\u0440\u0441\u0438\u044F Tinker \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0442\u0430\u043A\u0443\u044E \u043A\u043E\u043F\u0438\u044E. \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C.",
+  backupTooLarge: "\u0420\u0430\u0437\u043C\u0435\u0440 \u0444\u0430\u0439\u043B\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 5 \u041C\u0411 \u0438\u043B\u0438 \u0432 \u043A\u043E\u043F\u0438\u0438 \u0431\u043E\u043B\u044C\u0448\u0435 \u0434\u0430\u043D\u043D\u044B\u0445, \u0447\u0435\u043C \u043C\u043E\u0436\u0435\u0442 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C Tinker. \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C.",
+  backupExportFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u0440\u0435\u0437\u0435\u0440\u0432\u043D\u0443\u044E \u043A\u043E\u043F\u0438\u044E",
+  backupReadFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0432\u0441\u0435 \u0442\u0435\u043A\u0443\u0449\u0438\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438. \u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
+  backupCheckSettings: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0437\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432 \u0438 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0444\u0443\u043D\u043A\u0446\u0438\u0439. \u0417\u0430\u043C\u0435\u043D\u0438\u0442\u0435 \u043F\u043E\u0432\u0440\u0435\u0436\u0434\u0451\u043D\u043D\u044B\u0435 \u0438\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u044F.",
+  backupCheckProfile: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043E\u0442\u043E\u0431\u0440\u0430\u0436\u0430\u0435\u043C\u043E\u0435 \u0438\u043C\u044F \u0438 \u0430\u0432\u0430\u0442\u0430\u0440. \u0415\u0441\u043B\u0438 \u0438\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u0435 \u043F\u043E\u0432\u0440\u0435\u0436\u0434\u0435\u043D\u043E, \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0435\u0433\u043E \u0437\u0430\u043D\u043E\u0432\u043E.",
+  backupStaleTitle: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C",
+  backupStale: "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0444\u0430\u0439\u043B \u0435\u0449\u0451 \u0440\u0430\u0437, \u0447\u0442\u043E\u0431\u044B \u0441\u0440\u0430\u0432\u043D\u0438\u0442\u044C \u0435\u0433\u043E \u0441 \u0430\u043A\u0442\u0443\u0430\u043B\u044C\u043D\u044B\u043C\u0438 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u043C\u0438.",
+  backupWriteTitle: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker",
+  backupLocks: "\u0411\u0440\u0430\u0443\u0437\u0435\u0440 \u043D\u0435 \u043C\u043E\u0436\u0435\u0442 \u0437\u0430\u0449\u0438\u0442\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043E\u0442 \u043E\u0434\u043D\u043E\u0432\u0440\u0435\u043C\u0435\u043D\u043D\u043E\u0439 \u0437\u0430\u043F\u0438\u0441\u0438. \u0414\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 Harness \u0447\u0435\u0440\u0435\u0437 \u0437\u0430\u0449\u0438\u0449\u0451\u043D\u043D\u043E\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 \u0441 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u043E\u0439 Web Locks.",
+  backupWriteFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0435 \u0438\u0437 \u043A\u043E\u043F\u0438\u0438. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E\u0435 \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
+  backupRollbackFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0432\u0441\u0435 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F. \u0427\u0430\u0441\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A \u043C\u043E\u0433\u043B\u0430 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C\u0441\u044F. \u041F\u0435\u0440\u0435\u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0435 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443 \u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043F\u0435\u0440\u0435\u0434 \u043F\u043E\u0432\u0442\u043E\u0440\u043D\u043E\u0439 \u043F\u043E\u043F\u044B\u0442\u043A\u043E\u0439.",
   settingsAppearance: "\u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435",
   settingsModelLogos: "\u041B\u043E\u0433\u043E\u0442\u0438\u043F\u044B \u043C\u043E\u0434\u0435\u043B\u0435\u0439 \u0418\u0418",
   settingsChats: "\u0427\u0430\u0442\u044B",
@@ -1392,7 +1581,7 @@ var ru = {
   unreadLabel: "\u041E\u0442\u043C\u0435\u0447\u0435\u043D\u043E \u043D\u0430 \u043F\u043E\u0442\u043E\u043C",
   unreadFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0444\u043B\u0430\u0436\u043E\u043A.",
   unreadRecoveryTitle: "\u0424\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432",
-  unreadRecovery: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432. \u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0435 \u043A\u043E\u043F\u0438\u044E \u043F\u0435\u0440\u0435\u0434 \u0441\u0431\u0440\u043E\u0441\u043E\u043C.",
+  unreadRecovery: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432.",
   unreadResetConfirm: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0442\u043E\u043B\u044C\u043A\u043E \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432? \u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u0438 \u0447\u0430\u0442\u044B \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u044F\u0442\u0441\u044F.",
   branding: "\u0421\u043A\u0440\u044B\u0442\u044C \u043B\u043E\u0433\u043E\u0442\u0438\u043F DeepSeek Harness",
   brandingDescription: "\u041E\u0441\u0432\u043E\u0431\u043E\u0434\u0438\u0442\u044C \u043C\u0435\u0441\u0442\u043E \u0432\u0432\u0435\u0440\u0445\u0443 \u0431\u043E\u043A\u043E\u0432\u043E\u0439 \u043F\u0430\u043D\u0435\u043B\u0438, \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0432 \u0432\u0441\u0435 \u043F\u0443\u043D\u043A\u0442\u044B \u043C\u0435\u043D\u044E",
@@ -1424,35 +1613,93 @@ var ru = {
   off: "\u0412\u044B\u043A\u043B.",
   editWorkspace: "\u0417\u043D\u0430\u0447\u043E\u043A \u0440\u0430\u0431\u043E\u0447\u0435\u0433\u043E \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432\u0430",
   chooseWorkspace: "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0440\u0430\u0431\u043E\u0447\u0435\u0435 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432\u043E",
-  recoveryTitle: "\u0414\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u043E: \u043A\u043E\u043F\u0438\u044F \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F",
-  recoveryHint: "\u0412 \u043A\u043E\u043F\u0438\u044E \u0432\u0445\u043E\u0434\u044F\u0442 \u043D\u0435 \u0432\u0441\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438.",
-  recoveryScope: "\u0412 \u043D\u0435\u0439 \u0442\u043E\u043B\u044C\u043A\u043E \u0437\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432 \u0438 \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u044F \u043F\u044F\u0442\u0438 \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u0442\u0435\u043B\u0435\u0439. \u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0438 \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432 \u0445\u0440\u0430\u043D\u044F\u0442\u0441\u044F \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u043E.",
-  recoverySource: "\u041A\u043E\u043F\u0438\u044F \u043C\u043E\u0436\u0435\u0442 \u0441\u043E\u0434\u0435\u0440\u0436\u0430\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0435, \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0435 \u0434\u043E \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F. \u0418\u043C\u043F\u043E\u0440\u0442\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0435\u0451 \u0432 Tinker \u043D\u0435\u043B\u044C\u0437\u044F.",
-  backup: "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043A\u043E\u043F\u0438\u044E \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F",
   retry: "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C \u0447\u0442\u0435\u043D\u0438\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A",
   resetAll: "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043F\u043B\u0430\u0433\u0438\u043D\u0430",
-  resetConfirm: "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0437\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432 \u0438 \u043F\u044F\u0442\u044C \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u0442\u0435\u043B\u0435\u0439? \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0435 \u043A\u043E\u043F\u0438\u044E \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F.",
+  resetConfirm: "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0437\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432 \u0438 \u043F\u044F\u0442\u044C \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u0442\u0435\u043B\u0435\u0439? \u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0438 \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u044F\u0442\u0441\u044F.",
   resetFlags: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432",
   retryFlags: "\u0417\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0444\u043B\u0430\u0436\u043A\u0438 \u0435\u0449\u0451 \u0440\u0430\u0437",
   flagsLimit: "\u041C\u043E\u0436\u043D\u043E \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0434\u043E 10 000 \u0444\u043B\u0430\u0436\u043A\u043E\u0432 \u043E\u0431\u0449\u0438\u043C \u043E\u0431\u044A\u0451\u043C\u043E\u043C \u0434\u043E 1 \u041C\u0411.",
   flagsLocks: "\u0414\u043B\u044F \u0444\u043B\u0430\u0436\u043A\u043E\u0432 \u043D\u0443\u0436\u0435\u043D \u0431\u0440\u0430\u0443\u0437\u0435\u0440 \u0441 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u043E\u0439 Web Locks \u0438 \u0437\u0430\u0449\u0438\u0449\u0451\u043D\u043D\u043E\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435.",
   storageFull: "\u0412 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E\u043C \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u043D\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043C\u0435\u0441\u0442\u0430. \u041E\u0441\u0432\u043E\u0431\u043E\u0434\u0438\u0442\u0435 \u043C\u0435\u0441\u0442\u043E \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
-  settingsRead: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker. \u041F\u0435\u0440\u0435\u0434 \u0441\u0431\u0440\u043E\u0441\u043E\u043C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0435 \u043A\u043E\u043F\u0438\u044E \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F.",
+  settingsRead: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker.",
   settingsWrite: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
-  backupFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043A\u043E\u043F\u0438\u044E \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F.",
   settingsVersion: "\u042D\u0442\u043E\u0442 \u0444\u043E\u0440\u043C\u0430\u0442 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F. \u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u0441\u043E\u0432\u043C\u0435\u0441\u0442\u0438\u043C\u0443\u044E \u0432\u0435\u0440\u0441\u0438\u044E Tinker.",
   settingsSize: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0437\u0430\u043D\u0438\u043C\u0430\u044E\u0442 \u0431\u043E\u043B\u044C\u0448\u0435 2 \u041C\u0411. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C \u043C\u0435\u043D\u044C\u0448\u0435 \u0438\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u0439.",
   migrationFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0435\u0440\u0435\u043D\u0435\u0441\u0442\u0438 \u0437\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432. \u0418\u0441\u0445\u043E\u0434\u043D\u044B\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u044B.",
-  migrationConflict: "\u0423\u0436\u0435 \u0435\u0441\u0442\u044C \u0434\u0440\u0443\u0433\u0430\u044F \u043A\u043E\u043F\u0438\u044F \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F. \u0418\u0441\u0445\u043E\u0434\u043D\u044B\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u044B.",
+  migrationConflict: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043E\u0442\u043B\u0438\u0447\u0430\u044E\u0442\u0441\u044F \u043E\u0442 \u043A\u043E\u043F\u0438\u0438, \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u043E\u0439 \u0434\u043E \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F. \u0418\u0441\u0445\u043E\u0434\u043D\u044B\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u044B.",
   migrationFull: "\u041D\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043C\u0435\u0441\u0442\u0430 \u0434\u043B\u044F \u043F\u0435\u0440\u0435\u043D\u043E\u0441\u0430 \u0437\u043D\u0430\u0447\u043A\u043E\u0432 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432. \u041E\u0441\u0432\u043E\u0431\u043E\u0434\u0438\u0442\u0435 \u043C\u0435\u0441\u0442\u043E \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443."
 };
 var zh = {
   language: "zh",
   settingsDescription: zh_default.meta.description,
   featuresTab: "\u529F\u80FD",
-  recoveryTab: "\u6062\u590D",
+  recoveryTab: "\u5907\u4EFD",
   settingsTabsLabel: "Tinker \u8BBE\u7F6E",
-  recoveryEmpty: "\u6682\u65E0\u53EF\u7528\u7684\u6062\u590D\u526F\u672C\u3002",
+  backupCreate: "\u521B\u5EFA\u5907\u4EFD",
+  backupCreateHint: "\u6240\u6709 Tinker \u8BBE\u7F6E\u90FD\u5C06\u4FDD\u5B58\u4E3A\u4E00\u4E2A JSON \u6587\u4EF6\uFF0C\u5305\u62EC\u5DE5\u4F5C\u533A\u56FE\u6807\u3001\u4E2A\u4EBA\u8D44\u6599\u5916\u89C2\u548C\u4F1A\u8BDD\u65D7\u6807\u3002",
+  backupDownload: "\u4E0B\u8F7D\u6587\u4EF6",
+  backupOpen: "\u4ECE\u5907\u4EFD\u6062\u590D",
+  backupOpenHint: "\u60A8\u53EF\u4EE5\u5148\u67E5\u770B\u66F4\u6539\u3002\u53EA\u6709\u5728\u60A8\u786E\u8BA4\u540E\uFF0C\u5907\u4EFD\u4E2D\u7684\u8BBE\u7F6E\u624D\u4F1A\u66FF\u6362\u5F53\u524D\u8BBE\u7F6E\u3002",
+  backupChoose: "\u9009\u62E9\u6587\u4EF6\u2026",
+  backupReview: "\u6062\u590D Tinker \u8BBE\u7F6E\uFF1F",
+  backupFrom: "\u5907\u4EFD\u65F6\u95F4\uFF1A",
+  backupChanges: "\u66F4\u6539\u9879",
+  backupNow: "\u5F53\u524D",
+  backupAfter: "\u6062\u590D\u540E",
+  backupShortAfter: "\u6062\u590D\u540E",
+  backupSettings: "\u63D2\u4EF6\u8BBE\u7F6E",
+  backupIcons: "\u5DE5\u4F5C\u533A\u56FE\u6807",
+  backupProfile: "\u4E2A\u4EBA\u8D44\u6599",
+  backupComposer: "\u6A21\u578B\u9009\u62E9\u5668\u4E2D\u7684\u6A21\u578B\u6807\u5FD7",
+  backupSessions: "\u4F1A\u8BDD\u5217\u8868\u4E2D\u7684\u6A21\u578B\u6807\u5FD7",
+  backupName: "\u6635\u79F0",
+  backupPicture: "\u5934\u50CF",
+  backupAccountName: "\u8D26\u53F7\u6635\u79F0",
+  backupAccountPicture: "\u8D26\u53F7\u5934\u50CF",
+  backupCustomPicture: "\u81EA\u5B9A\u4E49\u5934\u50CF",
+  backupCustomIcon: "\u81EA\u5B9A\u4E49\u56FE\u7247",
+  backupDefault: "\u9ED8\u8BA4",
+  backupFlag: "\u5DF2\u6807\u8BB0",
+  backupNoFlag: "\u672A\u6807\u8BB0",
+  backupOn: "\u5F00\u542F",
+  backupOff: "\u5173\u95ED",
+  backupUnchanged: "\u65E0\u66F4\u6539",
+  backupNext: "\u67E5\u770B\u66F4\u591A\u66F4\u6539",
+  backupTop: "\u8FD4\u56DE\u9876\u90E8",
+  backupMissing: "\u627E\u4E0D\u5230\u90E8\u5206\u5DE5\u4F5C\u533A\u6216\u4F1A\u8BDD",
+  backupMissingHint: "\u6062\u590D\u8BBE\u7F6E\u4E0D\u4F1A\u91CD\u5EFA\u7F3A\u5931\u7684\u5DE5\u4F5C\u533A\u6216\u4F1A\u8BDD\u3002\u53EA\u6709\u539F\u5DE5\u4F5C\u533A\u6216\u4F1A\u8BDD\u518D\u6B21\u53EF\u7528\u65F6\uFF0C\u5907\u4EFD\u4E2D\u7684\u56FE\u6807\u548C\u65D7\u6807\u624D\u4F1A\u663E\u793A\u3002",
+  backupMissingWorkspace: "\u672A\u627E\u5230\u5DE5\u4F5C\u533A",
+  backupMissingChat: "\u672A\u627E\u5230\u4F1A\u8BDD",
+  backupAbsent: "\u6B64\u5904\u6CA1\u6709",
+  backupRemoved: "\u79FB\u9664",
+  backupLater: "\u53EF\u7528\u65F6\u663E\u793A",
+  backupUnknown: "\u65E0\u6CD5\u8BFB\u53D6",
+  backupDamaged: "\u65E0\u6CD5\u8BFB\u53D6\u90E8\u5206\u5F53\u524D\u8BBE\u7F6E\u3002",
+  backupDamagedHint: "\u6062\u590D\u65F6\u4E5F\u4F1A\u8986\u76D6\u65E0\u6CD5\u8BFB\u53D6\u7684\u6570\u636E\u3002",
+  backupReplace: "\u5907\u4EFD\u5C06\u66FF\u6362\u6240\u6709 Tinker \u8BBE\u7F6E\uFF0C\u4E0D\u4F1A\u66F4\u6539\u4F1A\u8BDD\u5185\u5BB9\u6216\u6587\u4EF6\u3002",
+  backupApply: "\u6062\u590D\u8BBE\u7F6E",
+  backupDoneTitle: "\u5DF2\u6062\u590D Tinker \u8BBE\u7F6E",
+  backupDone: "\u4F1A\u8BDD\u5185\u5BB9\u548C\u6587\u4EF6\u5747\u672A\u66F4\u6539\u3002",
+  backupSavedMissing: "\u5DF2\u4FDD\u7559\u6B64\u5904\u627E\u4E0D\u5230\u7684\u5DE5\u4F5C\u533A\u56FE\u6807\u548C\u4F1A\u8BDD\u65D7\u6807\u3002",
+  backupSameTitle: "\u8BBE\u7F6E\u5B8C\u5168\u4E00\u81F4",
+  backupSame: "\u5907\u4EFD\u4E0E\u5F53\u524D\u7684 Tinker \u8BBE\u7F6E\u5B8C\u5168\u76F8\u540C\uFF0C\u65E0\u9700\u6062\u590D\u3002",
+  backupInvalidTitle: "\u65E0\u6CD5\u8BFB\u53D6\u5907\u4EFD",
+  backupInvalid: "\u6587\u4EF6\u5DF2\u635F\u574F\u6216\u4E0D\u662F\u5B8C\u6574\u7684 Tinker \u5907\u4EFD\u3002\u5F53\u524D\u8BBE\u7F6E\u672A\u66F4\u6539\u3002",
+  backupLegacyTitle: "\u65E7\u7248\u5907\u4EFD\u4E0D\u5B8C\u6574",
+  backupLegacy: "\u65E7\u7248\u6062\u590D\u6587\u4EF6\u53EA\u5305\u542B\u90E8\u5206 Tinker \u8BBE\u7F6E\uFF0C\u65E0\u6CD5\u5B8C\u6574\u6062\u590D\u3002\u5F53\u524D\u8BBE\u7F6E\u672A\u66F4\u6539\u3002",
+  backupVersionTitle: "\u4E0D\u652F\u6301\u6B64\u5907\u4EFD\u7248\u672C",
+  backupVersion: "\u5F53\u524D\u7248\u672C\u7684 Tinker \u65E0\u6CD5\u8BFB\u53D6\u6B64\u5907\u4EFD\u3002\u8BBE\u7F6E\u672A\u66F4\u6539\u3002",
+  backupTooLarge: "\u6587\u4EF6\u5927\u5C0F\u8D85\u8FC7 5 MB \u6216\u5907\u4EFD\u6570\u636E\u8D85\u51FA Tinker \u7684\u5B58\u50A8\u9650\u5236\u3002\u8BBE\u7F6E\u672A\u66F4\u6539\u3002",
+  backupExportFailed: "\u65E0\u6CD5\u521B\u5EFA\u5907\u4EFD",
+  backupReadFailed: "\u65E0\u6CD5\u8BFB\u53D6\u5168\u90E8\u5F53\u524D\u8BBE\u7F6E\u3002\u8BF7\u91CD\u8BD5\u3002",
+  backupCheckSettings: "\u8BF7\u68C0\u67E5\u5DE5\u4F5C\u533A\u56FE\u6807\u548C\u529F\u80FD\u8BBE\u7F6E\uFF0C\u66FF\u6362\u5DF2\u635F\u574F\u7684\u56FE\u7247\u3002",
+  backupCheckProfile: "\u8BF7\u68C0\u67E5\u6635\u79F0\u548C\u5934\u50CF\u3002\u5982\u679C\u56FE\u7247\u5DF2\u635F\u574F\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002",
+  backupStaleTitle: "\u8BBE\u7F6E\u5DF2\u66F4\u6539",
+  backupStale: "\u8BF7\u91CD\u65B0\u9009\u62E9\u6587\u4EF6\uFF0C\u4E0E\u6700\u65B0\u8BBE\u7F6E\u8FDB\u884C\u6BD4\u8F83\u3002",
+  backupWriteTitle: "\u65E0\u6CD5\u6062\u590D Tinker \u8BBE\u7F6E",
+  backupLocks: "\u6D4F\u89C8\u5668\u65E0\u6CD5\u9501\u5B9A\u8BBE\u7F6E\u4EE5\u8FDB\u884C\u6062\u590D\u3002\u8BF7\u5728\u652F\u6301 Web Locks \u7684\u5B89\u5168\u6D4F\u89C8\u5668\u73AF\u5883\u4E2D\u6253\u5F00 Harness\u3002",
+  backupWriteFailed: "\u65E0\u6CD5\u4FDD\u5B58\u5907\u4EFD\u4E2D\u7684\u6570\u636E\u3002\u8BF7\u68C0\u67E5\u672C\u5730\u5B58\u50A8\u540E\u91CD\u8BD5\u3002",
+  backupRollbackFailed: "\u65E0\u6CD5\u64A4\u9500\u6240\u6709\u66F4\u6539\uFF0C\u90E8\u5206\u8BBE\u7F6E\u53EF\u80FD\u5DF2\u66F4\u6539\u3002\u8BF7\u91CD\u65B0\u52A0\u8F7D\u9875\u9762\u5E76\u68C0\u67E5\u8BBE\u7F6E\u540E\u518D\u8BD5\u3002",
   settingsAppearance: "\u5916\u89C2",
   settingsModelLogos: "AI \u6A21\u578B\u6807\u5FD7",
   settingsChats: "\u4F1A\u8BDD",
@@ -1512,7 +1759,7 @@ var zh = {
   unreadLabel: "\u5DF2\u6807\u8BB0\u4E3A\u7A0D\u540E\u67E5\u770B",
   unreadFailed: "\u65E0\u6CD5\u4FDD\u5B58\u4F1A\u8BDD\u65D7\u6807\u3002",
   unreadRecoveryTitle: "\u4F1A\u8BDD\u65D7\u6807",
-  unreadRecovery: "\u65E0\u6CD5\u8BFB\u53D6\u4F1A\u8BDD\u65D7\u6807\u3002\u91CD\u7F6E\u524D\u8BF7\u5148\u4FDD\u5B58\u526F\u672C\u3002",
+  unreadRecovery: "\u65E0\u6CD5\u8BFB\u53D6\u4F1A\u8BDD\u65D7\u6807\u3002",
   unreadResetConfirm: "\u786E\u5B9A\u53EA\u79FB\u9664\u4F1A\u8BDD\u65D7\u6807\u5417\uFF1F\u5916\u89C2\u8BBE\u7F6E\u548C\u4F1A\u8BDD\u5185\u5BB9\u4E0D\u4F1A\u6539\u53D8\u3002",
   branding: "\u9690\u85CF DeepSeek Harness \u6807\u5FD7",
   brandingDescription: "\u9690\u85CF\u4FA7\u8FB9\u680F\u9876\u90E8\u7684\u6807\u5FD7\uFF0C\u4FDD\u7559\u6240\u6709\u5BFC\u822A\u9879",
@@ -1544,26 +1791,20 @@ var zh = {
   off: "\u5173",
   editWorkspace: "\u5DE5\u4F5C\u533A\u56FE\u6807",
   chooseWorkspace: "\u9009\u62E9\u5DE5\u4F5C\u533A",
-  recoveryTitle: "\u9AD8\u7EA7\u9009\u9879\uFF1A\u6062\u590D\u526F\u672C",
-  recoveryHint: "\u6062\u590D\u526F\u672C\u4E0D\u662F\u5B8C\u6574\u5907\u4EFD\u3002",
-  recoveryScope: "\u526F\u672C\u4EC5\u5305\u542B\u5DE5\u4F5C\u533A\u56FE\u6807\u548C\u4E94\u4E2A\u529F\u80FD\u5F00\u5173\u7684\u72B6\u6001\u3002\u672C\u5730\u6635\u79F0\u3001\u5934\u50CF\u548C\u4F1A\u8BDD\u65D7\u6807\u5355\u72EC\u4FDD\u5B58\uFF0C\u4E0D\u5305\u542B\u5728\u526F\u672C\u4E2D\u3002",
-  recoverySource: "\u526F\u672C\u53EF\u80FD\u5305\u542B\u66F4\u65B0\u524D\u4FDD\u5B58\u7684\u6570\u636E\u3002Tinker \u4E0D\u652F\u6301\u5BFC\u5165\u526F\u672C\u3002",
-  backup: "\u4FDD\u5B58\u6062\u590D\u526F\u672C",
   retry: "\u91CD\u65B0\u8BFB\u53D6\u8BBE\u7F6E",
   resetAll: "\u91CD\u7F6E\u63D2\u4EF6\u8BBE\u7F6E",
-  resetConfirm: "\u786E\u5B9A\u91CD\u7F6E\u5DE5\u4F5C\u533A\u56FE\u6807\u548C\u4E94\u4E2A\u529F\u80FD\u5F00\u5173\u5417\uFF1F\u8BF7\u5148\u4FDD\u5B58\u6062\u590D\u526F\u672C\u3002",
+  resetConfirm: "\u786E\u5B9A\u91CD\u7F6E\u5DE5\u4F5C\u533A\u56FE\u6807\u548C\u4E94\u4E2A\u529F\u80FD\u5F00\u5173\u5417\uFF1F\u6635\u79F0\u3001\u5934\u50CF\u548C\u4F1A\u8BDD\u65D7\u6807\u4E0D\u4F1A\u6539\u53D8\u3002",
   resetFlags: "\u79FB\u9664\u4F1A\u8BDD\u65D7\u6807",
   retryFlags: "\u91CD\u65B0\u8BFB\u53D6\u4F1A\u8BDD\u65D7\u6807",
   flagsLimit: "\u6700\u591A\u53EF\u4FDD\u5B58 1 \u4E07\u4E2A\u4F1A\u8BDD\u65D7\u6807\uFF0C\u603B\u5927\u5C0F\u4E0D\u80FD\u8D85\u8FC7 1 MB\u3002",
   flagsLocks: "\u4F1A\u8BDD\u65D7\u6807\u9700\u8981\u5728\u652F\u6301 Web Locks \u7684\u5B89\u5168\u6D4F\u89C8\u5668\u73AF\u5883\u4E2D\u4F7F\u7528\u3002",
   storageFull: "\u672C\u5730\u5B58\u50A8\u7A7A\u95F4\u4E0D\u8DB3\uFF0C\u8BF7\u91CA\u653E\u7A7A\u95F4\u540E\u91CD\u8BD5\u3002",
-  settingsRead: "\u65E0\u6CD5\u8BFB\u53D6 Tinker \u8BBE\u7F6E\u3002\u91CD\u7F6E\u524D\u8BF7\u5148\u4FDD\u5B58\u6062\u590D\u526F\u672C\u3002",
+  settingsRead: "\u65E0\u6CD5\u8BFB\u53D6 Tinker \u8BBE\u7F6E\u3002",
   settingsWrite: "\u65E0\u6CD5\u4FDD\u5B58 Tinker \u8BBE\u7F6E\u3002\u8BF7\u68C0\u67E5\u6D4F\u89C8\u5668\u5B58\u50A8\u7A7A\u95F4\u540E\u91CD\u8BD5\u3002",
-  backupFailed: "\u65E0\u6CD5\u4FDD\u5B58\u6062\u590D\u526F\u672C\u3002",
   settingsVersion: "\u4E0D\u652F\u6301\u5F53\u524D\u8BBE\u7F6E\u683C\u5F0F\uFF0C\u8BF7\u4F7F\u7528\u517C\u5BB9\u7684 Tinker \u7248\u672C\u3002",
   settingsSize: "\u8BBE\u7F6E\u5927\u5C0F\u8D85\u8FC7 2 MB\uFF0C\u8BF7\u5C1D\u8BD5\u51CF\u5C11\u4F7F\u7528\u7684\u56FE\u7247\u6570\u91CF\u3002",
   migrationFailed: "\u65E0\u6CD5\u8FC1\u79FB\u5DE5\u4F5C\u533A\u56FE\u6807\uFF0C\u539F\u6709\u8BBE\u7F6E\u672A\u53D8\u3002",
-  migrationConflict: "\u5DF2\u6709\u53E6\u4E00\u4EFD\u6062\u590D\u526F\u672C\uFF0C\u539F\u6709\u8BBE\u7F6E\u672A\u53D8\u3002",
+  migrationConflict: "\u5F53\u524D\u8BBE\u7F6E\u4E0E\u5347\u7EA7\u524D\u4FDD\u5B58\u7684\u526F\u672C\u4E0D\u4E00\u81F4\u3002\u539F\u6709\u8BBE\u7F6E\u672A\u66F4\u6539\u3002",
   migrationFull: "\u6CA1\u6709\u8DB3\u591F\u7684\u7A7A\u95F4\u8FC1\u79FB\u5DE5\u4F5C\u533A\u56FE\u6807\uFF0C\u8BF7\u91CA\u653E\u7A7A\u95F4\u540E\u91CD\u8BD5\u3002"
 };
 var dictionaries = { en, ru, zh };
@@ -1574,6 +1815,142 @@ for (const icon of ICONS) {
 // src/appearance-dialog.jsx
 var import_react3 = __toESM(require("react"), 1);
 var import_dsh_client_ui_primitives2 = require("@deepseek-ai/dsh-client-ui-primitives");
+
+// src/unread.js
+var UNREAD_STORAGE_KEY = "dsh-workspace-plus:unread:v1";
+var UNREAD_CHANGE_EVENT = "workspace-plus:unread-change";
+var MAX_FLAGS_BYTES = 1024 * 1024;
+function withSettingsLock(edit) {
+  const locks = globalThis.navigator?.locks;
+  return locks?.request ? locks.request(UNREAD_STORAGE_KEY, async () => edit()) : edit();
+}
+var validId = (id) => typeof id === "string" && id.length > 0 && id.length <= 200 && !["__proto__", "prototype", "constructor"].includes(id);
+var empty = () => ({ version: 1, unread: /* @__PURE__ */ Object.create(null) });
+function flagFailure(t, state, writeKey = state.lastErrorKey) {
+  const summary = state.error ? "unreadRecovery" : "unreadFailed";
+  const key = state.error ? state.errorKey : writeKey;
+  return key && key !== summary ? `${t(summary)} ${t(key)}` : t(summary);
+}
+function validateFlags(value) {
+  if (value?.version !== 1 || !value.unread || typeof value.unread !== "object" || Array.isArray(value.unread))
+    throw new Error("Invalid chat flags");
+  if (Object.keys(value.unread).length > 1e4) throw storageError("flagsLimit", "Too many chat flags");
+  const unread = /* @__PURE__ */ Object.create(null);
+  for (const [id, marked] of Object.entries(value.unread)) {
+    if (!validId(id) || marked !== true) throw new Error("Invalid chat flag");
+    unread[id] = true;
+  }
+  return { version: 1, unread };
+}
+function createUnreadStore(storage, { locks = globalThis.navigator?.locks } = {}) {
+  const store = createStore({ ...empty(), error: null, lastError: null });
+  function read() {
+    const raw = storage.getItem(UNREAD_STORAGE_KEY);
+    if (raw === null) return empty();
+    if (new TextEncoder().encode(raw).length > MAX_FLAGS_BYTES) throw storageError("flagsLimit", "Chat flags exceed 1 MB");
+    return validateFlags(JSON.parse(raw));
+  }
+  function readFailed(reason) {
+    store.set({ ...store.getSnapshot(), error: reason.message, errorKey: storageErrorKey(reason, "unreadRecovery") });
+  }
+  function refresh() {
+    try {
+      store.set({ ...read(), error: null, lastError: null });
+    } catch (reason) {
+      readFailed(reason);
+    }
+  }
+  refresh();
+  let errorSequence = 0;
+  function signal(error = null, errorKey) {
+    if (typeof window !== "undefined" && storage === window.localStorage)
+      window.dispatchEvent(new window.CustomEvent(UNREAD_CHANGE_EVENT, { detail: { source: store, error, errorKey } }));
+  }
+  function reportError(reason, notify = true) {
+    const lastErrorKey = storageErrorKey(reason, "unreadFailed");
+    store.set({ ...store.getSnapshot(), lastError: reason.message, lastErrorKey, errorSequence: ++errorSequence });
+    if (notify) signal(reason.message, lastErrorKey);
+  }
+  async function mutate(operation) {
+    if (!locks?.request) throw storageError("flagsLocks", "Chat flags require Web Locks in a secure browser context.");
+    return locks.request(UNREAD_STORAGE_KEY, async () => {
+      let next;
+      try {
+        next = read();
+      } catch (reason) {
+        readFailed(reason);
+        throw reason;
+      }
+      const changed = operation(next.unread);
+      if (changed) {
+        next = validateFlags(next);
+        const raw = JSON.stringify(next);
+        if (new TextEncoder().encode(raw).length > MAX_FLAGS_BYTES) throw storageError("flagsLimit", "Chat flags exceed 1 MB");
+        storage.setItem(UNREAD_STORAGE_KEY, raw);
+      }
+      store.set({ ...next, error: null, lastError: null });
+      if (changed) signal();
+    });
+  }
+  return {
+    getSnapshot: store.getSnapshot,
+    subscribe: store.subscribe,
+    refresh,
+    publishRestored(next, pending) {
+      store.set({ ...next, error: null, lastError: null }, pending);
+      pending.push(signal);
+    },
+    isUnread(id) {
+      return Object.hasOwn(store.getSnapshot().unread, id);
+    },
+    async markUnread(id) {
+      if (!validId(id)) throw new Error("Invalid session ID");
+      return mutate((unread) => {
+        unread[id] = true;
+        return true;
+      });
+    },
+    acknowledge(id) {
+      return mutate((unread) => {
+        if (!Object.hasOwn(unread, id)) return false;
+        delete unread[id];
+        return true;
+      });
+    },
+    reportError,
+    onChange(event) {
+      if (event.detail?.source === store) return;
+      refresh();
+      if (typeof event.detail?.error === "string") {
+        const key = ["flagsLimit", "flagsLocks", "storageFull"].includes(event.detail.errorKey) ? event.detail.errorKey : "unreadFailed";
+        reportError(storageError(key, event.detail.error), false);
+      }
+    },
+    async resetAll() {
+      if (!locks?.request) throw storageError("flagsLocks", "Chat flags require Web Locks in a secure browser context.");
+      return locks.request(UNREAD_STORAGE_KEY, async () => {
+        storage.removeItem(UNREAD_STORAGE_KEY);
+        store.set({ ...empty(), error: null, lastError: null });
+        signal();
+      });
+    }
+  };
+}
+function observeSessionOpenings(sessions, reminders) {
+  function counts() {
+    return new Map(Object.entries(sessions.list.getSnapshot()?.byId ?? {}).map(([id, row]) => [id, row.retainedBy?.mainView ?? 0]).filter(([, count]) => count > 0));
+  }
+  let previous = counts();
+  function scan() {
+    const next = counts();
+    const opened = [...next].filter(([id, count]) => count > (previous.get(id) ?? 0)).map(([id]) => id);
+    previous = next;
+    for (const id of opened) void reminders.acknowledge(id).catch((reason) => reminders.reportError(reason));
+  }
+  const unsubscribe = sessions.list.subscribe(scan);
+  scan();
+  return unsubscribe;
+}
 
 // src/use-store.js
 var import_react = require("react");
@@ -5617,6 +5994,8 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
   }));
   const appearance = drafts[kind];
   const [error, setError] = (0, import_react3.useState)(""), [loading, setLoading] = (0, import_react3.useState)(false);
+  const [saving, setSaving] = (0, import_react3.useState)(false);
+  const editor = (0, import_react3.useRef)(null);
   const [iconQuery, setIconQuery] = (0, import_react3.useState)(""), [emojiQuery, setEmojiQuery] = (0, import_react3.useState)("");
   const [emojiGroup, setEmojiGroup] = (0, import_react3.useState)("all"), [emojiLimit, setEmojiLimit] = (0, import_react3.useState)(PAGE_SIZE);
   const [categoryOpen, setCategoryOpen] = (0, import_react3.useState)(false), categoryTrigger = (0, import_react3.useRef)(null);
@@ -5653,8 +6032,8 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
     colorBaseline.current = { icon: { ...drafts.icon }, restoring };
     setColorPickerOpen(true);
   }
-  function closeColorPicker(rollback = false) {
-    if (rollback && colorBaseline.current) {
+  function closeColorPicker(rollback2 = false) {
+    if (rollback2 && colorBaseline.current) {
       const baseline = colorBaseline.current;
       setDrafts((previous) => ({ ...previous, icon: baseline.icon }));
       setRestoring(baseline.restoring);
@@ -5778,18 +6157,24 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
   } catch {
     valid = false;
   }
-  const canSave = !loading && valid;
-  function run(fn) {
+  const canSave = !loading && !saving && valid;
+  async function save() {
+    if (!canSave) return;
+    closeColorPicker();
+    closeCategory();
+    setSaving(true);
     try {
-      fn();
-      close();
+      await withSettingsLock(() => {
+        if (!editor.current || ui.getSnapshot().target !== target) return;
+        if (restoring) prefs.resetWorkspace(target.id);
+        else prefs.save(target.id, appearance);
+      });
+      if (editor.current && ui.getSnapshot().target === target) close();
     } catch (reason) {
+      setSaving(false);
       setError(storageErrorKey(reason));
     }
   }
-  const save = () => {
-    if (canSave) run(() => restoring ? prefs.resetWorkspace(target.id) : prefs.save(target.id, appearance));
-  };
   async function upload(files) {
     if (!files?.length) return;
     const generation = ++uploadGeneration.current;
@@ -5845,9 +6230,9 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
           save();
         }
       },
-      footer: /* @__PURE__ */ import_react3.default.createElement(import_react3.default.Fragment, null, /* @__PURE__ */ import_react3.default.createElement(import_dsh_client_ui_primitives2.Button, { className: "wsp-reset-action", variant: "ghost", onClick: restoreDefault }, t("reset")), /* @__PURE__ */ import_react3.default.createElement(import_dsh_client_ui_primitives2.Button, { variant: "outline", onClick: close }, t("cancel")), /* @__PURE__ */ import_react3.default.createElement(import_dsh_client_ui_primitives2.Button, { variant: "primary", disabled: !canSave, onClick: save }, loading ? t("loading") : t("save")))
+      footer: /* @__PURE__ */ import_react3.default.createElement(import_react3.default.Fragment, null, /* @__PURE__ */ import_react3.default.createElement(import_dsh_client_ui_primitives2.Button, { className: "wsp-reset-action", variant: "ghost", disabled: saving, onClick: restoreDefault }, t("reset")), /* @__PURE__ */ import_react3.default.createElement(import_dsh_client_ui_primitives2.Button, { variant: "outline", onClick: close }, t("cancel")), /* @__PURE__ */ import_react3.default.createElement(import_dsh_client_ui_primitives2.Button, { variant: "primary", disabled: !canSave, onClick: save }, loading ? t("loading") : t("save")))
     },
-    /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-appearance-body" }, /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-appearance-context" }, /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-preview-section" }, /* @__PURE__ */ import_react3.default.createElement("span", { id: "wsp-preview-label", className: "wsp-field-label" }, t("previewLabel")), /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-list-preview", role: "group", "aria-labelledby": "wsp-preview-label" }, /* @__PURE__ */ import_react3.default.createElement(Preview, { appearance: restoring ? null : appearance }), /* @__PURE__ */ import_react3.default.createElement("span", { title: workspace?.title }, workspace?.title))), /* @__PURE__ */ import_react3.default.createElement("hr", { className: "wsp-preview-divider" }), /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-kind-section" }, /* @__PURE__ */ import_react3.default.createElement("span", { id: "wsp-kind-label", className: "wsp-field-label" }, t("selectIconType")), /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-kind-tabs", role: "group", "aria-labelledby": "wsp-kind-label" }, ["icon", "emoji", "image"].map((value) => /* @__PURE__ */ import_react3.default.createElement(import_dsh_client_ui_primitives2.Button, { key: value, className: "wsp-kind-choice", size: "sm", "aria-pressed": kind === value, onClick: () => selectKind(value) }, /* @__PURE__ */ import_react3.default.createElement(KindGlyph, { kind: value }), /* @__PURE__ */ import_react3.default.createElement("span", null, t(value))))))), /* @__PURE__ */ import_react3.default.createElement("div", { key: kind, className: "wsp-appearance-editor", onScrollCapture: (event) => {
+    /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-appearance-body", ref: editor, inert: saving }, /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-appearance-context" }, /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-preview-section" }, /* @__PURE__ */ import_react3.default.createElement("span", { id: "wsp-preview-label", className: "wsp-field-label" }, t("previewLabel")), /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-list-preview", role: "group", "aria-labelledby": "wsp-preview-label" }, /* @__PURE__ */ import_react3.default.createElement(Preview, { appearance: restoring ? null : appearance }), /* @__PURE__ */ import_react3.default.createElement("span", { title: workspace?.title }, workspace?.title))), /* @__PURE__ */ import_react3.default.createElement("hr", { className: "wsp-preview-divider" }), /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-kind-section" }, /* @__PURE__ */ import_react3.default.createElement("span", { id: "wsp-kind-label", className: "wsp-field-label" }, t("selectIconType")), /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-kind-tabs", role: "group", "aria-labelledby": "wsp-kind-label" }, ["icon", "emoji", "image"].map((value) => /* @__PURE__ */ import_react3.default.createElement(import_dsh_client_ui_primitives2.Button, { key: value, className: "wsp-kind-choice", size: "sm", "aria-pressed": kind === value, onClick: () => selectKind(value) }, /* @__PURE__ */ import_react3.default.createElement(KindGlyph, { kind: value }), /* @__PURE__ */ import_react3.default.createElement("span", null, t(value))))))), /* @__PURE__ */ import_react3.default.createElement("div", { key: kind, className: "wsp-appearance-editor", onScrollCapture: (event) => {
       if (categoryOpen && event.currentTarget.contains(event.target)) closeCategory(Boolean(document.activeElement?.closest(".wsp-emoji-category-menu")));
     } }, kind === "icon" && /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-mode-panel" }, /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-color-section" }, /* @__PURE__ */ import_react3.default.createElement("span", { className: "wsp-field-label" }, t("selectIconColor")), /* @__PURE__ */ import_react3.default.createElement("div", { className: "wsp-appearance-palette", role: "group", "aria-label": t("selectIconColor") }, PALETTE.map((color) => /* @__PURE__ */ import_react3.default.createElement(
       import_dsh_client_ui_primitives2.Button,
@@ -6020,136 +6405,6 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
       /* @__PURE__ */ import_react3.default.createElement("span", { className: "wsp-help" }, t("imageHint"))
     )), error && /* @__PURE__ */ import_react3.default.createElement("div", { role: "alert", className: "wsp-error" }, t(error))))
   );
-}
-
-// src/unread.js
-var UNREAD_STORAGE_KEY = "dsh-workspace-plus:unread:v1";
-var UNREAD_CHANGE_EVENT = "workspace-plus:unread-change";
-var MAX_BYTES = 1024 * 1024;
-var validId = (id) => typeof id === "string" && id.length > 0 && id.length <= 200 && !["__proto__", "prototype", "constructor"].includes(id);
-var empty = () => ({ version: 1, unread: /* @__PURE__ */ Object.create(null) });
-function flagFailure(t, state, writeKey = state.lastErrorKey) {
-  const summary = state.error ? "unreadRecovery" : "unreadFailed";
-  const key = state.error ? state.errorKey : writeKey;
-  return key && key !== summary ? `${t(summary)} ${t(key)}` : t(summary);
-}
-function validate(value) {
-  if (value?.version !== 1 || !value.unread || typeof value.unread !== "object" || Array.isArray(value.unread))
-    throw new Error("Invalid chat flags");
-  if (Object.keys(value.unread).length > 1e4) throw storageError("flagsLimit", "Too many chat flags");
-  const unread = /* @__PURE__ */ Object.create(null);
-  for (const [id, marked] of Object.entries(value.unread)) {
-    if (!validId(id) || marked !== true) throw new Error("Invalid chat flag");
-    unread[id] = true;
-  }
-  return { version: 1, unread };
-}
-function createUnreadStore(storage, { locks = globalThis.navigator?.locks } = {}) {
-  const store = createStore({ ...empty(), error: null, lastError: null });
-  function read() {
-    const raw = storage.getItem(UNREAD_STORAGE_KEY);
-    if (raw && new TextEncoder().encode(raw).length > MAX_BYTES) throw storageError("flagsLimit", "Chat flags exceed 1 MB");
-    return raw ? validate(JSON.parse(raw)) : empty();
-  }
-  function readFailed(reason) {
-    store.set({ ...store.getSnapshot(), error: reason.message, errorKey: storageErrorKey(reason, "unreadRecovery") });
-  }
-  function refresh() {
-    try {
-      store.set({ ...read(), error: null, lastError: null });
-    } catch (reason) {
-      readFailed(reason);
-    }
-  }
-  refresh();
-  let errorSequence = 0;
-  function signal(error = null, errorKey) {
-    if (typeof window !== "undefined" && storage === window.localStorage)
-      window.dispatchEvent(new window.CustomEvent(UNREAD_CHANGE_EVENT, { detail: { source: store, error, errorKey } }));
-  }
-  function reportError(reason, notify = true) {
-    const lastErrorKey = storageErrorKey(reason, "unreadFailed");
-    store.set({ ...store.getSnapshot(), lastError: reason.message, lastErrorKey, errorSequence: ++errorSequence });
-    if (notify) signal(reason.message, lastErrorKey);
-  }
-  async function mutate(operation) {
-    if (!locks?.request) throw storageError("flagsLocks", "Chat flags require Web Locks in a secure browser context.");
-    return locks.request(UNREAD_STORAGE_KEY, async () => {
-      let next;
-      try {
-        next = read();
-      } catch (reason) {
-        readFailed(reason);
-        throw reason;
-      }
-      const changed = operation(next.unread);
-      if (changed) {
-        next = validate(next);
-        const raw = JSON.stringify(next);
-        if (new TextEncoder().encode(raw).length > MAX_BYTES) throw storageError("flagsLimit", "Chat flags exceed 1 MB");
-        storage.setItem(UNREAD_STORAGE_KEY, raw);
-      }
-      store.set({ ...next, error: null, lastError: null });
-      if (changed) signal();
-    });
-  }
-  return {
-    getSnapshot: store.getSnapshot,
-    subscribe: store.subscribe,
-    refresh,
-    isUnread(id) {
-      return Object.hasOwn(store.getSnapshot().unread, id);
-    },
-    async markUnread(id) {
-      if (!validId(id)) throw new Error("Invalid session ID");
-      return mutate((unread) => {
-        unread[id] = true;
-        return true;
-      });
-    },
-    acknowledge(id) {
-      return mutate((unread) => {
-        if (!Object.hasOwn(unread, id)) return false;
-        delete unread[id];
-        return true;
-      });
-    },
-    reportError,
-    onChange(event) {
-      if (event.detail?.source === store) return;
-      refresh();
-      if (typeof event.detail?.error === "string") {
-        const key = ["flagsLimit", "flagsLocks", "storageFull"].includes(event.detail.errorKey) ? event.detail.errorKey : "unreadFailed";
-        reportError(storageError(key, event.detail.error), false);
-      }
-    },
-    backup() {
-      return storage.getItem(UNREAD_STORAGE_KEY) ?? "{}";
-    },
-    async resetAll() {
-      if (!locks?.request) throw storageError("flagsLocks", "Chat flags require Web Locks in a secure browser context.");
-      return locks.request(UNREAD_STORAGE_KEY, async () => {
-        storage.removeItem(UNREAD_STORAGE_KEY);
-        store.set({ ...empty(), error: null, lastError: null });
-        signal();
-      });
-    }
-  };
-}
-function observeSessionOpenings(sessions, reminders) {
-  function counts() {
-    return new Map(Object.entries(sessions.list.getSnapshot()?.byId ?? {}).map(([id, row]) => [id, row.retainedBy?.mainView ?? 0]).filter(([, count]) => count > 0));
-  }
-  let previous = counts();
-  function scan() {
-    const next = counts();
-    const opened = [...next].filter(([id, count]) => count > (previous.get(id) ?? 0)).map(([id]) => id);
-    previous = next;
-    for (const id of opened) void reminders.acknowledge(id).catch((reason) => reminders.reportError(reason));
-  }
-  const unsubscribe = sessions.list.subscribe(scan);
-  scan();
-  return unsubscribe;
 }
 
 // src/session-actions.jsx
@@ -6418,13 +6673,13 @@ function fail(code) {
   error.code = code;
   throw error;
 }
-function record(value, keys) {
+function record(value, keys2) {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail("profileInvalidData");
   const prototype = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== null) fail("profileInvalidData");
   const own = Reflect.ownKeys(value);
-  if (own.length !== keys.length || own.some((key) => !keys.includes(key))) fail("profileInvalidData");
-  for (const key of keys) if (!Object.hasOwn(value, key) || !Object.hasOwn(Object.getOwnPropertyDescriptor(value, key), "value")) fail("profileInvalidData");
+  if (own.length !== keys2.length || own.some((key) => !keys2.includes(key))) fail("profileInvalidData");
+  for (const key of keys2) if (!Object.hasOwn(value, key) || !Object.hasOwn(Object.getOwnPropertyDescriptor(value, key), "value")) fail("profileInvalidData");
 }
 function nameOf(value) {
   if (value === null) return null;
@@ -6450,24 +6705,36 @@ function draftOf(input) {
   record(input, DRAFT_KEYS);
   return { name: nameOf(input.name), image: imageOf(input.image) };
 }
-function envelopeOf(input) {
+function validateProfile(input) {
   if (input && typeof input === "object") {
-    const version = Object.getOwnPropertyDescriptor(input, "version");
-    if (version && Object.hasOwn(version, "value") && version.value !== 1) fail("profileUnsupportedVersion");
+    const version2 = Object.getOwnPropertyDescriptor(input, "version");
+    if (version2 && Object.hasOwn(version2, "value") && version2.value !== 1) fail("profileUnsupportedVersion");
   }
   record(input, ENVELOPE_KEYS);
   if (input.version !== 1) fail("profileUnsupportedVersion");
   if (typeof input.enabled !== "boolean") fail("profileEnabledInvalid");
   return { version: 1, enabled: input.enabled, name: nameOf(input.name), image: imageOf(input.image) };
 }
+function parseProfile(raw) {
+  if (raw === null) return EMPTY;
+  if (typeof raw !== "string" || raw.length > MAX_IMAGE_LENGTH + 2048) fail("profileInvalidData");
+  let input;
+  try {
+    input = JSON.parse(raw);
+  } catch {
+    fail("profileInvalidData");
+  }
+  return validateProfile(input);
+}
 function createProfilePreferences(storage) {
   const listeners = /* @__PURE__ */ new Set();
   let snapshot = Object.freeze({ ...EMPTY, error: null });
-  function publish(next, error = null) {
+  function publish(next, error = null, pending) {
     const value = { version: next.version, enabled: next.enabled, name: next.name, image: next.image, error };
     if (Object.keys(value).every((key) => value[key] === snapshot[key])) return snapshot;
     snapshot = Object.freeze(value);
-    for (const listener of [...listeners]) {
+    if (pending) pending.push(...listeners);
+    else for (const listener of [...listeners]) {
       try {
         listener();
       } catch {
@@ -6482,15 +6749,7 @@ function createProfilePreferences(storage) {
     } catch {
       fail("profileReadError");
     }
-    if (raw === null) return EMPTY;
-    if (typeof raw !== "string" || raw.length > MAX_IMAGE_LENGTH + 2048) fail("profileInvalidData");
-    let input;
-    try {
-      input = JSON.parse(raw);
-    } catch {
-      fail("profileInvalidData");
-    }
-    return envelopeOf(input);
+    return parseProfile(raw);
   }
   function refresh() {
     try {
@@ -6502,7 +6761,7 @@ function createProfilePreferences(storage) {
   function mutate(change) {
     let next;
     try {
-      next = envelopeOf(change(readLatest()));
+      next = validateProfile(change(readLatest()));
       try {
         storage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(next));
       } catch {
@@ -6535,6 +6794,9 @@ function createProfilePreferences(storage) {
       });
     },
     refresh,
+    publishRestored(next, pending) {
+      publish(next, null, pending);
+    },
     retry: refresh
   };
 }
@@ -6606,15 +6868,18 @@ function ProfileDialog({ prefs, baseline = { name: null, image: null }, t, ancho
       setError(saveError(reason));
     }
   }
-  function save() {
+  async function save() {
     if (!active.current || savingNow.current || uploadingNow.current || !canSave) return;
     savingNow.current = true;
     setSaving(true);
     setError("");
     try {
-      const latest = prefs.refresh();
-      if (latest.error) throw new Error(latest.error);
-      prefs.save({ name: dirty.current.name ? draftName : latest.name, image: dirty.current.image ? draftImage : latest.image });
+      await withSettingsLock(() => {
+        if (!active.current) return;
+        const latest = prefs.refresh();
+        if (latest.error) throw new Error(latest.error);
+        if (active.current && latest.enabled) prefs.save({ name: dirty.current.name ? draftName : latest.name, image: dirty.current.image ? draftImage : latest.image });
+      });
       close();
     } catch (reason) {
       if (active.current) {
@@ -6809,7 +7074,7 @@ var COPY = [
   ["Men\xFA de cuenta", "Configuraci\xF3n", "Comentarios", "Cerrar sesi\xF3n", "Iniciado sesi\xF3n en DeepSeek"],
   ["Menu du compte", "Param\xE8tres", "Commentaires", "Se d\xE9connecter", "Connect\xE9 \xE0 DeepSeek"],
   ["Kontomen\xFC", "Einstellungen", "R\xFCckmeldung", "Abmelden", "Angemeldet bei DeepSeek"],
-  ["\u041C\u0435\u043D\u044E \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438", "\u041E\u0431\u0440\u0430\u0442\u043D\u0430\u044F \u0441\u0432\u044F\u0437\u044C", "\u0412\u044B\u0439\u0442\u0438", "\u0412\u043E\u0448\u0451\u043B \u0432 DeepSeek"],
+  ["\u041C\u0435\u043D\u044E \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430", "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438", "\u041E\u0431\u0440\u0430\u0442\u043D\u0430\u044F \u0441\u0432\u044F\u0437\u044C", "\u0412\u044B\u0439\u0442\u0438", "\u0412\u043E\u0448\u0451\u043B \u0432 DeepSeek", "\u0412\u044B\u043F\u043E\u043B\u043D\u0435\u043D \u0432\u0445\u043E\u0434 \u0432 DeepSeek"],
   ["Menu da conta", "Configura\xE7\xF5es", "Coment\xE1rios", "Sair", "Conectado em DeepSeek"]
 ];
 var ACCOUNT_BUILDS = [
@@ -6876,7 +7141,7 @@ function createProfileAdapter({ document: doc, preferences, translate, onEdit, o
   }
   function baseline(target) {
     const value = text(target.label);
-    return { name: !value || value === target.copy[4] ? null : value, image: target.picture.tagName === "IMG" ? target.picture.getAttribute("src") || null : null };
+    return { name: !value || target.copy.includes(value, 4) ? null : value, image: target.picture.tagName === "IMG" ? target.picture.getAttribute("src") || null : null };
   }
   function restoreHidden(element, previous) {
     if (element.getAttribute("data-wsp-profile-native-hidden") !== owner) return;
@@ -7191,23 +7456,684 @@ function SettingsSectionIcon({ size = 16 }) {
   );
 }
 
+// src/backup-format.js
+var FORMAT = "dsh-tinker-backup";
+var MAX_FILE_BYTES = 5 * 1024 * 1024;
+var PNG = "data:image/png;base64,";
+var byteLength = (text) => new TextEncoder().encode(text).length;
+var BackupError = class extends Error {
+  constructor(key = "backupInvalid") {
+    super(key);
+    this.translationKey = key;
+  }
+};
+function check(condition, key) {
+  if (!condition) throw new BackupError(key);
+}
+function ownField(value, key) {
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
+  check(descriptor?.enumerable && Object.hasOwn(descriptor, "value"));
+  return descriptor.value;
+}
+function fields(value, expected) {
+  check(value && typeof value === "object" && !Array.isArray(value));
+  const proto = Object.getPrototypeOf(value);
+  check(proto === Object.prototype || proto === null);
+  const keys2 = Reflect.ownKeys(value);
+  if (expected) check(keys2.length === expected.length && expected.every((key) => Object.hasOwn(value, key)));
+  for (const key of keys2) {
+    ownField(value, key);
+    if (!expected) check(typeof key === "string" && key.trim() && !/[\p{Cc}\p{Cs}]/u.test(key));
+  }
+  return keys2;
+}
+function settingsOf(value, iconIds) {
+  fields(value, ["version", "features", "appearances"]);
+  fields(value.features, Object.keys(DEFAULT_FEATURES));
+  check(Object.values(value.features).every((enabled) => typeof enabled === "boolean"));
+  for (const id of fields(value.appearances)) {
+    const item = value.appearances[id], kind = ownField(item, "kind");
+    if (kind === "icon") {
+      fields(item, ["kind", "icon", "color"]);
+      check(typeof item.icon === "string" && typeof item.color === "string");
+    } else if (kind === "emoji") {
+      fields(item, ["kind", "emoji"]);
+      check(typeof item.emoji === "string" && item.emoji === item.emoji.trim());
+    } else {
+      fields(item, ["kind", "data"]);
+      check(kind === "image" && typeof item.data === "string");
+      check(item.data.length <= MAX_IMAGE_LENGTH, "backupTooLarge");
+    }
+  }
+  const settings = validateSettings(value, iconIds);
+  check(byteLength(JSON.stringify(settings)) <= MAX_SETTINGS_BYTES, "backupTooLarge");
+  return settings;
+}
+function profileOf(value) {
+  fields(value, ["version", "enabled", "name", "image"]);
+  if (typeof value.image === "string") check(value.image.length <= MAX_IMAGE_LENGTH, "backupTooLarge");
+  const profile = validateProfile(value);
+  check(profile.name === value.name && profile.image === value.image);
+  check(profile.name === null || !/[\p{Cc}\p{Cs}]/u.test(profile.name));
+  return profile;
+}
+function validateBackupFlags(value) {
+  fields(value, ["version", "unread"]);
+  fields(value.unread);
+  let flags;
+  try {
+    flags = validateFlags(value);
+  } catch (reason) {
+    throw new BackupError(reason.translationKey === "flagsLimit" ? "backupTooLarge" : "backupInvalid");
+  }
+  check(byteLength(JSON.stringify(flags)) <= MAX_FLAGS_BYTES, "backupTooLarge");
+  return flags;
+}
+function pngCrc(bytes, start, end) {
+  let crc = -1;
+  for (let i = start; i < end; i++) {
+    crc ^= bytes[i];
+    for (let bit = 0; bit < 8; bit++) crc = crc >>> 1 ^ (crc & 1 ? 3988292384 : 0);
+  }
+  return ~crc >>> 0;
+}
+function pngSize(data) {
+  check(typeof data === "string" && data.length <= MAX_IMAGE_LENGTH && data.startsWith(PNG));
+  const encoded = data.slice(PNG.length), binary = atob(encoded);
+  check(btoa(binary) === encoded);
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0)), view = new DataView(bytes.buffer);
+  check(bytes.length >= 33 && rasterType(bytes) === "image/png" && view.getUint32(8) === 13);
+  const width = view.getUint32(16), height = view.getUint32(20);
+  check(width > 0 && height > 0 && width <= 128 && height <= 128);
+  let hasPixels = false;
+  for (let offset = 8; offset + 12 <= bytes.length; ) {
+    const size = view.getUint32(offset), end = offset + 8 + size;
+    const type = binary.slice(offset + 4, offset + 8);
+    check(end + 4 <= bytes.length && pngCrc(bytes, offset + 4, end) === view.getUint32(end));
+    check(offset === 8 === (type === "IHDR") && /^[a-zA-Z]{4}$/.test(type));
+    check(!["acTL", "fcTL", "fdAT"].includes(type));
+    if (type === "IDAT" && size) hasPixels = true;
+    if (type === "IEND") {
+      check(hasPixels && size === 0 && end + 4 === bytes.length);
+      return { width, height };
+    }
+    offset = end + 4;
+  }
+  throw new BackupError();
+}
+function imagesOf(settings, profile) {
+  const images = /* @__PURE__ */ new Map();
+  let pixels = 0;
+  function add(data, section) {
+    if (images.has(data)) return;
+    try {
+      const { width, height } = pngSize(data);
+      pixels += width * height;
+      check(pixels <= MAX_UPLOAD_PIXELS, "backupTooLarge");
+      images.set(data, { width, height, section });
+    } catch (reason) {
+      throw Object.assign(reason instanceof BackupError ? reason : new BackupError(), { section });
+    }
+  }
+  if (settings) {
+    for (const item of Object.values(settings.appearances)) if (item.kind === "image") add(item.data, "settings");
+  }
+  if (profile && profile.image !== null) add(profile.image, "profile");
+  return images;
+}
+function validateBackupSettings(value, iconIds) {
+  const settings = settingsOf(value, iconIds);
+  imagesOf(settings, null);
+  return settings;
+}
+function validateBackupProfile(value) {
+  const profile = profileOf(value);
+  imagesOf(null, profile);
+  return profile;
+}
+async function validateBackupImages(settings, profile) {
+  for (const [data, { width, height, section }] of imagesOf(settings, profile)) {
+    try {
+      const image = new Image();
+      image.src = data;
+      await image.decode();
+      check(image.naturalWidth === width && image.naturalHeight === height);
+    } catch {
+      throw Object.assign(new BackupError(), { section });
+    }
+  }
+}
+function checkMetadata(version2, time) {
+  check(typeof version2 === "string" && version2.length < 80);
+  const match = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-([\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*))?(?:\+[\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*)?$/.exec(version2);
+  check(match && !match[1]?.split(".").some((id) => /^0\d+$/.test(id)));
+  check(typeof time === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(time));
+  check(new Date(time).toISOString() === (time.length === 20 ? time.slice(0, -1) + ".000Z" : time));
+}
+async function backupOf(value, iconIds, tinkerVersion, exportedAt) {
+  checkMetadata(tinkerVersion, exportedAt);
+  const settings = settingsOf(ownField(value, "settings"), iconIds);
+  const profile = profileOf(ownField(value, "profile"));
+  const flags = validateBackupFlags(ownField(value, "flags"));
+  await validateBackupImages(settings, profile);
+  return { format: FORMAT, formatVersion: 1, tinkerVersion, exportedAt, settings, profile, flags };
+}
+function fieldCount(text) {
+  let count = 0, quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    if (quoted && text[i] === "\\") i++;
+    else if (text[i] === '"') quoted = !quoted;
+    else if (!quoted && text[i] === ":") count++;
+  }
+  return count;
+}
+function parseUniqueJSON(text, parse = JSON.parse) {
+  const value = parse(text);
+  check(fieldCount(text) === fieldCount(JSON.stringify(value)));
+  return value;
+}
+async function parseBackup(file, iconIds) {
+  try {
+    check(Number.isSafeInteger(file.size) && file.size > 0);
+    check(file.size <= MAX_FILE_BYTES, "backupTooLarge");
+    const bytes = await file.arrayBuffer();
+    check(bytes.byteLength === file.size);
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const value = parseUniqueJSON(text);
+    if (value && !Object.hasOwn(value, "format") && [1, 2].includes(value.version) && ["profiles", "appearances", "unread"].some((field) => Object.hasOwn(value, field))) throw new BackupError("backupLegacy");
+    check(value?.format === FORMAT && Number.isSafeInteger(value.formatVersion));
+    check(value.formatVersion === 1, "backupVersion");
+    fields(value, ["format", "formatVersion", "tinkerVersion", "exportedAt", "settings", "profile", "flags"]);
+    return await backupOf(value, iconIds, value.tinkerVersion, value.exportedAt);
+  } catch (reason) {
+    if (reason instanceof BackupError) throw reason;
+    throw new BackupError();
+  }
+}
+async function createBackup(snapshot, iconIds, tinkerVersion, date = /* @__PURE__ */ new Date()) {
+  try {
+    const two = (n) => String(n).padStart(2, "0");
+    const day = `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+    const time = `${two(date.getHours())}-${two(date.getMinutes())}-${two(date.getSeconds())}`;
+    const data = await backupOf(snapshot, iconIds, tinkerVersion, date.toISOString());
+    let text = JSON.stringify(data, null, 2) + "\n";
+    if (byteLength(text) > MAX_FILE_BYTES) text = JSON.stringify(data) + "\n";
+    check(byteLength(text) <= MAX_FILE_BYTES);
+    return { text, name: `tinker-backup-${day}_${time}.json` };
+  } catch {
+    throw new BackupError("backupReadFailed");
+  }
+}
+
+// src/backup-storage.js
+var keys = { settings: STORAGE_KEY, profile: PROFILE_STORAGE_KEY, flags: UNREAD_STORAGE_KEY };
+var stale = () => storageError("backupStale", "Settings changed since the preview");
+var writeFailed = () => storageError("backupWriteFailed", "Could not write or verify the backup");
+function readSection(parse) {
+  try {
+    return parse();
+  } catch {
+    return null;
+  }
+}
+function readSettings(raw, iconIds) {
+  const value = raw === null ? { version: 2, appearances: {} } : parseUniqueJSON(raw);
+  const features = value.features;
+  if (features === void 0 || features && typeof features === "object" && !Array.isArray(features))
+    value.features = { ...DEFAULT_FEATURES, ...features };
+  return validateBackupSettings(value, iconIds);
+}
+function readFlags(raw) {
+  if (raw === null) return { version: 1, unread: /* @__PURE__ */ Object.create(null) };
+  if (new TextEncoder().encode(raw).length > MAX_FLAGS_BYTES) return null;
+  return validateBackupFlags(parseUniqueJSON(raw));
+}
+function rollback(storage, attempted) {
+  for (const { key, before, after } of attempted.reverse()) {
+    try {
+      if (storage.getItem(key) !== after) continue;
+      if (before === null) storage.removeItem(key);
+      else storage.setItem(key, before);
+    } catch {
+    }
+  }
+  try {
+    return attempted.every(({ key, before }) => storage.getItem(key) === before);
+  } catch {
+    return false;
+  }
+}
+function replace(storage, entries) {
+  const attempted = [];
+  try {
+    for (const { key, before } of entries) if (storage.getItem(key) !== before) throw stale();
+    const shrinks = (entry) => entry.after.length < (entry.before?.length ?? 0);
+    for (const entry of entries.sort((a, b) => shrinks(b) - shrinks(a))) {
+      const { key, before, after } = entry;
+      if (before === after) continue;
+      if (storage.getItem(key) !== before) throw stale();
+      attempted.push(entry);
+      storage.setItem(key, after);
+      if (storage.getItem(key) !== after) throw writeFailed();
+    }
+    for (const { key, after } of entries) if (storage.getItem(key) !== after) throw stale();
+  } catch (reason) {
+    if (!rollback(storage, attempted)) throw storageError("backupRollbackFailed", "Could not verify the original settings");
+    if (reason?.name === "QuotaExceededError") throw storageError("storageFull", "Storage quota exceeded");
+    if (reason?.translationKey === "backupStale") throw stale();
+    throw writeFailed();
+  }
+}
+function createBackupStorage({ storage, prefs, profilePrefs, reminders, iconIds, locks = globalThis.navigator?.locks }) {
+  const originals = /* @__PURE__ */ new WeakMap();
+  function capture() {
+    const raw = {};
+    for (const [name, key] of Object.entries(keys)) raw[name] = storage.getItem(key);
+    for (const [name, key] of Object.entries(keys)) if (storage.getItem(key) !== raw[name]) throw stale();
+    const snapshot = {
+      settings: readSection(() => readSettings(raw.settings, iconIds)),
+      profile: readSection(() => validateBackupProfile(raw.profile === null ? parseProfile(null) : parseUniqueJSON(raw.profile, parseProfile))),
+      flags: readSection(() => readFlags(raw.flags))
+    };
+    originals.set(snapshot, raw);
+    return snapshot;
+  }
+  async function restore(snapshot, data, isActive = () => true) {
+    const raw = originals.get(snapshot);
+    if (!raw) throw stale();
+    let next;
+    try {
+      next = {
+        settings: validateBackupSettings(data.settings, iconIds),
+        profile: validateBackupProfile(data.profile),
+        flags: validateBackupFlags(data.flags)
+      };
+    } catch {
+      throw writeFailed();
+    }
+    const entries = Object.entries(keys).map(([name, key]) => ({ key, before: raw[name], after: JSON.stringify(next[name]) }));
+    let acquired = false;
+    try {
+      await locks.request(UNREAD_STORAGE_KEY, async () => {
+        acquired = true;
+        if (!isActive()) throw stale();
+        replace(storage, entries);
+        const pending = [];
+        prefs.publishRestored(next.settings, pending);
+        profilePrefs.publishRestored(next.profile, pending);
+        reminders.publishRestored(next.flags, pending);
+        for (const notify of pending) {
+          try {
+            notify();
+          } catch {
+          }
+        }
+      });
+    } catch (reason) {
+      if (!acquired) throw storageError("backupLocks", "Could not acquire the settings lock");
+      throw reason;
+    }
+  }
+  return { capture, restore };
+}
+
+// src/backup-tab.jsx
+var import_react8 = __toESM(require("react"), 1);
+var import_dsh_client_ui_primitives6 = require("@deepseek-ai/dsh-client-ui-primitives");
+
+// package.json
+var version = "0.4.0";
+
+// src/backup-changes.js
+function backupChanges(current, next, workspaces, sessions) {
+  const groups = { settings: [], icons: [], profile: [], flags: [] };
+  const features = (data) => ({ ...data.settings?.features, profileFeature: data.profile?.enabled });
+  const from = features(current), to = features(next);
+  for (const key of ["workspaces", "profileFeature", "branding", "composer", "sessions", "unread"]) {
+    if (from[key] !== to[key]) groups.settings.push({ key, before: from[key], after: to[key] });
+  }
+  for (const key of ["name", "image"]) {
+    const before = current.profile?.[key], after = next.profile[key];
+    if (before !== after) groups.profile.push({ key, before, after });
+  }
+  const titles = new Map(workspaces.map((item) => [item.workspaceId, item.title]));
+  function compareEntries(group, previous, incoming) {
+    for (const key of /* @__PURE__ */ new Set([...Object.keys(incoming), ...Object.keys(previous ?? {})])) {
+      const before = previous && (Object.hasOwn(previous, key) ? previous[key] : null);
+      const after = Object.hasOwn(incoming, key) ? incoming[key] : null;
+      if (before === after || before && after && group === "icons" && sameIcon(before, after)) continue;
+      const missing = group === "icons" ? !titles.has(key) : !Object.hasOwn(sessions, key);
+      const title = missing ? null : group === "icons" ? titles.get(key) : sessions[key]?.title;
+      groups[group].push({ key, before, after, missing, title: title?.trim() || null });
+    }
+  }
+  compareEntries("icons", current.settings?.appearances, next.settings.appearances);
+  compareEntries("flags", current.flags?.unread, next.flags.unread);
+  const damaged = { icons: !current.settings, profile: !current.profile, flags: !current.flags };
+  const hasMissing = (group) => groups[group].some((row) => row.missing);
+  const savesMissing = (group) => groups[group].some((row) => row.missing && row.after);
+  return {
+    groups,
+    damaged,
+    same: !Object.values(damaged).some(Boolean) && Object.values(groups).every((rows2) => !rows2.length),
+    missing: hasMissing("icons") || hasMissing("flags"),
+    savesMissing: savesMissing("icons") || savesMissing("flags")
+  };
+}
+function sameIcon(a, b) {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === "icon") return a.icon === b.icon && a.color === b.color;
+  return a.kind === "emoji" ? a.emoji === b.emoji : a.data === b.data;
+}
+
+// src/backup-review.jsx
+var import_react7 = __toESM(require("react"), 1);
+var import_dsh_client_ui_primitives5 = require("@deepseek-ai/dsh-client-ui-primitives");
+var paths = {
+  save: "M4 3h12l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM7 3v6h9V3M7 21v-8h10v8",
+  open: "M2 19V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v2M2 19l3-9h17l-3 10H3z",
+  file: "M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4",
+  settings: "M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0m7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0",
+  icons: "M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
+  profile: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M5 21v-2a7 5 0 0 1 14 0v2",
+  flags: "M5 21V4q4-2 7 0t7 0v10q-4 2-7 0t-7 0",
+  check: "m4 12 5 5L20 6",
+  close: "M6 6l12 12M6 18 18 6",
+  info: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v5m0-9v.4"
+};
+function BackupIcon({ name }) {
+  return /* @__PURE__ */ import_react7.default.createElement("svg", { className: "wsp-backup-symbol", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.7", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ import_react7.default.createElement("path", { d: paths[name] }));
+}
+var groupNames = { settings: "backupSettings", icons: "backupIcons", profile: "backupProfile", flags: "unreadRecoveryTitle" };
+function subject(group, row, t, defaultName) {
+  const { key, title } = row;
+  if (group === "settings") return t({ composer: "backupComposer", sessions: "backupSessions" }[key] ?? key);
+  if (group === "profile") return t(key === "name" ? "backupName" : "backupPicture");
+  if (row.missing) return /* @__PURE__ */ import_react7.default.createElement(import_react7.default.Fragment, null, t(group === "icons" ? "backupMissingWorkspace" : "backupMissingChat"), /* @__PURE__ */ import_react7.default.createElement("small", null, /* @__PURE__ */ import_react7.default.createElement("bdi", null, "ID: ", key)));
+  return /* @__PURE__ */ import_react7.default.createElement("bdi", null, group === "icons" && title === "default-workspace" ? defaultName() : title || `ID: ${key}`);
+}
+function valueFor(group, key, value, t) {
+  if (value === void 0) return t("backupUnknown");
+  if (group === "settings") return /* @__PURE__ */ import_react7.default.createElement("span", { className: "wsp-backup-switch" + (value ? " is-on" : "") }, t(value ? "backupOn" : "backupOff"));
+  if (group === "flags") return value ? /* @__PURE__ */ import_react7.default.createElement(import_react7.default.Fragment, null, /* @__PURE__ */ import_react7.default.createElement(BackupIcon, { name: "flags" }), t("backupFlag")) : t("backupNoFlag");
+  if (group === "profile") {
+    if (key === "name") return /* @__PURE__ */ import_react7.default.createElement("bdi", null, value || t("backupAccountName"));
+    return value ? /* @__PURE__ */ import_react7.default.createElement("img", { className: "wsp-backup-avatar", src: value, alt: t("backupCustomPicture") }) : /* @__PURE__ */ import_react7.default.createElement(import_react7.default.Fragment, null, /* @__PURE__ */ import_react7.default.createElement(BackupIcon, { name: "profile" }), t("backupAccountPicture"));
+  }
+  if (!value) return /* @__PURE__ */ import_react7.default.createElement("span", { className: "wsp-backup-default", title: t("backupDefault") }, /* @__PURE__ */ import_react7.default.createElement(BackupIcon, { name: "icons" }), /* @__PURE__ */ import_react7.default.createElement("span", null, t("backupDefault")));
+  if (value.kind === "emoji") return /* @__PURE__ */ import_react7.default.createElement("span", { className: "wsp-backup-emoji" }, value.emoji);
+  if (value.kind === "image") return /* @__PURE__ */ import_react7.default.createElement("img", { src: value.data, alt: t("backupCustomIcon") });
+  const label = `${t("icon." + value.icon)} ${value.color}`;
+  return /* @__PURE__ */ import_react7.default.createElement("span", { role: "img", title: label, "aria-label": label, style: { color: value.color }, dangerouslySetInnerHTML: { __html: iconSVG(value.icon) } });
+}
+function ChangeGroup({ group, rows: rows2, damaged, t, defaultName }) {
+  const [limit, setLimit] = (0, import_react7.useState)(6);
+  return /* @__PURE__ */ import_react7.default.createElement("tbody", null, /* @__PURE__ */ import_react7.default.createElement("tr", { className: "wsp-backup-group" }, /* @__PURE__ */ import_react7.default.createElement("th", { scope: "rowgroup", colSpan: 3 }, /* @__PURE__ */ import_react7.default.createElement("div", null, /* @__PURE__ */ import_react7.default.createElement(BackupIcon, { name: group }), t(groupNames[group]), !rows2.length && /* @__PURE__ */ import_react7.default.createElement("span", null, t(damaged ? "backupUnknown" : "backupUnchanged"))))), rows2.slice(0, limit).map((row) => /* @__PURE__ */ import_react7.default.createElement("tr", { key: row.key, className: "wsp-backup-change" }, /* @__PURE__ */ import_react7.default.createElement("th", { scope: "row" }, subject(group, row, t, defaultName)), /* @__PURE__ */ import_react7.default.createElement("td", null, row.missing && row.before === null ? t("backupAbsent") : valueFor(group, row.key, row.before, t)), /* @__PURE__ */ import_react7.default.createElement("td", null, row.missing && !row.after ? t("backupRemoved") : valueFor(group, row.key, row.after, t), row.missing && row.after && /* @__PURE__ */ import_react7.default.createElement("small", null, t("backupLater"))))), limit < rows2.length && /* @__PURE__ */ import_react7.default.createElement("tr", null, /* @__PURE__ */ import_react7.default.createElement("td", { colSpan: 3 }, /* @__PURE__ */ import_react7.default.createElement("button", { type: "button", className: "wsp-backup-link", onClick: () => setLimit(limit + 20) }, t("showMore"), " (", rows2.length - limit, ")"))));
+}
+function ChangeTable({ changes, t, defaultName }) {
+  const list = (0, import_react7.useRef)(null), [direction, setDirection] = (0, import_react7.useState)(null);
+  (0, import_react7.useLayoutEffect)(() => {
+    const el = list.current;
+    function update() {
+      const overflow = el.scrollHeight - el.clientHeight;
+      setDirection(overflow <= 1 ? null : el.scrollTop >= overflow - 2 ? "up" : "down");
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    observer.observe(el.firstElementChild);
+    el.addEventListener("scroll", update);
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", update);
+    };
+  }, []);
+  return /* @__PURE__ */ import_react7.default.createElement(import_react7.default.Fragment, null, /* @__PURE__ */ import_react7.default.createElement("div", { ref: list, className: "wsp-backup-list", tabIndex: 0, role: "region", "aria-label": t("backupChanges") }, /* @__PURE__ */ import_react7.default.createElement("div", null, Object.values(changes.damaged).some(Boolean) && /* @__PURE__ */ import_react7.default.createElement("aside", { role: "alert" }, /* @__PURE__ */ import_react7.default.createElement("strong", null, t("backupDamaged")), /* @__PURE__ */ import_react7.default.createElement("p", null, t("backupDamagedHint"))), changes.missing && /* @__PURE__ */ import_react7.default.createElement("aside", null, /* @__PURE__ */ import_react7.default.createElement("strong", null, t("backupMissing")), /* @__PURE__ */ import_react7.default.createElement("p", null, t("backupMissingHint"))), /* @__PURE__ */ import_react7.default.createElement("table", { className: "wsp-backup-table" }, /* @__PURE__ */ import_react7.default.createElement("thead", null, /* @__PURE__ */ import_react7.default.createElement("tr", null, /* @__PURE__ */ import_react7.default.createElement("th", { scope: "col" }, t("backupChanges")), /* @__PURE__ */ import_react7.default.createElement("th", { scope: "col" }, t("backupNow")), /* @__PURE__ */ import_react7.default.createElement("th", { scope: "col" }, /* @__PURE__ */ import_react7.default.createElement("span", null, t("backupAfter")), /* @__PURE__ */ import_react7.default.createElement("span", null, t("backupShortAfter"))))), Object.entries(changes.groups).map(([group, rows2]) => /* @__PURE__ */ import_react7.default.createElement(ChangeGroup, { key: group, ...{ group, rows: rows2, t, defaultName }, damaged: changes.damaged[group] }))))), direction && /* @__PURE__ */ import_react7.default.createElement("button", { type: "button", className: "wsp-backup-link", onClick: () => {
+    const el = list.current;
+    el.scrollTop = direction === "up" ? 0 : el.scrollTop + Math.max(50, el.clientHeight - 36);
+  } }, t(direction === "up" ? "backupTop" : "backupNext"), " ", direction === "up" ? "\u2191" : "\u2193"));
+}
+function BackupReview({ review, t, defaultName, close, restore, busy }) {
+  const { data, name, changes } = review;
+  const lang = t("language");
+  const date = new Intl.DateTimeFormat(lang, { dateStyle: "long", timeStyle: "short" }).format(new Date(data.exportedAt));
+  return /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Modal, { open: true, headless: true, title: t("backupReview"), onClose: close, className: "wsp-backup-review" }, /* @__PURE__ */ import_react7.default.createElement("header", null, /* @__PURE__ */ import_react7.default.createElement("h2", { "data-modal-autofocus": true, tabIndex: -1, onKeyDown: (event) => {
+    if (event.key === "Tab" && event.shiftKey) {
+      event.preventDefault();
+      event.currentTarget.closest("[role=dialog]").querySelector("footer button:last-child")?.focus();
+    }
+  } }, t("backupReview")), /* @__PURE__ */ import_react7.default.createElement("button", { type: "button", "aria-label": t("close"), disabled: busy, onClick: close }, /* @__PURE__ */ import_react7.default.createElement(BackupIcon, { name: "close" }))), /* @__PURE__ */ import_react7.default.createElement("div", { className: "wsp-settings-card wsp-backup-source" }, /* @__PURE__ */ import_react7.default.createElement(BackupIcon, { name: "file" }), /* @__PURE__ */ import_react7.default.createElement("div", null, /* @__PURE__ */ import_react7.default.createElement("strong", null, t("backupFrom"), lang === "zh" ? "" : " ", date), /* @__PURE__ */ import_react7.default.createElement("div", null, /* @__PURE__ */ import_react7.default.createElement("bdi", null, name), /* @__PURE__ */ import_react7.default.createElement("span", null, "Tinker ", data.tinkerVersion)))), /* @__PURE__ */ import_react7.default.createElement(ChangeTable, { changes, t, defaultName }), /* @__PURE__ */ import_react7.default.createElement("footer", null, /* @__PURE__ */ import_react7.default.createElement("p", null, t("backupReplace")), /* @__PURE__ */ import_react7.default.createElement("div", null, /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { variant: "outline", disabled: busy, onClick: close }, t("cancel")), /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { variant: "primary", disabled: busy, onClick: restore }, busy ? t("loading") : t("backupApply")))));
+}
+function BackupResult({ result, close, t }) {
+  const ok = result.title === "backupDoneTitle" || result.title === "backupSameTitle";
+  return /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Modal, { open: true, headless: true, title: t(result.title), className: "wsp-backup-result", onClose: (event) => {
+    if (event?.type !== "click") close();
+  } }, /* @__PURE__ */ import_react7.default.createElement("div", { className: ok ? "wsp-backup-ok" : "wsp-backup-problem" }, /* @__PURE__ */ import_react7.default.createElement(BackupIcon, { name: ok ? "check" : "info" })), /* @__PURE__ */ import_react7.default.createElement("h2", null, t(result.title)), /* @__PURE__ */ import_react7.default.createElement("p", null, t(result.body)), /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { variant: "primary", "data-modal-autofocus": true, onClick: close }, t("close")));
+}
+
+// src/backup-tab.jsx
+function download(text, name) {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1e3);
+  }
+}
+function BackupCard({ icon, title, hint, label, onClick, disabled, buttonRef }) {
+  return /* @__PURE__ */ import_react8.default.createElement("section", { className: "wsp-settings-card wsp-backup-card" }, /* @__PURE__ */ import_react8.default.createElement(BackupIcon, { name: icon }), /* @__PURE__ */ import_react8.default.createElement("div", null, /* @__PURE__ */ import_react8.default.createElement("h3", null, title), /* @__PURE__ */ import_react8.default.createElement("p", { className: "wsp-settings-feature-description" }, hint)), /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { ref: buttonRef, variant: "outline", disabled, onClick }, label));
+}
+function StorageErrors({ prefs, profilePrefs, reminders, state, profileState, unreadState, safe, t, tabsId, damaged }) {
+  const flagError = unreadState.error || unreadState.lastError;
+  return /* @__PURE__ */ import_react8.default.createElement(import_react8.default.Fragment, null, (state.error || damaged.settings === state) && /* @__PURE__ */ import_react8.default.createElement("section", { className: "wsp-settings-recovery" }, /* @__PURE__ */ import_react8.default.createElement("h3", null, t("backupSettings")), state.error ? /* @__PURE__ */ import_react8.default.createElement("div", { className: "wsp-row" }, /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", onClick: () => safe(() => withSettingsLock(() => prefs.retry())) }, t("retry")), /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", onClick: () => safe(() => {
+    if (window.confirm(t("resetConfirm"))) return withSettingsLock(() => prefs.resetAll());
+  }) }, t("resetAll"))) : /* @__PURE__ */ import_react8.default.createElement("p", { role: "alert", className: "wsp-error" }, t("backupCheckSettings"))), (profileState.error || damaged.profile === profileState) && /* @__PURE__ */ import_react8.default.createElement("section", { className: "wsp-settings-recovery" }, /* @__PURE__ */ import_react8.default.createElement("h3", null, t("profileFeature")), /* @__PURE__ */ import_react8.default.createElement("p", { role: "alert", className: "wsp-error" }, t(profileState.error || "backupCheckProfile")), /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", onClick: () => safe(() => profilePrefs.retry()) }, t("retry"))), (flagError || damaged.flags === unreadState) && /* @__PURE__ */ import_react8.default.createElement("section", { className: "wsp-settings-unread-recovery", "aria-labelledby": `${tabsId}-unread-recovery-title` }, /* @__PURE__ */ import_react8.default.createElement("h3", { id: `${tabsId}-unread-recovery-title` }, t("unreadRecoveryTitle")), !flagError && /* @__PURE__ */ import_react8.default.createElement("p", { role: "alert", className: "wsp-error" }, t("unreadRecovery")), /* @__PURE__ */ import_react8.default.createElement("div", { className: "wsp-row" }, /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", onClick: () => safe(() => reminders.refresh()) }, t("retryFlags")), /* @__PURE__ */ import_react8.default.createElement(import_dsh_client_ui_primitives6.Button, { size: "sm", onClick: () => safe(() => {
+    if (window.confirm(t("unreadResetConfirm"))) return reminders.resetAll();
+  }, "unreadFailed") }, t("resetFlags")))));
+}
+function BackupTab({ backups, directories, t, onRestored, ...stores }) {
+  const picker = (0, import_react8.useRef)(null), choose = (0, import_react8.useRef)(null), save = (0, import_react8.useRef)(null), anchor = (0, import_react8.useRef)(null);
+  const active = (0, import_react8.useRef)(false), pending = (0, import_react8.useRef)(false);
+  const [busy, setBusy] = (0, import_react8.useState)(false), [dialog, setDialog] = (0, import_react8.useState)(null);
+  const [damaged, setDamaged] = (0, import_react8.useState)({});
+  (0, import_react8.useLayoutEffect)(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  function close() {
+    if (pending.current) return;
+    setDialog(null);
+    queueMicrotask(() => {
+      if (active.current) anchor.current?.focus({ preventScroll: true });
+    });
+  }
+  async function run(operation, fallbackTitle, fallbackBody) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    try {
+      await operation();
+    } catch (error) {
+      if (!active.current) return;
+      const body = error?.translationKey ?? fallbackBody;
+      const title = ["backupVersion", "backupLegacy", "backupStale"].includes(body) ? body + "Title" : fallbackTitle;
+      setDialog({ title, body });
+    } finally {
+      pending.current = false;
+      if (active.current) setBusy(false);
+    }
+  }
+  async function currentValues(snapshot) {
+    const current = { settings: snapshot.settings, profile: snapshot.profile, flags: snapshot.flags };
+    try {
+      await validateBackupImages(current.settings, null);
+    } catch {
+      current.settings = null;
+    }
+    try {
+      await validateBackupImages(null, current.profile);
+    } catch {
+      current.profile = null;
+    }
+    if (active.current) setDamaged({
+      settings: !current.settings && stores.state,
+      profile: !current.profile && stores.profileState,
+      flags: !current.flags && stores.unreadState
+    });
+    return current;
+  }
+  function exportFile() {
+    anchor.current = save.current;
+    return run(async () => {
+      let snapshot;
+      try {
+        snapshot = await withSettingsLock(backups.capture);
+      } catch {
+        setDialog({ title: "backupExportFailed", body: "backupReadFailed" });
+        return;
+      }
+      let file;
+      try {
+        file = await createBackup(snapshot, ICON_IDS, version);
+      } catch (error) {
+        await currentValues(snapshot);
+        throw error;
+      }
+      if (active.current) {
+        setDamaged({});
+        download(file.text, file.name);
+      }
+    }, "backupExportFailed", "backupReadFailed");
+  }
+  function openFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    anchor.current = choose.current;
+    return run(async () => {
+      const data = await parseBackup(file, ICON_IDS);
+      if (!active.current) return;
+      if (!navigator.locks?.request) {
+        setDialog({ title: "backupWriteTitle", body: "backupLocks" });
+        return;
+      }
+      let snapshot;
+      try {
+        snapshot = await withSettingsLock(backups.capture);
+      } catch (error) {
+        if (error?.translationKey === "backupStale") throw error;
+        setDialog({ title: "backupWriteTitle", body: error?.name === "SecurityError" ? "backupLocks" : "backupReadFailed" });
+        return;
+      }
+      const current = await currentValues(snapshot);
+      if (!active.current) return;
+      const changes = backupChanges(current, data, directories.workspaces.getSnapshot()?.items ?? [], directories.sessions.getSnapshot()?.byId ?? {});
+      setDialog(changes.same ? { title: "backupSameTitle", body: "backupSame" } : { data, name: file.name, snapshot, changes });
+    }, "backupInvalidTitle", "backupInvalid");
+  }
+  function restore() {
+    return run(async () => {
+      await backups.restore(dialog.snapshot, dialog.data, () => active.current);
+      if (!active.current) return;
+      onRestored();
+      setDamaged({});
+      setDialog({ title: "backupDoneTitle", body: dialog.changes.savesMissing ? "backupSavedMissing" : "backupDone" });
+    }, "backupWriteTitle", "backupWriteFailed");
+  }
+  return /* @__PURE__ */ import_react8.default.createElement("div", { className: "wsp-backup" }, /* @__PURE__ */ import_react8.default.createElement(BackupCard, { buttonRef: save, icon: "save", title: t("backupCreate"), hint: t("backupCreateHint"), label: t("backupDownload"), onClick: exportFile, disabled: busy }), /* @__PURE__ */ import_react8.default.createElement(BackupCard, { buttonRef: choose, icon: "open", title: t("backupOpen"), hint: t("backupOpenHint"), label: t("backupChoose"), onClick: () => picker.current?.click(), disabled: busy }), /* @__PURE__ */ import_react8.default.createElement("input", { hidden: true, ref: picker, type: "file", accept: ".json,application/json", "aria-label": t("backupChoose"), onChange: openFile }), busy && !dialog && /* @__PURE__ */ import_react8.default.createElement("progress", { "aria-label": t("loading") }), /* @__PURE__ */ import_react8.default.createElement(StorageErrors, { ...stores, t, damaged }), dialog && (dialog.changes ? /* @__PURE__ */ import_react8.default.createElement(BackupReview, { review: dialog, t, defaultName: directories.defaultName, close, restore, busy }) : /* @__PURE__ */ import_react8.default.createElement(BackupResult, { result: dialog, t, close })));
+}
+
+// src/backup-styles.js
+var BACKUP_CSS = `
+.wsp-backup{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;container-type:inline-size}
+.wsp-backup-symbol{width:16px;height:16px;flex:none;vertical-align:middle}
+.wsp-backup-card{display:grid;grid-template-columns:20px minmax(0,1fr) 135px;align-items:center;gap:12px;padding:14px}
+.wsp-backup-card>.wsp-backup-symbol{width:18px;height:18px}
+.wsp-backup-card h3{margin:0;font-size:12px;font-weight:600;line-height:17px}
+.wsp-backup-card p{margin:2px 0 0}
+.wsp-backup-card>button{width:100%;min-height:30px;font-size:12px}
+.wsp-backup>progress{width:100%;height:4px}
+@container (max-width:430px){.wsp-backup-card{grid-template-columns:18px minmax(0,1fr);align-items:start;gap:9px;padding:12px}.wsp-backup-card>button{grid-column:2;width:fit-content;max-width:100%;white-space:normal;height:auto}}
+/* Stay inside the native Modal's inset even if its own stylesheet loads last. */
+.wsp-backup-review[role=dialog],.wsp-backup-result[role=dialog]{box-sizing:border-box;max-height:100%;width:min(600px,100%);gap:0;padding:14px 18px 16px;font:inherit;font-size:12px;line-height:17px;color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l2);overflow:auto;overflow-wrap:anywhere;--wsp-muted:var(--dsw-alias-label-secondary);--wsp-line:var(--dsw-alias-border-l1);--wsp-accent:var(--dsw-alias-state-success-primary)}
+.wsp-backup-review h2,.wsp-backup-result h2{margin:0;font-size:16px;line-height:22px;font-weight:600;outline:none}
+.wsp-backup-review p,.wsp-backup-result p{margin:0;color:var(--wsp-muted)}
+.wsp-backup-review>header{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:none}
+.wsp-backup-review>header>button,.wsp-backup-link{color:var(--wsp-muted);background:transparent;cursor:pointer;border:none;font:inherit}
+.wsp-backup-review>header>button{width:26px;height:26px;padding:0;flex:none;border-radius:6px}
+.wsp-backup-review>header>button:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.wsp-backup-source{display:flex;align-items:safe center;gap:11px;margin:10px 0 12px;padding:10px 12px;flex:none;max-height:24dvh;overflow:auto;box-sizing:border-box}
+.wsp-backup-source>.wsp-backup-symbol{width:20px;height:20px;color:var(--wsp-muted)}
+.wsp-backup-source>div,.wsp-backup-source bdi{min-width:0}
+.wsp-backup-source strong{font-size:13px;font-weight:600;line-height:18px}
+.wsp-backup-source>div>div{display:flex;align-items:baseline;color:var(--wsp-muted);margin-top:2px;line-height:16px}
+.wsp-backup-source span{flex:none;max-width:45%;margin-left:10px;padding-left:10px;border-left:1px solid var(--dsw-alias-border-l2);line-height:13px}
+.wsp-backup-list{min-height:0;overflow:auto;overscroll-behavior:contain;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,10px)}
+.wsp-backup-list:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.wsp-backup-list aside{padding:10px 13px;border-bottom:1px solid var(--wsp-line)}
+.wsp-backup-list aside strong{color:var(--dsw-alias-state-warn-primary)}
+.wsp-backup-table{--guide:21px;--indent:39px;--branch:color-mix(in srgb,currentColor 35%,transparent);width:100%;table-layout:fixed;border-spacing:0;border-collapse:separate;color:inherit;text-align:left;font:inherit;background:color-mix(in srgb,currentColor 2%,transparent)}
+.wsp-backup-table th,.wsp-backup-table td{padding:5px 13px;text-align:left;vertical-align:middle;line-height:18px;font-weight:400;overflow-wrap:anywhere}
+.wsp-backup-table thead th{padding-block:7px;position:sticky;top:0;z-index:1;font-size:11px;font-weight:500;background:var(--dsw-alias-bg-layer-2)}
+.wsp-backup-table thead th:first-child{width:46%;box-sizing:border-box}
+.wsp-backup-table thead span:last-child{display:none}
+.wsp-backup-group th{padding-block:7px;font-size:13px;font-weight:650;border-top:1px solid var(--wsp-line);background:color-mix(in srgb,currentColor 10%,transparent)}
+.wsp-backup-group:only-child th{font-weight:550;background:color-mix(in srgb,currentColor 4%,transparent)}
+.wsp-backup-group th>div{display:flex;align-items:center;gap:10px}
+.wsp-backup-group th span{margin-left:auto;font-size:12px;font-weight:400;color:var(--wsp-muted);text-align:right}
+.wsp-backup-change th{position:relative;padding-left:var(--indent)}
+.wsp-backup-change th::before,.wsp-backup-change th::after{content:'';position:absolute;left:var(--guide);pointer-events:none}
+.wsp-backup-change th::before{top:-1px;height:calc(50% + 1px);width:calc(var(--indent) - var(--guide) - 7px);border:solid var(--branch);border-width:0 0 1px 1px;border-bottom-left-radius:4px}
+.wsp-backup-change:not(:last-child) th::after{top:calc(50% - 4px);bottom:-1px;border-left:1px solid var(--branch)}
+.wsp-backup-change+.wsp-backup-change th{background:linear-gradient(var(--wsp-line),var(--wsp-line)) var(--indent) top/calc(100% - var(--indent)) 1px no-repeat}
+.wsp-backup-change+.wsp-backup-change td{border-top:1px solid var(--wsp-line)}
+.wsp-backup-change td:first-of-type,.wsp-backup-table small{color:var(--wsp-muted)}
+.wsp-backup-table small{display:block;font-size:11px;line-height:14px;font-weight:400}
+.wsp-backup-change td:last-child{font-weight:600;background:color-mix(in srgb,currentColor 2%,transparent)}
+.wsp-backup-change td .wsp-backup-symbol{margin-right:5px;vertical-align:-3px}
+.wsp-backup-change td svg:not(.wsp-backup-symbol),.wsp-backup-change td img{width:18px;height:18px;vertical-align:middle;border-radius:4px;object-fit:contain}
+.wsp-backup-change td img.wsp-backup-avatar{border-radius:50%}
+.wsp-backup-emoji{font-size:16px;vertical-align:middle}
+.wsp-backup-switch::before{content:'';display:inline-block;width:6px;height:6px;margin-right:5px;vertical-align:2px;background:var(--wsp-muted);border-radius:50%}
+.wsp-backup-switch.is-on::before{background:var(--wsp-accent)}
+.wsp-backup-link{align-self:center;flex:none;padding:4px 8px 0;font-size:11px;color:var(--dsw-alias-brand-primary,var(--wsp-muted))}
+.wsp-backup-link:hover{text-decoration:underline}
+.wsp-backup-review>footer{padding-top:12px;flex:none}
+.wsp-backup-review>footer>div{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
+.wsp-backup-review>footer button,.wsp-backup-result[role=dialog]>button{min-height:30px;height:auto;font-size:12px;white-space:normal;max-width:100%}
+.wsp-backup-result[role=dialog]{width:min(500px,100%);align-items:center;text-align:center;padding:26px 20px;gap:10px}
+.wsp-backup-result[role=dialog]>*{flex:none}
+.wsp-backup-result p{max-width:380px;font-size:13px;line-height:19px}
+.wsp-backup-result[role=dialog]>button{min-width:110px;margin-top:8px}
+.wsp-backup-result>div{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;color:var(--wsp-accent);background:color-mix(in srgb,currentColor 15%,transparent)}
+.wsp-backup-result>.wsp-backup-problem{color:var(--dsw-alias-state-error-primary)}
+.wsp-backup-result svg{width:24px;height:24px;stroke-width:2.2}
+@media(max-height:760px){.wsp-backup-group th{padding-block:5px}.wsp-backup-source{padding-block:7px;margin:6px 0 9px}}
+@media(max-width:580px){
+  .wsp-backup-review[role=dialog]{padding:10px}
+  .wsp-backup-source{align-items:flex-start;gap:7px;padding:8px}.wsp-backup-source>div>div{display:block}.wsp-backup-source span{display:block;max-width:none;margin:3px 0 0;padding:0;border:0}
+  .wsp-backup-table{--guide:14px;--indent:28px}.wsp-backup-table th,.wsp-backup-table td{padding-inline:6px;font-size:11px;line-height:16px}
+  .wsp-backup-table .wsp-backup-change th{padding-left:var(--indent)}.wsp-backup-group th>div{gap:6px}.wsp-backup-group th,.wsp-backup-group th span{font-size:12px}
+  .wsp-backup-table thead span:first-child{display:none}.wsp-backup-table thead span:last-child{display:inline}
+  .wsp-backup-change td>.wsp-backup-symbol{display:none}
+  .wsp-backup-default span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@media(max-height:460px){.wsp-backup-review[role=dialog]{display:block}.wsp-backup-review .wsp-backup-list{overflow:visible}.wsp-backup-review .wsp-backup-source{max-height:none}}
+`;
+
 // src/client.jsx
 var inject = ["slots", "locale", "sessions", "workspaces", "modelDirectories", "remote", "remote.session"];
 var NS = "workspacePlus";
-function download(text, name) {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1e3);
-}
 function SettingsFeature({ label, description, checked, onChange, disabled = false }) {
-  return /* @__PURE__ */ import_react7.default.createElement("div", { className: "wsp-settings-feature" }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "wsp-settings-feature-copy" }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "wsp-settings-feature-label" }, label), /* @__PURE__ */ import_react7.default.createElement("div", { className: "wsp-settings-feature-description" }, description)), /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Switch, { label, checked, onChange, disabled }));
+  return /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-feature" }, /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-feature-copy" }, /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-feature-label" }, label), /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-feature-description" }, description)), /* @__PURE__ */ import_react9.default.createElement(import_dsh_client_ui_primitives7.Switch, { label, checked, onChange, disabled }));
 }
-function Settings({ prefs, profilePrefs, reminders, t }) {
-  const state = useStore(prefs), profileState = useStore(profilePrefs), unreadState = useStore(reminders), [error, setError] = (0, import_react7.useState)("");
-  const [activeTab, setActiveTab] = (0, import_react7.useState)("features"), tabsId = (0, import_react7.useId)(), tabRefs = (0, import_react7.useRef)([]);
+function Settings({ prefs, profilePrefs, reminders, backups, directories, t }) {
+  const state = useStore(prefs), profileState = useStore(profilePrefs), unreadState = useStore(reminders), [error, setError] = (0, import_react9.useState)("");
+  const [activeTab, setActiveTab] = (0, import_react9.useState)("features"), tabsId = (0, import_react9.useId)(), tabRefs = (0, import_react9.useRef)([]);
   const tabs = ["features", "recovery"];
   function onTabKeyDown(event, index2) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing || event.nativeEvent?.isComposing) return;
@@ -7237,11 +8163,11 @@ function Settings({ prefs, profilePrefs, reminders, t }) {
       await fn();
       setError("");
     } catch (e) {
-      setError(String(e.code ?? "").startsWith("profile") ? e.code : storageErrorKey(e, fallback));
+      setError(profilePrefs.getSnapshot().error && e.code === profilePrefs.getSnapshot().error ? "" : storageErrorKey(e, fallback));
     }
   }
-  const feature = (key) => /* @__PURE__ */ import_react7.default.createElement(SettingsFeature, { key, label: t(key), description: t(key + "Description"), checked: state.features[key], onChange: (next) => safe(() => prefs.toggle(key, next)) });
-  return /* @__PURE__ */ import_react7.default.createElement("section", { className: "wsp-panel" }, /* @__PURE__ */ import_react7.default.createElement("h2", null, "Tinker"), /* @__PURE__ */ import_react7.default.createElement("div", { className: "wsp-settings-tabs", role: "tablist", "aria-label": t("settingsTabsLabel") }, tabs.map((tab, index2) => /* @__PURE__ */ import_react7.default.createElement(
+  const feature = (key) => /* @__PURE__ */ import_react9.default.createElement(SettingsFeature, { key, label: t(key), description: t(key + "Description"), checked: state.features[key], onChange: (next) => safe(() => withSettingsLock(() => prefs.toggle(key, next))) });
+  return /* @__PURE__ */ import_react9.default.createElement("section", { className: "wsp-panel" }, /* @__PURE__ */ import_react9.default.createElement("h2", null, "Tinker"), /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-tabs", role: "tablist", "aria-label": t("settingsTabsLabel") }, tabs.map((tab, index2) => /* @__PURE__ */ import_react9.default.createElement(
     "button",
     {
       key: tab,
@@ -7259,15 +8185,13 @@ function Settings({ prefs, profilePrefs, reminders, t }) {
       onKeyDown: (event) => onTabKeyDown(event, index2)
     },
     t(tab + "Tab")
-  ))), (state.error || error) && /* @__PURE__ */ import_react7.default.createElement("div", { role: "alert", className: "wsp-error" }, t(error || state.errorKey)), (unreadState.error || unreadState.lastError) && /* @__PURE__ */ import_react7.default.createElement("div", { role: "alert", className: "wsp-error" }, flagFailure(t, unreadState)), /* @__PURE__ */ import_react7.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-features-panel`, "aria-labelledby": `${tabsId}-features-tab`, hidden: activeTab !== "features", tabIndex: 0 }, /* @__PURE__ */ import_react7.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react7.default.createElement("h3", null, t("settingsAppearance")), /* @__PURE__ */ import_react7.default.createElement("div", { className: "wsp-settings-card" }, feature("workspaces"), /* @__PURE__ */ import_react7.default.createElement(SettingsFeature, { label: t("profileFeature"), description: t("profileFeatureDescription"), checked: profileState.enabled, disabled: Boolean(profileState.error), onChange: (next) => safe(() => profilePrefs.toggle(next)) }), feature("branding")), profileState.error && /* @__PURE__ */ import_react7.default.createElement("div", { role: "alert", className: "wsp-error" }, t(profileState.error), " ", /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { size: "sm", onClick: () => safe(() => profilePrefs.retry()) }, t("retry")))), /* @__PURE__ */ import_react7.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react7.default.createElement("h3", null, t("settingsModelLogos")), /* @__PURE__ */ import_react7.default.createElement("div", { className: "wsp-settings-card" }, feature("composer"), feature("sessions"))), /* @__PURE__ */ import_react7.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react7.default.createElement("h3", null, t("settingsChats")), /* @__PURE__ */ import_react7.default.createElement("div", { className: "wsp-settings-card" }, feature("unread")))), /* @__PURE__ */ import_react7.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-recovery-panel`, "aria-labelledby": `${tabsId}-recovery-tab`, hidden: activeTab !== "recovery", tabIndex: 0 }, /* @__PURE__ */ import_react7.default.createElement("section", { className: "wsp-settings-recovery" }, /* @__PURE__ */ import_react7.default.createElement("h3", null, t("recoveryTitle")), /* @__PURE__ */ import_react7.default.createElement("p", null, t("recoveryHint")), /* @__PURE__ */ import_react7.default.createElement("p", null, t("recoveryScope")), /* @__PURE__ */ import_react7.default.createElement("p", null, t("recoverySource")), state.error || state.recoveryAvailable ? /* @__PURE__ */ import_react7.default.createElement("div", { className: "wsp-row" }, /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { size: "sm", variant: "outline", onClick: () => safe(() => download(prefs.backup(), "tinker-recovery.json"), "backupFailed") }, t("backup")), state.error && /* @__PURE__ */ import_react7.default.createElement(import_react7.default.Fragment, null, /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { size: "sm", onClick: () => safe(() => prefs.retry()) }, t("retry")), /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { size: "sm", onClick: () => safe(() => {
-    if (window.confirm(t("resetConfirm"))) prefs.resetAll();
-  }) }, t("resetAll")))) : /* @__PURE__ */ import_react7.default.createElement("p", null, t("recoveryEmpty"))), (unreadState.error || unreadState.lastError) && /* @__PURE__ */ import_react7.default.createElement("section", { className: "wsp-settings-unread-recovery", "aria-labelledby": `${tabsId}-unread-recovery-title` }, /* @__PURE__ */ import_react7.default.createElement("h3", { id: `${tabsId}-unread-recovery-title` }, t("unreadRecoveryTitle")), /* @__PURE__ */ import_react7.default.createElement("div", { className: "wsp-row" }, /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { size: "sm", variant: "outline", onClick: () => safe(() => download(reminders.backup(), "tinker-unread-recovery.json"), "backupFailed") }, t("backup")), /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { size: "sm", onClick: () => safe(() => reminders.refresh()) }, t("retryFlags")), /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { size: "sm", onClick: () => safe(() => {
-    if (window.confirm(t("unreadResetConfirm"))) return reminders.resetAll();
-  }, "unreadFailed") }, t("resetFlags"))))));
+  ))), (state.error || error) && /* @__PURE__ */ import_react9.default.createElement("div", { role: "alert", className: "wsp-error" }, t(error || state.errorKey)), (unreadState.error || unreadState.lastError) && /* @__PURE__ */ import_react9.default.createElement("div", { role: "alert", className: "wsp-error" }, flagFailure(t, unreadState)), /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-features-panel`, "aria-labelledby": `${tabsId}-features-tab`, hidden: activeTab !== "features", tabIndex: 0 }, /* @__PURE__ */ import_react9.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react9.default.createElement("h3", null, t("settingsAppearance")), /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-card" }, feature("workspaces"), /* @__PURE__ */ import_react9.default.createElement(SettingsFeature, { label: t("profileFeature"), description: t("profileFeatureDescription"), checked: profileState.enabled, disabled: Boolean(profileState.error), onChange: (next) => safe(() => withSettingsLock(() => profilePrefs.toggle(next))) }), feature("branding")), profileState.error && /* @__PURE__ */ import_react9.default.createElement("div", { role: "alert", className: "wsp-error" }, t(profileState.error), " ", /* @__PURE__ */ import_react9.default.createElement(import_dsh_client_ui_primitives7.Button, { size: "sm", onClick: () => safe(() => profilePrefs.retry()) }, t("retry")))), /* @__PURE__ */ import_react9.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react9.default.createElement("h3", null, t("settingsModelLogos")), /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-card" }, feature("composer"), feature("sessions"))), /* @__PURE__ */ import_react9.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react9.default.createElement("h3", null, t("settingsChats")), /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-card" }, feature("unread")))), /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-recovery-panel`, "aria-labelledby": `${tabsId}-recovery-tab`, hidden: activeTab !== "recovery", tabIndex: 0 }, activeTab === "recovery" && /* @__PURE__ */ import_react9.default.createElement(BackupTab, { ...{ backups, directories, t, prefs, profilePrefs, reminders, state, unreadState, profileState, tabsId, safe }, onRestored: () => setError("") })));
 }
 function apply(ctx) {
-  const locale = ctx.locale, prefs = createPreferences(window.localStorage, ICON_IDS), ui = createStore({ target: null }), currentModels = createStore({});
+  const locale = ctx.locale, prefs = createPreferences(window.localStorage, ICON_IDS, withSettingsLock), ui = createStore({ target: null }), currentModels = createStore({});
   const reminders = createUnreadStore(window.localStorage), profilePrefs = createProfilePreferences(window.localStorage);
+  const backups = createBackupStorage({ storage: window.localStorage, prefs, profilePrefs, reminders, iconIds: ICON_IDS });
+  const directories = { workspaces: ctx.workspaces.list, sessions: ctx.sessions.list, defaultName: () => locale.bind("workspace")("workspace.defaultName") };
   const closeProfile = () => {
     if (ui.getSnapshot().profileTarget) ui.set({ target: null });
   };
@@ -7276,7 +8200,7 @@ function apply(ctx) {
   ctx.effect(() => {
     const style = document.createElement("style");
     style.dataset.wspOwned = "";
-    style.textContent = CSS2 + SESSION_ACTION_CSS + BRANDING_CSS + PROFILE_ADAPTER_CSS;
+    style.textContent = CSS2 + BACKUP_CSS + SESSION_ACTION_CSS + BRANDING_CSS + PROFILE_ADAPTER_CSS;
     document.head.append(style);
     return () => style.remove();
   });
@@ -7317,6 +8241,7 @@ function apply(ctx) {
   ctx.effect(() => {
     const onStorage = (event) => {
       if (event.storageArea !== window.localStorage) return;
+      if (event.key === STORAGE_KEY || event.key === null) prefs.refresh();
       if (event.key === UNREAD_STORAGE_KEY || event.key === null) reminders.refresh();
       if (event.key === PROFILE_STORAGE_KEY || event.key === null) profilePrefs.refresh();
     };
@@ -7330,12 +8255,12 @@ function apply(ctx) {
   registerSidebarFeatures(ctx, { prefs, reminders, namespace: NS });
   function Overlay(props) {
     const { target, profileTarget } = useStore(ui), profileState = useStore(profilePrefs);
-    if (profileTarget && profileState.enabled) return /* @__PURE__ */ import_react7.default.createElement(ProfileDialog, { prefs: profilePrefs, baseline: profileTarget.baseline, anchor: profileTarget.anchor, t: props.t, onClose: closeProfile });
-    return target ? /* @__PURE__ */ import_react7.default.createElement(AppearanceDialog, { key: target.id, target, prefs, ui, workspaces: ctx.workspaces, t: props.t, lang: props.lang }) : null;
+    if (profileTarget && profileState.enabled) return /* @__PURE__ */ import_react9.default.createElement(ProfileDialog, { prefs: profilePrefs, baseline: profileTarget.baseline, anchor: profileTarget.anchor, t: props.t, onClose: closeProfile });
+    return target ? /* @__PURE__ */ import_react9.default.createElement(AppearanceDialog, { key: target.id, target, prefs, ui, workspaces: ctx.workspaces, t: props.t, lang: props.lang }) : null;
   }
   function Composer({ directory, sessionId }) {
-    const state = useStore(directory), settings = useStore(prefs), marker = (0, import_react7.useRef)(null);
-    (0, import_react7.useEffect)(() => {
+    const state = useStore(directory), settings = useStore(prefs), marker = (0, import_react9.useRef)(null);
+    (0, import_react9.useEffect)(() => {
       currentModels.set((s) => ({ ...s, [sessionId]: state.pending ?? state.current }));
       return () => currentModels.set((s) => {
         const next = { ...s };
@@ -7343,18 +8268,18 @@ function apply(ctx) {
         return next;
       });
     }, [sessionId, state.current, state.pending]);
-    (0, import_react7.useLayoutEffect)(() => {
+    (0, import_react9.useLayoutEffect)(() => {
       if (!marker.current || !settings.features.composer) return;
       return attachComposerIcon(marker.current, state.pending ?? state.current);
     }, [state.current, state.pending, settings.features.composer]);
-    (0, import_react7.useLayoutEffect)(() => {
+    (0, import_react9.useLayoutEffect)(() => {
       if (!marker.current || !settings.features.composer) return;
       return attachModelMenuIcons(marker.current, directory);
     }, [directory, settings.features.composer]);
-    return /* @__PURE__ */ import_react7.default.createElement("span", { ref: marker, "data-wsp-owned": "", style: { display: "none" } });
+    return /* @__PURE__ */ import_react9.default.createElement("span", { ref: marker, "data-wsp-owned": "", style: { display: "none" } });
   }
   ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "workspace-plus-dialog", order: 90, locale: NS }, Overlay));
-  ctx.slots.inject("settings.section", () => ctx.slots.register({ name: "settings.section", id: "workspace-plus", order: 80, label: "Tinker", locale: NS }, (props) => /* @__PURE__ */ import_react7.default.createElement(Settings, { prefs, profilePrefs, reminders, t: props.t })));
+  ctx.slots.inject("settings.section", () => ctx.slots.register({ name: "settings.section", id: "workspace-plus", order: 80, label: "Tinker", locale: NS }, (props) => /* @__PURE__ */ import_react9.default.createElement(Settings, { ...{ prefs, profilePrefs, reminders, backups, directories }, t: props.t })));
   ctx.slots.inject("settings.section.icon", () => ctx.slots.register({ name: "settings.section.icon", id: "workspace-plus" }, SettingsSectionIcon));
   ctx.slots.inject("conversation.input.right", () => ctx.slots.register({
     name: "conversation.input.right",

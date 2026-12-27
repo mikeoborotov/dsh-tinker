@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { test, expect } from '@playwright/test';
+import { errors, test, expect } from '@playwright/test';
 import { checkWorkspaceGeometry } from '../workspace-geometry.mjs';
 
 const workspaces = [
@@ -45,7 +45,7 @@ async function checkLogo(page, hidden) {
   await expect(mark).toBeVisible({ visible: !hidden });
 }
 
-async function checkSettings(page) {
+async function openBackup(page) {
   const account = button(page, 'Account menu');
   await expect(account.or(button(page, 'Settings')).first()).toBeVisible();
   if (await account.isVisible()) {
@@ -60,8 +60,19 @@ async function checkSettings(page) {
   await page.getByRole('button', { name: /^Tinker\b/ }).click();
   const panel = page.locator('.wsp-panel');
   await expect(panel.getByRole('heading', { name: 'Tinker' })).toBeVisible();
-  await panel.getByRole('tab', { name: 'Recovery' }).click();
-  await expect(panel.getByRole('tabpanel', { name: 'Recovery' })).toBeVisible();
+  const backup = panel.getByRole('tab', { name: 'Backup' });
+  await backup.click();
+  const contents = panel.getByRole('tabpanel', { name: 'Backup' });
+  await expect(contents).toBeVisible();
+  await expect(contents.getByRole('heading')).toHaveText(['Create a backup', 'Restore from a backup']);
+  await expect(contents.getByRole('button')).toHaveText(['Download file', 'Choose file…']);
+  return { panel, backup };
+}
+
+async function checkSettings(page) {
+  const { panel, backup } = await openBackup(page);
+  const [download] = await Promise.all([page.waitForEvent('download'), button(panel, 'Download file').click()]);
+  expect(download.suggestedFilename()).toMatch(/^tinker-backup-.*\.json$/);
   await panel.getByRole('tab', { name: 'Features' }).click();
   const features = panel.getByRole('tabpanel', { name: 'Features' });
   const logo = 'Hide DeepSeek Harness logo';
@@ -75,6 +86,24 @@ async function checkSettings(page) {
   const toggle = features.getByRole('switch', { name: logo });
   await toggle.click();
   await checkLogo(page, false);
+  await backup.click();
+  const input = panel.locator('input[type=file]');
+  const original = await storageSnapshot(page);
+  const review = page.getByRole('dialog', { name: 'Restore Tinker settings?', exact: true });
+  await input.setInputFiles(await download.path());
+  await expect(review.getByRole('table')).toContainText(logo);
+  await button(review, 'Cancel').click();
+  expect(await storageSnapshot(page)).toEqual(original);
+  await input.setInputFiles(await download.path());
+  await button(review, 'Restore settings').click();
+  const done = page.getByRole('dialog', { name: 'Tinker settings restored', exact: true });
+  await expect(done.getByRole('button')).toHaveCount(1);
+  await button(done, 'Close').click();
+  await checkLogo(page, true);
+  await panel.getByRole('tab', { name: 'Features' }).click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await toggle.click();
+  await checkLogo(page, false);
   await toggle.click();
   await checkLogo(page, true);
   await expect(panel.getByRole('alert')).toHaveCount(0);
@@ -82,28 +111,28 @@ async function checkSettings(page) {
   await expect(panel).toBeHidden();
 }
 
-async function createWorkspace(page, path) {
-  await mkdir(path);
-  // Exercise the real Host without an OS file picker. No session or model is created.
-  const id = await page.evaluate(async path => {
-    const method = 'workspace/create';
+// Exercise the real Host without an OS file picker.
+async function workspaceRequest(page, method, request) {
+  return page.evaluate(async ({ method, request }) => {
     const response = await fetch(`/api/${method}`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ type: 'client-request', rpcId: crypto.randomUUID(), method,
-        payload: { args: { request: { path } } } }),
+        payload: { args: { request } } }),
     });
-    if (!response.ok) throw new Error(`workspace/create returned HTTP ${response.status}`);
-    return (await response.json()).result?.value?.workspace?.workspaceId;
-  }, path);
-  expect(id, 'Host created a workspace').toEqual(expect.any(String));
-  expect(id).not.toBe('');
-  return id;
+    if (!response.ok) throw new Error(`${method} returned HTTP ${response.status}`);
+    return (await response.json()).result?.value;
+  }, { method, request });
 }
 
 const workspaceRow = (page, name) => page.getByRole('treeitem').filter({ hasText: name });
 
 async function customize(page, { version, workspace }, { name, hex, rgb }) {
-  const id = await createWorkspace(page, join(workspace, name));
+  const path = join(workspace, name);
+  await mkdir(path);
+  const { workspaceId: id, defaultEnvironmentId } = (await workspaceRequest(page, 'workspace/create', { path })).workspace;
+  expect(id, 'Host created a workspace').toEqual(expect.any(String));
+  expect(id).not.toBe('');
+  const editableFolders = version.startsWith('0.4.');
   const row = workspaceRow(page, name);
   await expect(row).toHaveAttribute('data-row-key', `workspace:${id}`);
   await row.hover();
@@ -112,10 +141,10 @@ async function customize(page, { version, workspace }, { name, hex, rgb }) {
   const items = page.getByRole('menuitem');
   const appearance = page.getByRole('menuitem', { name: 'Appearance', exact: true });
   await expect(appearance).toHaveAttribute('data-wsp-menu', id);
-  await expect(items.first()).toHaveText('Rename');
+  await expect(items.first()).toHaveText(editableFolders ? 'Edit workspace…' : 'Rename');
   await expect(items.nth(1)).toHaveText('Appearance');
   await expect(items.last()).toHaveText('Delete workspace');
-  const archive = version === '0.2.3-alpha.4' || version.startsWith('0.3.');
+  const archive = version === '0.2.3-alpha.4' || version.startsWith('0.3.') || editableFolders;
   await expect(page.getByRole('menuitem', { name: 'Archive all sessions' })).toHaveCount(archive ? 1 : 0);
   await appearance.click();
   await test.step('Check workspace dialog, search and icon geometry', async () => {
@@ -135,6 +164,29 @@ async function customize(page, { version, workspace }, { name, hex, rgb }) {
   await expect(row.locator('.wsp-workspace-icon')).toHaveCSS('color', rgb);
   expect(await page.evaluate(({ key, id }) => JSON.parse(localStorage.getItem(key))?.appearances[id]?.color,
     { key: settingsKey, id })).toBe(hex);
+  if (editableFolders && name === workspaces[0].name) {
+    await test.step('Add a second folder and open the native editor without losing the saved icon', async () => {
+      const extra = join(workspace, 'code');
+      await mkdir(extra);
+      const resources = [path, extra].map(path => ({ kind: 'dir', path }));
+      const { environment } = await workspaceRequest(page, 'workspace/updateEnvironment', {
+        environmentId: defaultEnvironmentId, resources,
+      });
+      expect(environment.resources).toEqual(resources);
+      await row.hover();
+      await row.locator('button').first().click();
+      await expect(appearance).toHaveAttribute('data-wsp-menu', id);
+      await page.getByRole('menuitem', { name: 'Edit workspace…', exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: 'Edit workspace' });
+      const folders = dialog.getByRole('list', { name: 'Folders' });
+      await expect(folders.getByRole('listitem')).toHaveCount(2);
+      await expect(folders.getByText('code', { exact: true })).toBeVisible();
+      await button(dialog, 'Cancel').click();
+      await expect(dialog).toBeHidden();
+      await button(page, 'Choose workspace').hover();
+      await expect(row.locator('.wsp-workspace-icon')).toHaveCSS('color', rgb);
+    });
+  }
 }
 
 async function checkPicker(page, searchable) {
@@ -156,8 +208,19 @@ async function checkPicker(page, searchable) {
   } else {
     await expect(search).toHaveCount(0);
   }
+}
+
+async function pickAndCheckComposer(page) {
+  await page.getByRole('menuitem').filter({ hasText: workspaces[0].name }).click();
+  const chip = button(page, 'Choose workspace');
+  await expect(chip.locator('.wsp-workspace-picker-icon')).toHaveCSS('color', workspaces[0].rgb);
+  const model = page.locator('[data-slot="conversation.input.model"] button[aria-haspopup="menu"][aria-busy]');
+  await expect(model.locator('.wsp-composer-icon:visible')).toHaveCount(1);
+  await expect(model.locator(':scope > svg[data-icon="dsw-icon-chevron-down-outline-regular"]')).toBeVisible();
+  await model.click();
+  await expect(page.locator('[data-model-menu]')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(icons).toHaveCount(0);
+  await expect(model).toHaveAttribute('aria-expanded', 'false');
 }
 
 async function storageSnapshot(page) {
@@ -199,11 +262,11 @@ export async function acknowledgeOnPrevious(page, options) {
 }
 
 export async function exercise(page, options) {
+  const setup = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /Get started/i }) });
   await test.step(options.upgradeFrom ? 'Verify Tinker on the upgraded profile' : 'Open the clean DSH profile and verify the installed Tinker entry', async () => {
     await openHost(page, options);
     if (!options.upgradeFrom) await acknowledge(page);
     // This optional overlay can arrive asynchronously, including on a later navigation.
-    const setup = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /Get started/i }) });
     await page.addLocatorHandler(setup, async dialog => {
       await dialog.getByRole('button', { name: /^(Close|Configure later)$/ }).first().click();
     });
@@ -211,7 +274,7 @@ export async function exercise(page, options) {
     await expect(preview(page)).toBeHidden();
     expect((await storageSnapshot(page)).count).toBe(0);
   });
-  await test.step('Check six switches, Recovery, and restoring and hiding the logo', () => checkSettings(page));
+  await test.step('Check six switches, backup, cancel, restore and logo updates', () => checkSettings(page));
   for (const workspace of workspaces) {
     await test.step(`Create ${workspace.name} and save ${workspace.hex} through Appearance`,
       () => customize(page, options, workspace));
@@ -219,6 +282,10 @@ export async function exercise(page, options) {
   const searchable = !/^0\.2\.[012]-/.test(options.version);
   await test.step(searchable ? 'Check both workspace icons before, during and after search'
     : 'Check both workspace icons in the picker without search', () => checkPicker(page, searchable));
+  // Use the already open picker. A late Get started dialog can dismiss a new popup on restart.
+  if (options.version.startsWith('0.2.')) await page.keyboard.press('Escape');
+  else await test.step('Pick a workspace and check the composer without sending a turn', () => pickAndCheckComposer(page));
+  await expect(page.locator('.wsp-workspace-picker-menu-icon')).toHaveCount(0);
   const snapshot = await test.step('Seed three retention fixtures alongside the saved workspace settings', async () => {
     await page.evaluate(records => {
       for (const [key, value] of Object.entries(records)) localStorage.setItem(key, JSON.stringify(value));
@@ -229,7 +296,17 @@ export async function exercise(page, options) {
   });
   await test.step('Verify both icons and all four records after page reload', async () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
+    // Let optional onboarding appear before opening Settings. Dismissing it
+    // during navigation can also close the account menu or Settings itself.
+    try { await setup.waitFor({ state: 'visible', timeout: 3000 }); }
+    catch (error) { if (!(error instanceof errors.TimeoutError)) throw error; }
     await checkRetained(page, options.version, snapshot);
+  });
+  await test.step('A pre-upgrade record adds no backup actions and stays unchanged', async () => {
+    const { panel } = await openBackup(page);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    expect(await storageSnapshot(page)).toEqual(snapshot);
   });
   return snapshot;
 }

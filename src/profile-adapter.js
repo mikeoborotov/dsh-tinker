@@ -23,7 +23,7 @@ const COPY = [
   ['Menú de cuenta', 'Configuración', 'Comentarios', 'Cerrar sesión', 'Iniciado sesión en DeepSeek'],
   ['Menu du compte', 'Paramètres', 'Commentaires', 'Se déconnecter', 'Connecté à DeepSeek'],
   ['Kontomenü', 'Einstellungen', 'Rückmeldung', 'Abmelden', 'Angemeldet bei DeepSeek'],
-  ['Меню аккаунта', 'Настройки', 'Обратная связь', 'Выйти', 'Вошёл в DeepSeek'],
+  ['Меню аккаунта', 'Настройки', 'Обратная связь', 'Выйти', 'Вошёл в DeepSeek', 'Выполнен вход в DeepSeek'],
   ['Menu da conta', 'Configurações', 'Comentários', 'Sair', 'Conectado em DeepSeek'],
 ];
 // AccountMenu and AccountAvatar CSS modules are a pair in each ui-settings-account build.
@@ -94,7 +94,8 @@ export function createProfileAdapter({ document: doc, preferences, translate, on
   }
   function baseline(target) {
     const value = text(target.label);
-    return { name: !value || value === target.copy[4] ? null : value, image: target.picture.tagName === 'IMG' ? target.picture.getAttribute('src') || null : null };
+    // The remaining translations are signed-in placeholders, not account names.
+    return { name: !value || target.copy.includes(value, 4) ? null : value, image: target.picture.tagName === 'IMG' ? target.picture.getAttribute('src') || null : null };
   }
   function restoreHidden(element, previous) {
     if (element.getAttribute('data-wsp-profile-native-hidden') !== owner) return;

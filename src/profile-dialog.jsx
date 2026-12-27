@@ -2,6 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'reac
 import { Modal, Button, observeComposition } from '@deepseek-ai/dsh-client-ui-primitives';
 import { IMAGE_ACCEPT, imageData } from './image-upload.js';
 import { MAX_IMAGE_LENGTH } from './store.js';
+import { withSettingsLock } from './unread.js';
 import { useStore } from './use-store.js';
 
 const hasFiles = event => [...(event.dataTransfer?.types ?? [])].includes('Files') || Boolean(event.dataTransfer?.files?.length);
@@ -61,14 +62,17 @@ export function ProfileDialog({ prefs, baseline = { name: null, image: null }, t
     setError('');
     try { syncUntouched(prefs.retry()); } catch (reason) { setError(saveError(reason)); }
   }
-  function save() {
+  async function save() {
     if (!active.current || savingNow.current || uploadingNow.current || !canSave) return;
     savingNow.current = true; setSaving(true); setError('');
     try {
-      // A storage event may not have arrived yet. Merge only explicitly edited fields over a fresh valid read.
-      const latest = prefs.refresh();
-      if (latest.error) throw new Error(latest.error);
-      prefs.save({ name: dirty.current.name ? draftName : latest.name, image: dirty.current.image ? draftImage : latest.image });
+      await withSettingsLock(() => {
+        if (!active.current) return;
+        // A storage event may not have arrived yet. Merge only explicitly edited fields over a fresh valid read.
+        const latest = prefs.refresh();
+        if (latest.error) throw new Error(latest.error);
+        if (active.current && latest.enabled) prefs.save({ name: dirty.current.name ? draftName : latest.name, image: dirty.current.image ? draftImage : latest.image });
+      });
       close();
     } catch (reason) {
       if (active.current) { setError(saveError(reason)); setSaving(false); savingNow.current = false; }

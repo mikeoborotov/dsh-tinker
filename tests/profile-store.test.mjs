@@ -109,13 +109,15 @@ test('quota failures for every mutation preserve bytes and last durable fields w
 
 test('missing storage methods and read exceptions use stable codes, never write and can retry', () => {
   assert.equal(createProfilePreferences(undefined).getSnapshot().error, 'profileReadError');
-  const storage = new FakeStorage(); storage.data.set(PROFILE_STORAGE_KEY, envelope({ name: 'Durable' })); storage.readError = true;
+  const storage = new FakeStorage(), raw = envelope({ name: ' Durable ' });
+  storage.data.set(PROFILE_STORAGE_KEY, raw); storage.readError = true;
   const prefs = createProfilePreferences(storage);
   assert.equal(prefs.getSnapshot().error, 'profileReadError');
   for (const operation of [() => prefs.save({ name: 'No', image: null }), () => prefs.reset(), () => prefs.toggle(false)]) throwsCode(operation, 'profileReadError');
-  assert.equal(storage.writes.length, 0);
+  assert.equal(prefs.retry().error, 'profileReadError'); assert.equal(storage.writes.length, 0);
   storage.readError = false; prefs.retry();
   assert.deepEqual(prefs.getSnapshot(), { ...empty, name: 'Durable' });
+  assert.equal(storage.data.get(PROFILE_STORAGE_KEY), raw); assert.equal(storage.writes.length, 0);
 });
 
 const corrupt = [

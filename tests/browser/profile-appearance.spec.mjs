@@ -140,6 +140,17 @@ test('unchanged native defaults and generic signed-in labels never become a loca
   await dialog(page).getByRole('button',{name:'Save',exact:true}).click();expect((await prefs(page)).name).toBeNull();await expect(customName(page)).toHaveCount(0);
 });
 
+for (const name of ['Вошёл в DeepSeek', 'Выполнен вход в DeepSeek']) {
+  test(`Russian account status is not a profile name: ${name}`, async ({ page }) => {
+    await setup(page, { native: { language: 'ru', name } });
+    await open(page, 'ru');
+    await expect(input(page, 'ru')).toHaveValue('');
+    await dialog(page).getByRole('button', { name: 'Сохранить', exact: true }).click();
+    expect((await prefs(page)).name).toBeNull();
+    await expect(trigger(page)).toHaveText(name);
+  });
+}
+
 test('disable restores latest native nodes and styles, retains saved values, and closes H',async({page})=>{
   await setup(page);await page.evaluate(()=>{document.querySelector('._5Qcc8a_label').style.display='inline';window.profileFixture.captureNodes();window.profileFixture.save('Local',null);});
   await expect(customName(page)).toHaveText('Local');await page.evaluate(()=>window.profileFixture.update({name:'Native latest',image:null}));

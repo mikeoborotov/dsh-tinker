@@ -53,7 +53,7 @@ function ownedMutation(record, win) {
 /** Decorate only the model list belonging to this composer's existing trigger. */
 export function attachModelMenuIcons(marker, directory) {
   const doc = marker.ownerDocument, win = doc.defaultView;
-  const { scopes, boundary } = composerBoundary(marker), icons = new Map();
+  const { getScopes, boundary, targetAttributes } = composerBoundary(marker), icons = new Map();
   let disposed = false, frame = 0, observedMenu = null;
   function schedule() {
     if (!disposed && !frame) frame = win.requestAnimationFrame(() => { frame = 0; update(); });
@@ -62,21 +62,27 @@ export function attachModelMenuIcons(marker, directory) {
   const portalObserver = new win.MutationObserver(schedule);
   function update() {
     if (disposed) return;
-    const owner = findComposerTarget(scopes);
+    const owner = findComposerTarget(getScopes);
     const open = owner?.trigger.getAttribute('aria-expanded') === 'true';
     const id = owner?.trigger.getAttribute('aria-controls');
     const menu = open && id ? doc.getElementById(id) : null;
     portalObserver.disconnect();
-    if (open && id && !menu) portalObserver.observe(doc.body, { childList: true });
+    // The trigger can stay open while React replaces either the menu or its document portal.
+    if (open && id) {
+      portalObserver.observe(doc.body, { childList: true });
+      if (menu?.parentElement?.hasAttribute('data-document-portal')) portalObserver.observe(menu.parentElement, { childList: true });
+    }
     if (menu !== observedMenu) {
       menuObserver.disconnect(); observedMenu = menu;
-      if (menu) menuObserver.observe(menu, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['id', 'title', 'aria-labelledby', 'aria-label', 'role', 'class', 'hidden', 'data-menu-group'] });
+      if (menu) menuObserver.observe(menu, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['id', 'title', 'aria-labelledby', 'aria-label', 'role', 'class', 'hidden', 'data-menu-group', 'data-model-menu'] });
     }
     const seen = new Set();
     if (menu && menu.getAttribute('role') && !menu.hidden) {
       const groups = directory.getSnapshot().groups ?? [];
       let selector = owner.kind === 'codex' ? 'section.codexModelSelectGroup[role="group"]' : 'section[data-menu-group][role="group"]';
-      if (owner.kind === 'native' && menu.matches('div[role="menu"][id$="-menu"]')) {
+      if (owner.wrapped) {
+        selector = ':scope[data-model-menu][role="group"] > div.scrollable[role="menu"] > section[data-menu-group][role="group"]';
+      } else if (owner.kind === 'native' && menu.matches('div[role="menu"][id$="-menu"]')) {
         selector += ', :scope > div.scrollable > section[role="group"][aria-labelledby]:not([data-menu-group])';
       }
       // Current Codex reuses option rows in other panes; only this direct model body owns groups.
@@ -115,7 +121,7 @@ export function attachModelMenuIcons(marker, directory) {
     for (const [button, record] of icons) if (!seen.has(button)) { record.icon.remove(); icons.delete(button); }
   }
   const scopeObserver = new win.MutationObserver(records => { if (records.some(r => !ownedMutation(r, win))) schedule(); });
-  if (boundary) scopeObserver.observe(boundary, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-expanded', 'aria-controls'] });
+  if (boundary) scopeObserver.observe(boundary, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-expanded', 'aria-controls', ...targetAttributes] });
   const unsubscribe = directory.subscribe(schedule);
   update();
   return () => {

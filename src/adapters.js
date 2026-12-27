@@ -179,9 +179,7 @@ export function createDOMAdapter({ document: doc, preferences, sessions, workspa
 
 export function attachComposerIcon(marker, selection) {
   const doc = marker.ownerDocument, win = doc.defaultView;
-  // Both native RC.2 and Codex Subscription 2.5.2 use the same model slot.
-  // Inspect only this composer toolbar; never match unrelated menu buttons by their caption.
-  const { scopes, boundary } = composerBoundary(marker);
+  const { getScopes, boundary, targetAttributes } = composerBoundary(marker);
   let attached = null, disposed = false;
   function restore() {
     if (!attached) return;
@@ -191,30 +189,29 @@ export function attachComposerIcon(marker, selection) {
   }
   function update() {
     if (disposed) return;
-    const target = findComposerTarget(scopes);
+    const target = findComposerTarget(getScopes);
     if (!target) { restore(); return; }
-    if (attached?.trigger === target.trigger && attached.icons.every(icon => icon.parentElement === target.trigger)
-      && (!attached.original || attached.original.parentElement === target.trigger)) return;
+    const { trigger, kind, original } = target;
+    if (attached?.trigger === trigger && attached.kind === kind && attached.original === original
+      && attached.icons.every(icon => icon.parentElement === trigger)) return;
     restore();
-    const { trigger, kind } = target;
     const icon = doc.createElement('span'); icon.className = 'wsp-icon wsp-composer-icon'; icon.setAttribute(OWNED, ''); icon.setAttribute('aria-hidden', 'true');
     icon.innerHTML = markSVG(selection);
-    if (kind === 'codex') {
-      // This picker has no leading model glyph. Its first SVG is the CHEVRON (or optional fast-mode bolt).
-      // Add a logo without hiding either existing indicator.
-      icon.style.display = 'inline-flex'; trigger.insertBefore(icon, trigger.firstChild);
-      attached = { trigger, original: null, icons: [icon] };
-    } else {
-      const original = trigger.querySelector(':scope > svg'), display = original.style.display;
-      icon.style.display = 'var(--dsh-composer-model-icon-display, none)';
-      const captionIcon = icon.cloneNode(true); captionIcon.style.display = 'var(--dsh-composer-model-text-display, inline-flex)';
-      original.style.display = 'none'; trigger.insertBefore(icon, original); trigger.insertBefore(captionIcon, original);
-      attached = { trigger, original, display, icons: [icon, captionIcon] };
+    // Codex has no replaceable glyph. In Team mode only the expanded caption gets a logo.
+    icon.style.display = kind === 'codex' ? 'inline-flex' : 'var(--dsh-composer-model-text-display, inline-flex)';
+    attached = { ...target, display: original?.style.display, icons: [icon] };
+    if (original) {
+      const compact = icon.cloneNode(true);
+      compact.style.display = 'var(--dsh-composer-model-icon-display, none)';
+      original.style.display = 'none';
+      trigger.insertBefore(compact, original);
+      attached.icons.push(compact);
     }
+    trigger.insertBefore(icon, original ?? trigger.firstChild);
   }
   // A later slot occupant or React replacement can mount after our marker. Observe that lifecycle locally.
   const observer = new win.MutationObserver(update);
-  if (boundary) observer.observe(boundary, { childList: true, subtree: true });
+  if (boundary) observer.observe(boundary, { childList: true, subtree: true, attributes: true, attributeFilter: targetAttributes });
   update();
   return () => { disposed = true; observer.disconnect(); restore(); };
 }

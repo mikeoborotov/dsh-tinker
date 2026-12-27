@@ -12,6 +12,14 @@ window.settingsFixture = {
     window.fixture.mount(); window.fixture.setLanguage(language);
     createRoot(document.getElementById('reference')).render(<Reference />);
   },
-  failWrites(key) { Storage.prototype.setItem = function(name,value) { if(name===key)throw new Error('fixture quota');return originalSet.call(this,name,value); }; },
+  failWrites(key, quota = false) {
+    Storage.prototype.setItem = function(name, value) {
+      if (this === localStorage && name === key) {
+        if (quota) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        throw new Error('fixture write failed');
+      }
+      return originalSet.call(this, name, value);
+    };
+  },
   restoreWrites() { Storage.prototype.setItem = originalSet; },
 };

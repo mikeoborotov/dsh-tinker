@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
 import struct
 import subprocess
@@ -18,6 +19,7 @@ EXE = 'DeepSeek Harness.exe'
 ASAR = 'resources/app.asar'
 CLI = 'dsh/node_modules/@deepseek-ai/dsh/lib/bin.js'
 PNPM = 'resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.mjs'
+CUA = 'resources/app.asar.unpacked/dsh/node_modules/@deepseek-ai/dsh-cua-windows'
 
 
 def _check(actual, expected, label):
@@ -125,6 +127,18 @@ def _verify(root, version, ref, *, fresh=False):
     if not fresh or 'treeSha256' in ref:
         _check(digest, ref.get('treeSha256'), 'tree digest')
     return digest
+
+
+def for_run(entry: dict, version: str, scratch: Path) -> dict:
+    # The Windows helper can write a log beside its executable even on a Web-only run.
+    # Keep the verified cache immutable. Never exclude the log from integrity checks.
+    root = Path(entry['exe']).parent
+    if not (root / CUA).is_dir():
+        return entry
+    target = scratch / 'apps' / version
+    shutil.copytree(root, target, symlinks=True, copy_function=shutil.copyfile)
+    _verify(target, version, DESKTOP[version])
+    return dict(entry, exe=str(target / EXE), cli=str(target / ASAR / CLI), pnpm=str(target / PNPM))
 
 
 def prepare(version: str, cache: Path, offline: bool) -> dict:
