@@ -14,6 +14,8 @@ const expectedCounts = {
   'food-drink': 129, 'travel-places': 215, activities: 84,
   objects: 250, symbols: 220, flags: 269,
 };
+const rocketNames = { en: 'rocket', ru: 'ракета', zh: '火箭', ja: 'ロケット', es: 'cohete', fr: 'fusée', de: 'Rakete', pt: 'foguete' };
+const languages = Object.keys(rocketNames);
 const known = new Set(EMOJI.map(entry => entry.emoji));
 const matches = (query, emoji, group) => assert(searchEmoji(query, group).some(entry => entry.emoji === emoji), `${JSON.stringify(query)} should find ${emoji}`);
 const newer = ['🫠', '🫨', '🪽', '🙂‍↔️', '🙂‍↕️', '🐦‍🔥', '🍋‍🟩', '🫩', '🪾'];
@@ -41,19 +43,24 @@ test('Unicode-only standard sequences include tones, professions, families, keyc
   for (const component of ['🏻', '🏼', '🏽', '🏾', '🏿', '🦰', '🦱', '🦳', '🦲']) assert(!known.has(component));
   const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   for (const entry of EMOJI) {
-    assert.deepEqual(Object.keys(entry), ['emoji', 'en', 'ru', 'zh', 'keywords', 'group']);
+    assert.deepEqual(Object.keys(entry), ['emoji', ...languages, 'keywords', 'group']);
     assert.equal([...segmenter.segment(entry.emoji)].length, 1, `Not one Unicode emoji grapheme: ${entry.emoji}`);
     assert(/^[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}0-9#*\u200D\uFE0F\u20E3\u{E0020}-\u{E007F}]+$/u.test(entry.emoji));
     assert(!/https?:|<svg|data:|twemoji/iu.test(entry.emoji));
   }
 });
 
-test('all entries have pinned EN/RU/ZH CLDR labels and pre-normalized searchable keywords', () => {
+test('all entries have pinned CLDR labels and searchable keywords for all eight languages', () => {
   assert.equal(EMOJI_SOURCE.cldrVersion, '38.1');
   assert.equal(EMOJI_SOURCE.cldrCommit, '367b79b4a86a9cb12314158897d950268dc77b02');
-  assert.equal(EMOJI_SOURCE.sources.length, 7);
-  for (const file of ['annotations/zh.xml', 'annotationsDerived/zh.xml'])
-    assert(EMOJI_SOURCE.sources.some(source => source.file === file));
+  assert.equal(EMOJI_SOURCE.sources.length, 1 + languages.length * 2);
+  for (const language of languages) {
+    for (const file of [`annotations/${language}.xml`, `annotationsDerived/${language}.xml`])
+      assert(EMOJI_SOURCE.sources.some(source => source.file === file), file);
+    const labels = EMOJI_GROUPS.map(group => group[language].trim());
+    assert(labels.every(Boolean));
+    assert.equal(new Set(labels).size, EMOJI_GROUPS.length, `Ambiguous ${language} categories`);
+  }
   assert.equal(EMOJI_SOURCE.license.spdx, 'Unicode-DFS-2016');
   for (const source of EMOJI_SOURCE.sources) {
     assert.match(source.sha256, /^[a-f0-9]{64}$/u);
@@ -61,29 +68,35 @@ test('all entries have pinned EN/RU/ZH CLDR labels and pre-normalized searchable
   }
   for (const group of EMOJI_GROUPS) assert.match(group.zh, /\p{Script=Han}/u);
   for (const entry of EMOJI) {
-    assert(entry.en.trim() && entry.ru.trim() && entry.zh.trim());
     assert(/[а-яё]/iu.test(entry.keywords));
     assert.match(entry.keywords, /\p{Script=Han}/u);
     assert.equal(entry.keywords, normalizeSearch(entry.keywords));
     assert.equal(entry.keywords, normalizeKeywords(entry.keywords));
-    assert(entry.keywords.includes(normalizeSearch(entry.en)));
-    assert(entry.keywords.includes(normalizeSearch(entry.ru)));
-    assert(entry.keywords.includes(normalizeSearch(entry.zh)));
+    for (const language of languages) {
+      assert(entry[language].trim());
+      assert(entry.keywords.includes(normalizeSearch(entry[language])), `${language} ${entry.emoji}`);
+    }
   }
-  assert.equal(EMOJI.find(e => e.emoji === '🚀').en, 'rocket');
-  assert.equal(EMOJI.find(e => e.emoji === '🚀').ru, 'ракета');
-  assert.equal(EMOJI.find(e => e.emoji === '🚀').zh, '火箭');
+  const rocket = EMOJI.find(e => e.emoji === '🚀');
+  for (const [language, name] of Object.entries(rocketNames)) assert.equal(rocket[language], name);
   assert.equal(EMOJI.find(e => e.emoji === '👩🏽‍💻').zh, '女程序员: 中等肤色');
   // Official CLDR names may be acronyms; do not fabricate translations.
   assert.equal(EMOJI.find(e => e.emoji === '💿').ru, 'CD');
   assert.equal(EMOJI.find(e => e.emoji === '🧬').zh, 'DNA');
 });
 
-test('search finds EN/RU/ZH names, synonyms and derived annotations across the whole catalog', () => {
+test('search finds names, synonyms and derived annotations across languages and categories', () => {
+  for (const name of Object.values(rocketNames)) matches(name, '🚀', 'travel-places');
   for (const [query, emoji] of [
     ['rocket', '🚀'], ['РАКЕТА', '🚀'], ['space', '🚀'], ['космос', '🚀'],
     ['火箭', '🚀'], ['太空', '🚀'], ['太空 rocket ракета', '🚀'],
     ['开发人员 中等肤色', '👩🏽‍💻'], ['旗: 中国', '🇨🇳'],
+    ['ロケット 宇宙', '🚀'], ['開発者 中間の肌色', '👩🏽‍💻'], ['旗 日本', '🇯🇵'],
+    ['cohete vehículo', '🚀'], ['desarrolladora piel medio', '👩🏽‍💻'],
+    ['FUSEE espace', '🚀'], ['développeuse peau', '👩🏽‍💻'],
+    ['Rakete Weltraum', '🚀'], ['Entwickler Hautfarbe', '👩🏽‍💻'],
+    ['foguete veiculo', '🚀'], ['desenvolvedora morena', '👩🏽‍💻'], ['bandeira Japão', '🇯🇵'],
+    ['ロケット cohete fusée Rakete foguete ракета 火箭 rocket', '🚀'],
     ['computer', '💻'], ['компьютер', '💻'], ['hedgehog', '🦔'], ['колючки', '🦔'],
     ['file', '📁'], ['документы', '📁'], ['tea', '🫖'], ['чайник', '🫖'],
     ['developer woman medium skin', '👩🏽‍💻'], ['разработчик женщина средний', '👩🏽‍💻'],
@@ -93,19 +106,35 @@ test('search finds EN/RU/ZH names, synonyms and derived annotations across the w
   assert(EMOJI.findIndex(entry => entry.emoji === '🚀') > 16, 'Search must not use a small suggestion list');
 });
 
-test('case, Ё, composed/decomposed accents and varied whitespace normalize consistently', () => {
+test('flag labels use regular spaces and hyphens and still accept original CLDR punctuation', () => {
+  const flag = EMOJI.find(e => e.emoji === '🇵🇬');
+  assert.equal(flag.ru, 'флаг: Папуа - Новая Гвинея');
+  for (const dash of ['-', '\u2013', '\u2014']) matches(`Папуа ${dash} Новая Гвинея`, '🇵🇬', 'flags');
+  assert.equal(EMOJI.find(e => e.emoji === '🇧🇷').fr, 'drapeau : Brésil');
+  matches('drapeau\u202F: Brésil', '🇧🇷', 'flags');
+});
+
+test('case, Ё, sharp s, kana voicing, accents and whitespace normalize consistently', () => {
   assert.equal(normalizeSearch(' \t ЁЖ  CAFÉ\u00A0  РАКЕТА \n'), 'еж cafe ракета');
   assert.equal(normalizeSearch('Е\u0308Ж CAFE\u0301'), 'еж cafe');
   assert.equal(normalizeSearch('Й ЧАЙ И\u0306'), 'й чай й', 'Cyrillic й is a distinct letter, not a removable accent');
+  assert.equal(normalizeSearch('Fußball STRAẞE'), 'fussball strasse');
+  assert.equal(normalizeSearch('か か\u3099 ぱ は\u309A ﾊﾞ'), 'か が ぱ ぱ バ');
+  assert.equal(normalizeSearch('Été vehículo ação Körper'), 'ete vehiculo acao korper');
   assert.equal(normalizeSearch(null), '');
   assert.equal(normalizeSearch(undefined), '');
   assert.equal(normalizeSearch(123), '123');
-  for (const value of ['ЁЖ', 'Е\u0308Ж', ' CAFÉ ', 'Й', '❤️', '1️⃣', '👩🏽‍💻', '🇺🇸'])
+  for (const value of ['ЁЖ', 'Е\u0308Ж', ' CAFÉ ', 'Й', 'Straße', 'か\u3099', 'ﾊﾟ', '❤️', '1️⃣', '👩🏽‍💻', '🇺🇸'])
     assert.equal(normalizeSearch(value), normalizeKeywords(value));
   matches('ЁЖ', '🦔');
   matches('Е\u0308Ж', '🦔');
   matches('ЁЛКА', '🎄');
   matches('  ROCKÉT\t', '🚀');
+  matches('FUSSBALL', '⚽');
+  matches('Fußball', '⚽');
+  matches('ﾊﾟｿｺﾝ', '💻');
+  matches('ハ\u309Aソコン', '💻');
+  assert(!searchEmoji('ハソコン').some(entry => entry.emoji === '💻'));
   matches('WOMAN\tDEVELOPER\nMEDIUM', '👩🏽‍💻');
 });
 
@@ -119,6 +148,15 @@ test('literal search preserves ZWJ, modifiers, flags, keycaps and optional prese
   assert.deepEqual(searchEmoji('👩🏽‍💻').map(e => e.emoji), ['👩🏽‍💻']);
   assert.deepEqual(searchEmoji('1⃣').map(e => e.emoji), ['1️⃣']);
   assert.deepEqual(searchEmoji('\uFE0F'), [], 'A selector by itself is not a query matching everything');
+});
+
+test('pasting emoji still finds symbols that text normalization decomposes', () => {
+  for (const { emoji } of EMOJI) {
+    if (normalizeSearch(emoji) === emoji) continue;
+    matches(emoji, emoji);
+    matches(emoji.replace(/\uFE0F/gu, ''), emoji);
+  }
+  matches('\u3297\uFE0F congratulations', '\u3297\uFE0F');
 });
 
 test('category filters and empty searches do not truncate or reorder results', () => {
@@ -183,8 +221,7 @@ test('validation rejects dataset tampering, missing localized labels and version
     d => { d.metadata.sources[0].sha256 = '0'.repeat(64); },
     d => { d.entries.pop(); },
     d => { d.entries[0].emoji = '🫠'; },
-    d => { d.entries[0].ru = ''; },
-    d => { d.entries[0].zh = ''; },
+    ...languages.map(language => d => { d.entries[0][language] = ''; }),
     d => { d.groups[0].zh = ''; },
     d => { d.entries[0].keywords = 'NOT NORMALIZED'; },
     d => { d.entries[0].group = 'unknown-category'; },

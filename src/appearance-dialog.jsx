@@ -148,8 +148,8 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
   }, [categoryOpen, kind, language, target.id, targetAvailable]);
   const matchingIcons = useMemo(() => {
     const terms = normalizeSearch(iconQuery).split(' ').filter(Boolean);
-    return ICONS.filter(icon => {
-      const text = normalizeSearch([icon.id, icon.en, icon.ru, icon.zh, icon.keywords].join(' '));
+    return ICONS.filter(({ svg, ...namesAndKeywords }) => {
+      const text = normalizeSearch(Object.values(namesAndKeywords).join(' '));
       return terms.every(term => text.includes(term));
     });
   }, [iconQuery]);

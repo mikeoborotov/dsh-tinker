@@ -6,7 +6,7 @@
  * node scripts/build-emoji-data.mjs --check         Validate checked-in data OFFLINE.
  * node scripts/build-emoji-data.mjs --verify        Rebuild from sources without writing.
  * Add --source-dir <dir> to generate/verify from local source copies instead of fetching.
- * Local copies use emoji-test.txt, annotations/{en,ru,zh}.xml and annotationsDerived/{en,ru,zh}.xml.
+ * Local copies use emoji-test.txt, annotations/<language>.xml and annotationsDerived/<language>.xml.
  *
  * Sources: final Unicode Emoji 13.1 (2020), Unicode CLDR 38.1 (2020).
  * CLDR annotationsDerived supplies standard skin-tone, gender and flag annotations.
@@ -26,27 +26,39 @@ export const EXPECTED_COUNT = 3512;
 export const SEQUENCE_SHA256 = 'c224e70fa1fb6a689c76b34af99839594a86e073a9487fbab5a9130e6c6d5788';
 const OUTPUT = new URL('../src/emoji-data.json', import.meta.url);
 const CLDR_BASE = `https://raw.githubusercontent.com/unicode-org/cldr/${CLDR_COMMIT}`;
+// CLDR pt is Brazilian Portuguese; European Portuguese uses pt_PT overrides.
+const LANGUAGES = ['en', 'ru', 'zh', 'ja', 'es', 'fr', 'de', 'pt'];
 export const SOURCES = [
   { id: 'emoji-test', file: 'emoji-test.txt', url: 'https://unicode.org/Public/emoji/13.1/emoji-test.txt', sha256: '8e3cc312a2a85115184738fa7ed97b3a9b3d0d221ffdaec3b22fd0314a18cd58' },
   { id: 'annotations-en', file: 'annotations/en.xml', url: `${CLDR_BASE}/common/annotations/en.xml`, sha256: 'e2c54e5950079de0e0c150c2ca1749024be2483dab084b208960ed2fd4eeeea3' },
   { id: 'annotations-ru', file: 'annotations/ru.xml', url: `${CLDR_BASE}/common/annotations/ru.xml`, sha256: '8f5309995ab264d05bf908d9b11598c319fad63a07434fc8a41ef9bfa90b3c4f' },
   { id: 'annotations-zh', file: 'annotations/zh.xml', url: `${CLDR_BASE}/common/annotations/zh.xml`, sha256: '5a857640301309f24ca838df0fc219ba1abbf1750645de537a84535017ae76a1' },
+  { id: 'annotations-ja', file: 'annotations/ja.xml', url: `${CLDR_BASE}/common/annotations/ja.xml`, sha256: 'ecc566561413f8fa4efdd4dd8b7acc67ed7e429a5b38788045a82c86d09b65dd' },
+  { id: 'annotations-es', file: 'annotations/es.xml', url: `${CLDR_BASE}/common/annotations/es.xml`, sha256: '263e85630b7f1c08d45e9083bd49764aefa0bb8a5adadeda423a2dbde63b5c73' },
+  { id: 'annotations-fr', file: 'annotations/fr.xml', url: `${CLDR_BASE}/common/annotations/fr.xml`, sha256: 'e3de1fb3a4212ce80b02177ac3c6a2fbc76fa7e9c5570819e61cdbd714dbb098' },
+  { id: 'annotations-de', file: 'annotations/de.xml', url: `${CLDR_BASE}/common/annotations/de.xml`, sha256: '63cc426a1b077dea7581583a3096895ca197d8e19f2b7927ed1dafa089322603' },
+  { id: 'annotations-pt', file: 'annotations/pt.xml', url: `${CLDR_BASE}/common/annotations/pt.xml`, sha256: 'b3cb2d8070e5fdbe778a9f0dcc1ef9b1d8dc2cbb8a96148e577360b802993904' },
   { id: 'annotations-derived-en', file: 'annotationsDerived/en.xml', url: `${CLDR_BASE}/common/annotationsDerived/en.xml`, sha256: 'c48c2da3c8b95d987ecaf2f5466723f22575df04d19280b1e98f42ab9496b975' },
   { id: 'annotations-derived-ru', file: 'annotationsDerived/ru.xml', url: `${CLDR_BASE}/common/annotationsDerived/ru.xml`, sha256: 'efffadf2dee09c8cf13aa985a16de26488bb198a905bb4619ef1be8107d1ff23' },
   { id: 'annotations-derived-zh', file: 'annotationsDerived/zh.xml', url: `${CLDR_BASE}/common/annotationsDerived/zh.xml`, sha256: '5619a32ff81f406b5d843b9de4276871b19857cf5cff51ae7981eab865ad3733' },
+  { id: 'annotations-derived-ja', file: 'annotationsDerived/ja.xml', url: `${CLDR_BASE}/common/annotationsDerived/ja.xml`, sha256: 'c2222171cb10e61330aad6b90210ef88db6441ab6829d8cc28c49ecaeed12b8c' },
+  { id: 'annotations-derived-es', file: 'annotationsDerived/es.xml', url: `${CLDR_BASE}/common/annotationsDerived/es.xml`, sha256: '35c9d54f1a2e337c1e7c0038897253c2c4384e6b2846eacb9c40ed5d138c5fc1' },
+  { id: 'annotations-derived-fr', file: 'annotationsDerived/fr.xml', url: `${CLDR_BASE}/common/annotationsDerived/fr.xml`, sha256: 'e677c3ba6d417a42e3ce9ab4dcb4fef898571a6ef97ba12a6d5993b715c6d519' },
+  { id: 'annotations-derived-de', file: 'annotationsDerived/de.xml', url: `${CLDR_BASE}/common/annotationsDerived/de.xml`, sha256: '11e290a15f712933fc5c7a4a5619ce13c0ad373af912d0632f787d3248903a79' },
+  { id: 'annotations-derived-pt', file: 'annotationsDerived/pt.xml', url: `${CLDR_BASE}/common/annotationsDerived/pt.xml`, sha256: '9ac1ff8e44f05bf5da87686f696d19da2f8b65836ee20456d9213e6bf82524b4' },
 ];
 // IDs are stable slugs of the official Unicode emoji-test group names.
-// Russian and Chinese category labels are project translations; entry labels/keywords are CLDR.
+// Localized category labels are project translations; entry labels/keywords are CLDR.
 export const GROUPS = [
-  { id: 'smileys-emotion', en: 'Smileys & Emotion', ru: 'Смайлики и эмоции', zh: '笑脸与情感' },
-  { id: 'people-body', en: 'People & Body', ru: 'Люди и тело', zh: '人物与身体' },
-  { id: 'animals-nature', en: 'Animals & Nature', ru: 'Животные и природа', zh: '动物与自然' },
-  { id: 'food-drink', en: 'Food & Drink', ru: 'Еда и напитки', zh: '食物与饮品' },
-  { id: 'travel-places', en: 'Travel & Places', ru: 'Путешествия и места', zh: '旅行与地点' },
-  { id: 'activities', en: 'Activities', ru: 'Занятия', zh: '活动' },
-  { id: 'objects', en: 'Objects', ru: 'Предметы', zh: '物品' },
-  { id: 'symbols', en: 'Symbols', ru: 'Символы', zh: '符号' },
-  { id: 'flags', en: 'Flags', ru: 'Флаги', zh: '旗帜' },
+  { id: 'smileys-emotion', en: 'Smileys & Emotion', ru: 'Смайлики и эмоции', zh: '笑脸与情感', ja: '表情と感情', es: 'Caras y emociones', fr: 'Visages et émotions', de: 'Smileys und Gefühle', pt: 'Carinhas e emoções' },
+  { id: 'people-body', en: 'People & Body', ru: 'Люди и тело', zh: '人物与身体', ja: '人と体', es: 'Personas y cuerpo', fr: 'Personnes et corps', de: 'Menschen und Körper', pt: 'Pessoas e corpo' },
+  { id: 'animals-nature', en: 'Animals & Nature', ru: 'Животные и природа', zh: '动物与自然', ja: '動物と自然', es: 'Animales y naturaleza', fr: 'Animaux et nature', de: 'Tiere und Natur', pt: 'Animais e natureza' },
+  { id: 'food-drink', en: 'Food & Drink', ru: 'Еда и напитки', zh: '食物与饮品', ja: '食べ物と飲み物', es: 'Comida y bebida', fr: 'Aliments et boissons', de: 'Essen und Trinken', pt: 'Comidas e bebidas' },
+  { id: 'travel-places', en: 'Travel & Places', ru: 'Путешествия и места', zh: '旅行与地点', ja: '旅行と場所', es: 'Viajes y lugares', fr: 'Voyages et lieux', de: 'Reisen und Orte', pt: 'Viagens e lugares' },
+  { id: 'activities', en: 'Activities', ru: 'Занятия', zh: '活动', ja: 'アクティビティ', es: 'Actividades', fr: 'Activités', de: 'Aktivitäten', pt: 'Atividades' },
+  { id: 'objects', en: 'Objects', ru: 'Предметы', zh: '物品', ja: '持ち物と道具', es: 'Objetos', fr: 'Objets', de: 'Gegenstände', pt: 'Objetos' },
+  { id: 'symbols', en: 'Symbols', ru: 'Символы', zh: '符号', ja: '記号', es: 'Símbolos', fr: 'Symboles', de: 'Symbole', pt: 'Símbolos' },
+  { id: 'flags', en: 'Flags', ru: 'Флаги', zh: '旗帜', ja: '旗', es: 'Banderas', fr: 'Drapeaux', de: 'Flaggen', pt: 'Bandeiras' },
 ];
 export const GROUP_COUNTS = {
   'smileys-emotion': 156, 'people-body': 2049, 'animals-nature': 140,
@@ -65,14 +77,15 @@ const LICENSE = {
 };
 const hash = text => createHash('sha256').update(text).digest('hex');
 const emojiKey = text => text.replace(/\uFE0F/gu, '');
+const normalizeDashes = text => text.replace(/[\u2013\u2014]/gu, '-');
 
 // Keep this deterministic normalization in sync with the small runtime module.
-// Preserve Cyrillic й and emoji selectors/keycap marks; strip linguistic accents.
+// Preserve Cyrillic й, kana voicing and emoji selectors/keycap marks; fold Latin accents.
 export function normalizeKeywords(text) {
-  return String(text ?? '').toLowerCase().replace(/ё/gu, 'е').normalize('NFKD')
+  return normalizeDashes(String(text ?? '')).toLowerCase().replace(/ё/gu, 'е').replace(/ß/gu, 'ss').normalize('NFKD')
     .replace(/и\u0306/gu, 'й')
-    .replace(/\p{M}/gu, mark => /[\uFE00-\uFE0F\u{E0100}-\u{E01EF}\u20E3]/u.test(mark) ? mark : '')
-    .replace(/\s+/gu, ' ').trim();
+    .replace(/\p{M}/gu, mark => /[\u3099\u309A\uFE00-\uFE0F\u{E0100}-\u{E01EF}\u20E3]/u.test(mark) ? mark : '')
+    .normalize('NFC').replace(/\s+/gu, ' ').trim();
 }
 
 function decodeXml(text) {
@@ -169,22 +182,23 @@ export async function loadSources(sourceDir) {
 
 export function generateData(sources) {
   const parsed = parseEmojiTest(sources['emoji-test']);
-  const en = parseAnnotations(sources['annotations-en'], 'en');
-  parseAnnotations(sources['annotations-derived-en'], 'en', en);
-  const ru = parseAnnotations(sources['annotations-ru'], 'ru');
-  parseAnnotations(sources['annotations-derived-ru'], 'ru', ru);
-  const zh = parseAnnotations(sources['annotations-zh'], 'zh');
-  parseAnnotations(sources['annotations-derived-zh'], 'zh', zh);
+  const annotations = LANGUAGES.map(language => {
+    const labels = parseAnnotations(sources[`annotations-${language}`], language);
+    parseAnnotations(sources[`annotations-derived-${language}`], language, labels);
+    return [language, labels];
+  });
   const entries = parsed.entries.map(({ emoji, group }) => {
     const key = emojiKey(emoji);
-    const english = en.get(key), russian = ru.get(key), chinese = zh.get(key);
-    for (const [language, annotation] of [['en', english], ['ru', russian], ['zh', chinese]])
+    const names = {}, phrases = new Set();
+    for (const [language, labels] of annotations) {
+      const annotation = labels.get(key);
       assert(annotation?.name && annotation?.keywords, `Missing ${language} CLDR name/keywords for ${emoji}`);
-    const phrases = [...new Set([
-      english.name, russian.name, ...english.keywords.split('|'), ...russian.keywords.split('|'),
-      chinese.name, ...chinese.keywords.split('|'),
-    ].map(normalizeKeywords))];
-    return { emoji, en: english.name, ru: russian.name, zh: chinese.name, keywords: phrases.join(' '), group };
+      // Use regular spaces even before French colons; leave the emoji sequence untouched.
+      names[language] = normalizeDashes(annotation.name).replace(/\u202F/gu, ' ');
+      phrases.add(normalizeKeywords(annotation.name));
+      for (const keyword of annotation.keywords.split('|')) phrases.add(normalizeKeywords(keyword));
+    }
+    return { emoji, ...names, keywords: [...phrases].join(' '), group };
   });
   const metadata = {
     emojiVersion: EMOJI_VERSION, cldrVersion: CLDR_VERSION, cldrCommit: CLDR_COMMIT,
@@ -214,24 +228,27 @@ export function validateData(data) {
   assert.deepEqual(metadata.emojiVersionCounts, VERSION_COUNTS);
   assert.deepEqual(metadata.groupCounts, GROUP_COUNTS);
   assert.deepEqual(groups, GROUPS);
+  for (const group of groups) for (const language of LANGUAGES)
+    assert(typeof group[language] === 'string' && group[language].trim(), `Missing ${language} category ${group.id}`);
   assert.equal(metadata.count, EXPECTED_COUNT);
   assert.equal(entries.length, EXPECTED_COUNT);
   const seen = new Set(), counts = Object.fromEntries(GROUPS.map(g => [g.id, 0]));
   for (const entry of entries) {
-    assert.deepEqual(Object.keys(entry), ['emoji', 'en', 'ru', 'zh', 'keywords', 'group']);
+    assert.deepEqual(Object.keys(entry), ['emoji', ...LANGUAGES, 'keywords', 'group']);
     assert(typeof entry.emoji === 'string' && entry.emoji && !seen.has(entry.emoji), 'Invalid or duplicate emoji');
     // Regional indicators, ZWJ, presentation selectors, keycaps and subdivision tags
     // are essential Unicode sequence parts, not assets or stand-alone components.
     assert(/^[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}0-9#*\u200D\uFE0F\u20E3\u{E0020}-\u{E007F}]+$/u.test(entry.emoji), `Non-emoji Unicode sequence ${entry.emoji}`);
     assert(typeof entry.en === 'string' && /[a-z]/iu.test(entry.en), 'Missing English label');
-    // CLDR uses some Latin acronyms in both Russian and Chinese labels.
-    assert(typeof entry.ru === 'string' && entry.ru.trim(), 'Missing Russian label');
-    assert(typeof entry.zh === 'string' && entry.zh.trim(), 'Missing Chinese label');
     assert(typeof entry.keywords === 'string' && entry.keywords === normalizeKeywords(entry.keywords), 'Non-normalized keywords');
     assert(/[а-яё]/iu.test(entry.keywords), 'Missing Russian searchable text');
     assert(/\p{Script=Han}/u.test(entry.keywords), 'Missing Chinese searchable text');
-    for (const name of [entry.en, entry.ru, entry.zh])
-      assert(entry.keywords.includes(normalizeKeywords(name)), 'Name missing from keywords');
+    // Official CLDR names can be acronyms even in non-Latin locales.
+    for (const language of LANGUAGES) {
+      const name = entry[language];
+      assert(typeof name === 'string' && name.trim(), `Missing ${language} label for ${entry.emoji}`);
+      assert(entry.keywords.includes(normalizeKeywords(name)), `Missing ${language} name from keywords for ${entry.emoji}`);
+    }
     assert(Object.hasOwn(counts, entry.group), `Unknown category ${entry.group}`);
     counts[entry.group]++;
     seen.add(entry.emoji);

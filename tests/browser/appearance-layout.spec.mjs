@@ -7,7 +7,7 @@ let fixture;
 test.beforeAll(async()=>{fixture=await buildFixture();});
 const words={
  en:{title:'Workspace appearance',preview:'Preview in workspace list',type:'Select icon type',color:'Select icon color',icon:'Select icon',emoji:'Select emoji',paste:'Or paste your emoji',upload:'Upload image',modes:['Icon','Emoji','Image'],category:'Emoji category',search:'Search emoji',all:'All categories',cancel:'Cancel',save:'Save',close:'Close',reset:'Restore default'},
- ru:{title:'Значок рабочего пространства',preview:'Вид на боковой панели',type:'Выберите тип значка',color:'Выберите цвет значка',icon:'Выберите значок',emoji:'Выберите эмодзи',paste:'Или вставьте свой эмодзи',upload:'Загрузите изображение',modes:['Значок','Эмодзи','Изображение'],category:'Категория эмодзи',search:'Поиск эмодзи',all:'Все категории',cancel:'Отмена',save:'Сохранить',close:'Закрыть',reset:'Восстановить по умолчанию'},
+ ru:{title:'Значок рабочего пространства',preview:'Вид на боковой панели',type:'Выберите тип значка',color:'Выберите цвет значка',icon:'Выберите значок',emoji:'Выберите эмодзи',paste:'Или вставьте свой эмодзи',upload:'Загрузите изображение',modes:['Значок','Эмодзи','Изображение'],category:'Категория эмодзи',search:'Поиск эмодзи',all:'Все категории',cancel:'Отмена',save:'Сохранить',close:'Закрыть',reset:'По умолчанию'},
 };
 const pageErrors=new WeakMap();
 test.beforeEach(({page})=>{const errors=[];pageErrors.set(page,errors);page.on('pageerror',error=>errors.push(error.message));});

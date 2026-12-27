@@ -4,7 +4,7 @@
 
 # DSH Tinker
 
-[English](README.md) · [中文](README.zh-CN.md) · **Русский**
+[English](README.md) | [中文](README.zh-CN.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | **Русский** | [Português](README.pt.md)
 
 Плагин для [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness): значки рабочих пространств, логотипы моделей ИИ, флажки для чатов, оформление профиля и больше места на боковой панели.
 

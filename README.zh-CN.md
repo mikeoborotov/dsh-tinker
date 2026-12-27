@@ -4,7 +4,7 @@
 
 # DSH Tinker
 
-[English](README.md) · **中文** · [Русский](README.ru.md)
+[English](README.md) | **中文** | [日本語](README.ja.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Русский](README.ru.md) | [Português](README.pt.md)
 
 一款让 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 用起来更顺手的插件。为工作区设置图标，显示 AI 模型标志，给会话加旗标，自定义昵称和头像，让侧边栏更简洁。
 

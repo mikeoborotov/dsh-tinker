@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { buildFixture } from '../build-fixture.mjs';
 import samples from '../image-fixtures.json' with { type: 'json' };
+import { EMOJI } from '../../src/emoji-catalog.js';
 import { UNREAD_STORAGE_KEY } from '../../src/unread.js';
 
 let fixture;
@@ -191,6 +192,45 @@ test('Chinese icon and emoji searches retain the category, query and draft acros
   expect(await storage(page)).toBeNull();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   expect((await state(page)).appearances.w1).toEqual({ kind: 'emoji', emoji: '🚀' });
+});
+
+test('all eight languages: narrow workspace editor searches localized icons and emoji', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 620 });
+  await setup(page); await open(page);
+  const dictionaries = await page.evaluate(() => window.fixture.dictionaries);
+  const settings = { en: 'settings', zh: '设置', ja: '設定', es: 'configuracion', fr: 'paramètres', de: 'Einstellungen', ru: 'настройки', pt: 'configurações' };
+  const languages = Object.keys(settings);
+  expect(Object.keys(dictionaries).sort()).toEqual([...languages].sort());
+  const dialog = page.getByRole('dialog'), search = dialog.getByRole('searchbox');
+  const button = name => dialog.getByRole('button', { name, exact: true });
+  const rocket = EMOJI.find(entry => entry.emoji === '🚀');
+  let query = '';
+  for (const language of languages) await test.step(language, async () => {
+    const t = dictionaries[language];
+    expect(t.language).toBe(language);
+    await page.evaluate(code => window.fixture.setLanguage(code, { passLang: false }), language);
+    await expect(dialog).toHaveAccessibleName(t.changeAppearance);
+    await expect(dialog.locator('.wsp-kind-choice')).toHaveText([t.icon, t.emoji, t.image]);
+    for (const name of [t.reset, t.cancel, t.save]) await expect(button(name)).toBeInViewport({ ratio: 1 });
+    await button(t.icon).click();
+    await expect(search).toHaveAccessibleName(t.searchIcons);
+    await search.fill(settings[language]);
+    await expect(button(t['icon.settings'])).toBeVisible();
+    await search.fill(t['icon.wallet']);
+    await expect(button(t['icon.wallet'])).toBeVisible();
+    await expect(button(t['icon.folder'])).toHaveCount(0);
+    await button(t.emoji).click();
+    await expect(search).toHaveAccessibleName(t.searchEmoji);
+    await expect(search).toHaveValue(query);
+    await expect(button(t.emojiCategory)).toHaveAccessibleDescription(t.allEmoji);
+    query = rocket[language];
+    await search.fill(query);
+    await expect(button(query)).toHaveText(rocket.emoji);
+    const labels = dialog.locator('h2, .wsp-kind-choice > span, .wsp-category-value, .wsp-appearance-content + div button, .wsp-reset-action');
+    expect.soft(await labels.evaluateAll(items => items.filter(el => el.scrollWidth > el.clientWidth + 1
+      || el.scrollHeight > el.clientHeight + 1).map(el => el.textContent))).toEqual([]);
+  });
+  expect(await storage(page)).toBeNull();
 });
 
 test('Chinese color controls and validation expose translated accessible names and errors', async ({ page }) => {
@@ -530,7 +570,7 @@ for (const kind of Object.keys(resetAppearances)) {
   });
   for (const language of ['en', 'ru']) test(`${kind} ${language} reset applies native folder only on Save and preserves other workspace`, async ({ page }) => {
     const seed = resetSeed(kind); await setup(page, { seed, language }); await open(page);
-    const reset = language === 'ru' ? 'Восстановить по умолчанию' : 'Restore default';
+    const reset = language === 'ru' ? 'По умолчанию' : 'Restore default';
     await page.getByRole('button', { name: reset, exact: true }).click(); expect(await state(page)).toEqual(seed);
     await page.getByRole('button', { name: language === 'ru' ? 'Сохранить' : 'Save', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('.wsp-workspace-icon')).toHaveCount(0);

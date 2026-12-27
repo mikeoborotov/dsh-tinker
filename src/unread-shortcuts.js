@@ -17,7 +17,14 @@ export function createUnreadShortcut(ctx, { prefs, reminders, t }) {
   return {
     id: UNREAD_COMMAND_ID,
     label: () => t('markUnread'),
-    aliases: ['flag chat', 'flag session for later', 'флажок чата', 'отметить на потом', '会话旗标', '标记会话', '稍后查看'],
+    aliases: [
+      'flag chat', 'flag session for later', 'флажок чата', 'отметить на потом', '会话旗标', '标记会话', '稍后查看',
+      '後で見る', 'あとで見る', 'フラグを付ける', 'セッションのフラグ',
+      'Marcar para después', 'Marcar chat', 'Poner bandera', 'Marcar sesión para más tarde',
+      'Marquer pour plus tard', 'Ajouter un drapeau', 'Marquer la conversation', 'Lire plus tard',
+      'Für später vormerken', 'Chat vormerken', 'Fähnchen setzen', 'Chat markieren',
+      'Marcar para depois', 'Marcar conversa', 'Sinalizar conversa', 'Bandeira da sessão',
+    ],
     defaults: Object.fromEntries(Object.entries(UNREAD_DEFAULT_PROFILES).filter(([, value]) => value !== null)),
     regions: ['page', 'editable'],
     modals: ['sidebar'],

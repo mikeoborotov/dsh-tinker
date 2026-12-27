@@ -103,7 +103,7 @@ export function BackupReview({ review, t, defaultName, close, restore, busy }) {
       <button type="button" aria-label={t('close')} disabled={busy} onClick={close}><BackupIcon name="close" /></button>
     </header>
     <div className="wsp-settings-card wsp-backup-source"><BackupIcon name="file" />
-      <div><strong>{t('backupFrom')}{lang === 'zh' ? '' : ' '}{date}</strong><div><bdi>{name}</bdi><span>Tinker {data.tinkerVersion}</span></div></div>
+      <div><strong>{t('backupFrom')}{lang === 'zh' || lang === 'ja' ? '' : ' '}{date}</strong><div><bdi>{name}</bdi><span>Tinker {data.tinkerVersion}</span></div></div>
     </div>
     <ChangeTable changes={changes} t={t} defaultName={defaultName} />
     <footer><p>{t('backupReplace')}</p><div>

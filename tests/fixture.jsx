@@ -35,6 +35,7 @@ const ctx={
 };
 window.fixture={
  mount(){apply(ctx);},
+ get dictionaries(){return localeTables.workspacePlus;},
  change(selection){ directory.set({...directory.getSnapshot(),current:selection});sessions.set(s=>({...s,byId:{...s.byId,s1:{projectionValues:{modelSelection:{next:selection}}}}}));},
  dispose(){for(const r of roots)r.unmount();for(const fn of effects.reverse())fn();},
  prefs:()=>createPreferences(localStorage,ICON_IDS), vendorOf,

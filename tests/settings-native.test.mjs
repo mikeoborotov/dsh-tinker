@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { basename } from 'node:path';
 import { build } from 'esbuild';
-import enMetadata from '../locale/en.json' with { type:'json' };
-import ruMetadata from '../locale/ru.json' with { type:'json' };
-import zhMetadata from '../locale/zh.json' with { type:'json' };
+import { DETAIL_DOCUMENTS } from '../scripts/readme.mjs';
 import icons from '../src/workspace-icons.json' with { type:'json' };
+const languages = ['en','zh','ja','es','fr','de','ru','pt'];
 const rootPath=fileURLToPath(new URL('../',import.meta.url));
 const source=await readFile(new URL('../src/client.jsx',import.meta.url),'utf8');
 const registration=source.match(/ctx\.slots\.inject\('settings\.section\.icon',[\s\S]*?SettingsSectionIcon\)\);/)?.[0];
@@ -33,15 +33,20 @@ test('exact native Switch and lower optional SlotRegistry fixture hashes stay po
     for(const file of data.files){const bytes=await readFile(new URL(file.path,base));assert.equal(bytes.length,file.bytes);assert.equal(createHash('sha256').update(bytes).digest('hex'),file.sha256);}
   }
 });
-test('all Tinker dictionaries include every string, metadata description and searchable icon name',()=>{
+test('all Tinker dictionaries include every string, metadata description and searchable icon name',async()=>{
   assert.equal(icons.length,36);
-  for(const [language,metadata] of Object.entries({en:enMetadata,ru:ruMetadata,zh:zhMetadata})) {
+  assert.deepEqual(Object.keys(dictionaries).sort(),[...languages].sort());
+  for(const language of languages) {
+    const metadata=JSON.parse(await readFile(new URL(`../locale/${language}.json`,import.meta.url),'utf8'));
     const dict=dictionaries[language];
     assert.equal(dict.language,language);
     assert.equal(dict.settingsDescription,metadata.meta.description);
     assert.deepEqual(Object.keys(dict).sort(),Object.keys(dictionaries.en).sort());
-    const script={en:/[a-z]/i,ru:/\p{Script=Cyrillic}/u,zh:/\p{Script=Han}/u}[language];
-    for (const [key,value] of Object.entries(dict)) if(key!=='language') assert.match(value,script,language+': '+key);
+    const script={ru:/\p{Script=Cyrillic}/u,zh:/\p{Script=Han}/u,ja:/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u}[language] ?? /\p{Script=Latin}/u;
+    for (const [key,value] of Object.entries(dict)) if(key!=='language') {
+      assert.match(value,script,language+': '+key);
+      assert.deepEqual(value.match(/\{[^}]+\}/g),dictionaries.en[key].match(/\{[^}]+\}/g),language+': '+key);
+    }
     for(const icon of icons) assert.equal(dict['icon.'+icon.id],icon[language]);
     assert.equal(dict.markUnread,dict.unread);
     assert.ok(dict.profileFeatureDescription.includes(dict.profileCustomize));
@@ -52,11 +57,11 @@ test('all Tinker dictionaries include every string, metadata description and sea
 });
 
 test('all READMEs and plugin detail documents use the actual menu and reset labels in the right sections',async()=>{
-  for(const [language,suffix] of [['en',''],['ru','.ru'],['zh','.zh-CN']]) {
-    const dict=dictionaries[language];
-    for (const name of ['README','DETAIL']) {
-      const file=`${name}${suffix}.md`;
+  for(const {locale,readme,detail} of DETAIL_DOCUMENTS) {
+    const dict=dictionaries[basename(locale,'.json')];
+    for (const file of [readme,detail]) {
       const text=await readFile(new URL('../'+file,import.meta.url),'utf8');
+      assert.ok(text.includes('/ Tinker / '+dict.recoveryTab+'**'),file+': recoveryTab');
       const sections=text.split(/^### /m);
       for (const [section,key] of [[2,'appearance'],[3,'markUnread'],[4,'profileCustomize'],[4,'profileReset']]) {
         assert.ok(sections[section].includes('**'+dict[key]+'**'),file+': '+key);
@@ -65,10 +70,15 @@ test('all READMEs and plugin detail documents use the actual menu and reset labe
   }
 });
 
-test('Russian and Chinese commands stay distinct from neighboring Harness actions and read-status shortcuts',()=>{
+test('translated commands stay distinct from neighboring Harness actions and read-status shortcuts',()=>{
   for(const [language,workspace,account,chat] of [
-    ['ru',['Переименовать','Показать в папке','Показать в Finder','Архивировать все сеансы','Удалить рабочую область'],['Настройки','Обратная связь','Выйти'],['Отметить как прочитанное','Отметить как непрочитанное','Переключить прочитано/не прочитано']],
-    ['zh',['重命名','在文件夹显示','在 Finder 中显示','归档所有会话','删除工作区'],['设置','意见反馈','退出登录'],['标为已读','标为未读','切换已读/未读']],
+    ['zh',['重命名','编辑工作区…','在文件夹显示','在 Finder 中显示','归档所有会话','删除工作区'],['设置','意见反馈','退出登录'],['标为已读','标为未读','切换已读/未读']],
+    ['ja',['名前を変更','ワークスペースを編集…','フォルダーに表示','Finder に表示','すべてのセッションをアーカイブ','ワークスペースを削除'],['設定','フィードバック','ログアウト'],['既読にする','未読にする','既読・未読を切り替え']],
+    ['es',['Cambiar nombre','Editar espacio de trabajo…','Mostrar en la carpeta','Mostrar en Finder','Archivar todas las sesiones','Eliminar espacio de trabajo'],['Configuración','Comentarios','Cerrar sesión'],['Marcar como leído','Marcar como no leído','Alternar leído/no leído']],
+    ['fr',['Renommer','Modifier l’espace de travail…','Afficher dans le dossier','Afficher dans le Finder','Archiver toutes les sessions',"Supprimer l'espace de travail"],['Paramètres','Commentaires','Se déconnecter'],['Marquer comme lu','Marquer comme non lu','Basculer lu/non lu']],
+    ['de',['Umbenennen','Arbeitsbereich bearbeiten…','Im Ordner anzeigen','Im Finder anzeigen','Alle Sitzungen archivieren','Arbeitsbereich löschen'],['Einstellungen','Rückmeldung','Abmelden'],['Als gelesen markieren','Als ungelesen markieren','Gelesen/ungelesen umschalten']],
+    ['ru',['Переименовать','Изменить рабочее пространство…','Показать в папке','Показать в Finder','Архивировать все сеансы','Архивировать все сессии','Удалить рабочую область','Удалить рабочее пространство'],['Настройки','Обратная связь','Выйти'],['Отметить как прочитанное','Отметить как непрочитанное','Переключить прочитано/не прочитано','Отметить как прочитанное/непрочитанное']],
+    ['pt',['Renomear','Editar espaço de trabalho…','Mostrar na pasta','Mostrar no Finder','Arquivar todas as sessões','Excluir espaço de trabalho'],['Configurações','Comentários','Sair'],['Marcar como lido','Marcar como não lido','Alternar lido/não lido']],
   ]) {
     const {appearance,profileCustomize,markUnread}=dictionaries[language];
     assert.equal(new Set([appearance,profileCustomize,markUnread]).size,3);

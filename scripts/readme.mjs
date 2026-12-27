@@ -5,8 +5,13 @@ import { fileURLToPath } from 'node:url';
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 export const DETAIL_DOCUMENTS = [
   { locale: 'locale/en.json', readme: 'README.md', detail: 'DETAIL.md', heading: 'Features' },
-  { locale: 'locale/ru.json', readme: 'README.ru.md', detail: 'DETAIL.ru.md', heading: 'Возможности' },
   { locale: 'locale/zh.json', readme: 'README.zh-CN.md', detail: 'DETAIL.zh-CN.md', heading: '功能' },
+  { locale: 'locale/ja.json', readme: 'README.ja.md', detail: 'DETAIL.ja.md', heading: '機能' },
+  { locale: 'locale/es.json', readme: 'README.es.md', detail: 'DETAIL.es.md', heading: 'Funciones' },
+  { locale: 'locale/fr.json', readme: 'README.fr.md', detail: 'DETAIL.fr.md', heading: 'Fonctionnalités' },
+  { locale: 'locale/de.json', readme: 'README.de.md', detail: 'DETAIL.de.md', heading: 'Funktionen' },
+  { locale: 'locale/ru.json', readme: 'README.ru.md', detail: 'DETAIL.ru.md', heading: 'Возможности' },
+  { locale: 'locale/pt.json', readme: 'README.pt.md', detail: 'DETAIL.pt.md', heading: 'Recursos' },
 ];
 
 // Keep byte offsets in the original Buffer, including all suffix line endings.

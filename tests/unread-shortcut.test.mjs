@@ -51,7 +51,9 @@ test('flag shortcut follows the active language and remains searchable by local 
   assert.equal(command.label(),'稍后查看');
   label='Отметить на потом';
   assert.equal(command.label(),label);
-  for(const term of ['flag chat','флажок чата','会话旗标','标记会话']) assert.ok(command.aliases.includes(term));
+  for(const term of ['flag chat','флажок чата','会话旗标','标记会话','フラグを付ける','Poner bandera','Ajouter un drapeau','Fähnchen setzen','Sinalizar conversa']) {
+    assert.ok(command.aliases.includes(term),term);
+  }
 });
 
 test('stable command and defaults pass the real lower-bound SDK definition validator',()=>{

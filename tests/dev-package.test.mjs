@@ -14,8 +14,8 @@ import { DETAIL_DOCUMENTS, detailFromReadme } from '../scripts/readme.mjs';
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const read = name => readFile(path.join(projectRoot, name));
 const screenshots = PACKAGE_FILES.filter(name => name.startsWith('docs/images/'));
-const translations = ['README.zh-CN.md', 'README.ru.md'];
-const locales = ['locale/en.json', 'locale/ru.json', 'locale/zh.json'];
+const translations = DETAIL_DOCUMENTS.filter(doc => doc.readme !== 'README.md');
+const locales = DETAIL_DOCUMENTS.map(doc => doc.locale);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const require = createRequire(import.meta.url);
 const fixtureReadme = Buffer.from([
@@ -74,7 +74,7 @@ async function fixture(run) {
     await mkdir(path.join(root, 'src'));
     await mkdir(path.join(root, 'locale'));
     await mkdir(path.join(root, 'docs/images'), { recursive: true });
-    for (const name of [...screenshots, ...translations]) await writeFile(path.join(root, name), await read(name));
+    for (const name of [...screenshots, ...translations.map(doc => doc.readme)]) await writeFile(path.join(root, name), await read(name));
     for (const name of ['package-lock.json', 'cordis.patch.yml', 'index.js', 'icon.svg', 'LICENSE', 'THIRD_PARTY_NOTICES.md', ...locales]) await writeFile(path.join(root, name), await read(name));
     const manifest = JSON.parse(await read('package.json'));
     manifest.scripts = { prepack: 'node -e "require(\'fs\').writeFileSync(\'LIFECYCLE_RAN\',\'bad\');process.exit(73)"' };
@@ -134,7 +134,7 @@ test('dev tgz is a fresh real npm package with matching metadata, factory, local
   assert.equal(sha256(bytes), result.sha256);
   const files = readPackageTarball(bytes);
   assert.equal(screenshots.length, 12);
-  for (const name of [...screenshots, ...translations]) assert.deepEqual(files.get(name), await read(name), name);
+  for (const name of screenshots) assert.deepEqual(files.get(name), await read(name), name);
   assert.deepEqual([...files.keys()].sort(), PACKAGE_FILES);
   const manifest = verifyDevPackage(files, result.version);
   assert.equal(manifest.name, DEV_NAME);
@@ -153,6 +153,7 @@ test('dev tgz is a fresh real npm package with matching metadata, factory, local
   assert.equal(sha256(files.get('README.md')), sha256(readme));
   for (const { locale, detail, readme: name, heading } of DETAIL_DOCUMENTS) {
     const sourceReadme = await readFile(path.join(root, name));
+    assert.deepEqual(files.get(name), sourceReadme, name);
     assert.deepEqual(files.get(detail), detailFromReadme(sourceReadme, heading), 'Derive ' + detail + ' from the snapshot, not a stale generated source file');
     const expected = JSON.parse(await read(locale));
     expected.meta.title = DEV_TITLE;
@@ -289,7 +290,7 @@ test('README-only edits get a new immutable archive and provenance while unchang
 
 test('translated README edits change the snapshot and only regenerate the matching detail', { timeout: 120_000 }, async () => fixture(async (root, temporaryParent) => {
   let previous = await packDev({ sourceRoot: root, temporaryParent });
-  for (const { readme, detail, heading } of DETAIL_DOCUMENTS.filter(doc => translations.includes(doc.readme))) {
+  for (const { readme, detail, heading } of translations) {
     const updated = Buffer.concat([await read(readme), Buffer.from('\r\n' + heading + '\r\n')]);
     await writeFile(path.join(root, readme), updated);
     const next = await packDev({ sourceRoot: root, temporaryParent });
