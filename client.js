@@ -290,8 +290,11 @@ var targetAttributes = ["data-slot", "aria-haspopup", "aria-busy", "title", "dat
 function composerBoundary(marker) {
   const toolbar = marker.closest('[data-slot="conversation.input.right"]')?.parentElement;
   if (toolbar) {
-    const getScopes = () => toolbar.querySelectorAll(':scope > [data-slot="conversation.input.model"]');
-    return { getScopes, boundary: toolbar, targetAttributes };
+    const getScopes = () => {
+      const slots = toolbar.querySelectorAll(':scope > [data-slot="conversation.input.model"], :scope > div:not([data-slot], [data-slot-item]) > div[data-slot="conversation.input.model"]');
+      return slots.length === 1 ? slots : [];
+    };
+    return { getScopes, boundary: toolbar, targetAttributes: [...targetAttributes, "data-slot-item"] };
   }
   const scopes = [];
   for (let el = marker.parentElement, depth = 0; el && depth < 4; el = el.parentElement, depth++) scopes.push(el);

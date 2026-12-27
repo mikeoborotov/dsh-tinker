@@ -4,9 +4,14 @@ const targetAttributes = ['data-slot', 'aria-haspopup', 'aria-busy', 'title', 'd
 export function composerBoundary(marker) {
   const toolbar = marker.closest('[data-slot="conversation.input.right"]')?.parentElement;
   if (toolbar) {
-    // The sibling slot may mount late or be replaced. Do not search other toolbar contributions.
-    const getScopes = () => toolbar.querySelectorAll(':scope > [data-slot="conversation.input.model"]');
-    return { getScopes, boundary: toolbar, targetAttributes };
+    // In 0.4.0-rc.1 InputBar wraps the model slot in one plain div.
+    // Resolve it on each update without entering other toolbar contributions.
+    const getScopes = () => {
+      const slots = toolbar.querySelectorAll(':scope > [data-slot="conversation.input.model"], '
+        + ':scope > div:not([data-slot], [data-slot-item]) > div[data-slot="conversation.input.model"]');
+      return slots.length === 1 ? slots : [];
+    };
+    return { getScopes, boundary: toolbar, targetAttributes: [...targetAttributes, 'data-slot-item'] };
   }
   const scopes = [];
   for (let el = marker.parentElement, depth = 0; el && depth < 4; el = el.parentElement, depth++) scopes.push(el);

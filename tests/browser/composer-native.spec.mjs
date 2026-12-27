@@ -32,10 +32,14 @@ const menu = `<div data-model-menu id="picker-menu" role="group"><div class="scr
     <button role="menuitemradio" title="DeepSeek" aria-checked="true"><span>${label}</span><span>${svg('check', 14)}</span></button>
   </section></div></div>`;
 
-async function mount(page, children, busy = false) {
+const modelSlot = (children, busy = false) => `<div data-slot="conversation.input.model"><div><button id="trigger" title="DeepSeek" aria-busy="${busy}"
+  aria-haspopup="menu" aria-expanded="true" aria-controls="picker-menu" style="--dsh-model-anchor:--dsh-model-picker">${children}</button></div></div>`;
+const otherSlot = modelSlot(glyph + label + arrow).replace('id="trigger"', 'class="other"');
+
+async function mount(page, children, busy = false, wrappedSlot = false) {
+  const slot = modelSlot(children, busy);
   await page.setContent(`<main><div id="toolbar"><div data-slot="conversation.input.right"><div data-slot-item><span id="marker"></span></div></div>
-    <div data-slot="conversation.input.model"><div><button id="trigger" title="DeepSeek" aria-busy="${busy}"
-    aria-haspopup="menu" aria-expanded="true" aria-controls="picker-menu" style="--dsh-model-anchor:--dsh-model-picker">${children}</button></div></div></div></main>
+    ${wrappedSlot ? `<div>${slot}</div>` : slot}</div></main>
     <div data-document-portal style="display:contents">${menu}</div>`);
   await page.addStyleTag({ content: CSS + layout });
   await page.addScriptTag({ content: code });
@@ -140,6 +144,41 @@ test('switching the model slot to Codex leaves both the bolt and chevron visible
   await expect(page.locator('#trigger > svg:visible')).toHaveCount(2);
   await expect(page.locator('#trigger .wsp-composer-icon:visible')).toHaveCount(1);
   await expect(page.locator('.wsp-model-menu-icon')).toHaveCount(0);
+});
+
+test('0.4.0-rc.1 model wrapper keeps the logo, chevron and menu scoped across replacements', async ({ page }) => {
+  await mount(page, glyph + label + arrow, false, true);
+  const logo = page.locator('#trigger .wsp-composer-icon:visible');
+  const chevron = page.locator('#trigger > svg:last-child');
+  const menuIcon = page.locator('#picker-menu .wsp-model-menu-icon:visible');
+  await expect(logo).toHaveCount(1);
+  await expect(chevron).toBeVisible();
+  await expect(menuIcon).toHaveAttribute('data-vendor', 'DeepSeek');
+
+  const wrapper = page.locator('#toolbar > div:has(#trigger)');
+  await wrapper.evaluate((el, { fresh, other }) => {
+    el.previousElementSibling.insertAdjacentHTML('beforeend', other);
+    el.parentElement.insertAdjacentHTML('afterend', `<div>${other}</div>`);
+    el.outerHTML = `<div data-slot="other">${other}</div><div data-slot-item>${other}</div>
+      <div><div>${other}</div></div><div>${fresh}</div>`;
+  }, { fresh: modelSlot(glyph + label + arrow), other: otherSlot });
+  await expect(logo).toHaveCount(1);
+  await expect(chevron).toBeVisible();
+  await expect(menuIcon).toHaveCount(1);
+  await expect(page.locator('.other [data-wsp-owned]')).toHaveCount(0);
+  await wrapper.evaluate(el => el.remove());
+  await expect(page.locator('[data-wsp-owned]')).toHaveCount(0);
+});
+
+test('ambiguous direct and wrapped model slots leave both triggers and the menu alone', async ({ page }) => {
+  await mount(page, glyph + label + arrow);
+  await page.locator('#toolbar').evaluate((el, other) => el.insertAdjacentHTML('beforeend', `<div>${other}</div>`), otherSlot);
+  await expect(page.locator('[data-wsp-owned]')).toHaveCount(0);
+  await expect(page.locator('#toolbar button > svg:visible')).toHaveCount(2);
+  await page.locator('#toolbar > div:has(.other)').evaluate(el => el.setAttribute('data-slot-item', ''));
+  await expect(page.locator('#trigger .wsp-composer-icon:visible')).toHaveCount(1);
+  await expect(page.locator('#picker-menu .wsp-model-menu-icon:visible')).toHaveCount(1);
+  await expect(page.locator('.other [data-wsp-owned]')).toHaveCount(0);
 });
 
 test('only the model slot owns the trigger, including after a slot replacement', async ({ page }) => {
