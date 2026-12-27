@@ -201,11 +201,12 @@ test('chat flags are distinct from native read status across package and UI desc
   }
 });
 
-test('all eleven screenshots in the detail document are local PNGs packaged with the README', async () => {
+test('all twelve screenshots in the detail document are local PNGs packaged with the README', async () => {
   const detail = detailFromReadme(await read('README.md')).toString();
   const screenshots = [...detail.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)];
-  assert.equal(screenshots.length, 11);
+  assert.equal(screenshots.length, 12);
   const paths = screenshots.map(([, , name]) => name);
+  assert.deepEqual(paths.slice(-2), ['docs/images/settings-features.png', 'docs/images/restore-preview.png']);
   assert.equal(new Set(paths).size, paths.length);
   for (const [, alt, name] of screenshots) {
     assert.ok(alt.trim());
