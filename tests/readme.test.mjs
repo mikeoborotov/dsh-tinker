@@ -3,29 +3,66 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { detailFromReadme, writeDetailDocument } from '../scripts/readme.mjs';
+import { DETAIL_DOCUMENTS, detailFromReadme, writeDetailDocument } from '../scripts/readme.mjs';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const read = name => readFile(path.join(projectRoot, name));
-const readmes = { English: 'README.md', 中文: 'README.zh-CN.md', Русский: 'README.ru.md' };
 const documents = [
-  { language: 'en', readme: readmes.English, detail: 'DETAIL.md', heading: 'Features' },
-  { language: 'ru', readme: readmes.Русский, detail: 'DETAIL.ru.md', heading: 'Возможности' },
-  { language: 'zh', readme: readmes.中文, detail: 'DETAIL.zh-CN.md', heading: '功能' },
+  ['en', 'English', 'Features'],
+  ['zh', '中文', '功能'],
+  ['ja', '日本語', '機能'],
+  ['es', 'Español', 'Funciones'],
+  ['fr', 'Français', 'Fonctionnalités'],
+  ['de', 'Deutsch', 'Funktionen'],
+  ['ru', 'Русский', 'Возможности'],
+  ['pt', 'Português', 'Recursos'],
+].map(([language, label, heading]) => {
+  const suffix = language === 'en' ? '' : language === 'zh' ? '.zh-CN' : '.' + language;
+  return { language, label, heading, locale: `locale/${language}.json`, readme: `README${suffix}.md`, detail: `DETAIL${suffix}.md` };
+});
+const expectedFiles = [
+  ...documents.flatMap(doc => [doc.readme, doc.detail, doc.locale]),
+  'LICENSE', 'THIRD_PARTY_NOTICES.md', 'client.js', 'cordis.patch.yml', 'icon.svg', 'index.js', 'package.json',
 ];
-const expectedFiles = [...documents.map(doc => doc.detail), 'LICENSE', ...Object.values(readmes), 'THIRD_PARTY_NOTICES.md', 'client.js', 'cordis.patch.yml', 'icon.svg', 'index.js', 'locale/en.json', 'locale/ru.json', 'locale/zh.json', 'package.json'];
+
+test('the generator pairs each supported locale with its own README, detail and Features heading', () => {
+  assert.deepEqual(DETAIL_DOCUMENTS, documents.map(({ locale, readme, detail, heading }) => ({ locale, readme, detail, heading })));
+});
 
 test('README translations link to one another and share the original images and release links', async () => {
   const targets = text => [...text.matchAll(/\]\(([^\s)]+)/g)].map(m => m[1]).filter(href => !href.startsWith('README.'));
-  const original = targets((await read(readmes.English)).toString());
-  for (const [language, file] of Object.entries(readmes)) {
+  const headings = text => [...text.matchAll(/^(#{1,3}) +\S/gm)].map(match => match[1]);
+  const original = (await read('README.md')).toString();
+  for (const { language, readme: file, detail } of documents) {
     const text = (await read(file)).toString().replaceAll('\r\n', '\n');
-    const navigation = Object.entries(readmes).map(([label, href]) =>
-      label === language ? `**${label}**` : `[${label}](${href})`).join(' · ');
-    assert.ok(text.includes('# DSH Tinker\n\n' + navigation + '\n'), file);
-    assert.deepEqual(targets(text), original, file);
-    assert.match(text, /```text\n +dsh-tinker\n +```/);
+    const navigation = documents.map(doc =>
+      doc.language === language ? `**${doc.label}**` : `[${doc.label}](${doc.readme})`).join(' | ');
+    assert.deepEqual(text.split('\n').slice(4, 7), ['# DSH Tinker', '', navigation], file);
+    assert.deepEqual(targets(text), targets(original), file);
+    assert.deepEqual(headings(text), headings(original), file);
+    const features = (await read(detail)).toString();
+    assert.equal(features.match(/<details>\s*<summary>[^<]*\S<\/summary>/g)?.length, 3, detail);
+    assert.equal(features.match(/<\/details>/g)?.length, 3, detail);
     assert.ok(text.includes('`Ctrl+Alt+U`'), file);
+  }
+});
+
+test('every README pins the install snippet to this release and explains why after step four', async () => {
+  const { name, version } = JSON.parse(await read('package.json'));
+  for (const { readme, heading } of documents) {
+    const bytes = await read(readme);
+    const detail = detailFromReadme(bytes, heading);
+    const prefix = bytes.subarray(0, bytes.length - detail.length).toString().replaceAll('\r\n', '\n');
+    const snippets = [...prefix.matchAll(/^   ```text\n   (.+)\n   ```$/gm)];
+    assert.deepEqual(snippets.map(match => match[1]), [`${name}@${version}`], readme);
+    assert.equal(prefix.match(/<details>/g)?.length, 1, readme);
+    assert.equal(prefix.match(/<\/details>/g)?.length, 1, readme);
+    const afterSnippet = prefix.slice(snippets[0].index + snippets[0][0].length);
+    assert.match(afterSnippet, /^\n\n4\. .+\n\n<details>\n<summary>[^<]+<\/summary>\n\n/, readme);
+    const explanation = afterSnippet.split('</summary>')[1].split('</details>')[0];
+    assert.ok(explanation.includes('`' + name + '`'), readme);
+    assert.match(explanation, /\b24\b/, readme);
+    assert.ok(explanation.includes('[pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0)'), readme);
   }
 });
 
@@ -93,7 +130,7 @@ test('multiple real Features headings are ambiguous even after another section',
 });
 
 test('translated headings must occur exactly once outside code, without an English fallback', () => {
-  for (const heading of ['Возможности', '功能']) {
+  for (const { heading } of documents.slice(1)) {
     const prefix = '## Features\r\n```md\r\n## ' + heading + '\r\n```\r\n';
     const suffix = '## ' + heading + ' ##\r\n\n[MIT](LICENSE)\r\n';
     assert.throws(() => detailFromReadme(Buffer.from(prefix), heading), /exactly one H2 .*found 0/);
@@ -165,32 +202,39 @@ test('manifest and lockfile preserve 0.2 and 0.3 compatibility and admit only th
 });
 
 test('Compatibility points to the latest release and the history instead of duplicating version ranges', async () => {
-  const detail = detailFromReadme(await read('README.md')).toString();
-  const section = detail.match(/^## Compatibility\r?\n([\s\S]*?)^## License$/m);
-  assert.ok(section);
   const releases = 'https://github.com/mikeoborotov/dsh-tinker/releases';
-  assert.deepEqual([...section[1].matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].map(match => match.slice(1)), [
-    ['latest release', releases + '/latest'], ['release notes', releases],
-  ]);
-  assert.doesNotMatch(section[1], /\d+\.\d+\.|^\|/m);
+  for (const { language, readme, heading } of documents) {
+    const detail = detailFromReadme(await read(readme), heading).toString();
+    const [compatibility, license] = detail.split(/^## /m).slice(-2);
+    const links = [...compatibility.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)];
+    assert.deepEqual(links.map(match => match[2]), [releases + '/latest', releases], readme);
+    assert.doesNotMatch(compatibility, /\d+\.\d+\.|^\|/m, readme);
+    assert.match(license, /\[MIT\]\(LICENSE\)/, readme);
+    if (language === 'en') {
+      assert.match(compatibility, /^Compatibility\r?\n/);
+      assert.match(license, /^License\r?\n/);
+      assert.deepEqual(links.map(match => match[1]), ['latest release', 'release notes']);
+    }
+  }
 });
 
 test('chat flags are distinct from native read status across package and UI descriptions', async () => {
   const manifest = JSON.parse(await read('package.json'));
   assert.equal(manifest.name, 'dsh-tinker');
-  assert.equal(manifest.version, '0.4.0');
+  assert.equal(manifest.version, '0.5.0');
   assert.equal(manifest.description, 'Everyday usability upgrades - workspace icons, AI model logos, chat flags, profile styling, cleaner sidebar.');
   const readme = (await read('README.md')).toString();
   assert.ok(readme.includes(manifest.description));
   assert.match(readme, /\*\*Flag for later\*\*/);
   assert.doesNotMatch(readme, /unread reminder/i);
-  for (const { language, detail } of documents) {
-    const { meta } = JSON.parse(await read('locale/' + language + '.json'));
+  const scripts = { ru: /\p{Script=Cyrillic}/u, zh: /\p{Script=Han}/u, ja: /[\p{Script=Hiragana}\p{Script=Katakana}]/u };
+  for (const { language, locale, detail } of documents) {
+    const { meta } = JSON.parse(await read(locale));
     assert.equal(meta.title, 'Tinker');
     if (language === 'en') assert.equal(meta.description, manifest.description);
     else {
       assert.notEqual(meta.description, manifest.description);
-      assert.match(meta.description, language === 'ru' ? /\p{Script=Cyrillic}/u : /\p{Script=Han}/u);
+      assert.match(meta.description, scripts[language] ?? /\p{Script=Latin}/u, locale);
     }
     assert.equal(meta.detail, detail);
     assert.equal(path.posix.dirname(meta.detail), '.', 'Root detail keeps LICENSE and notice links relative to the package root');
@@ -201,15 +245,18 @@ test('chat flags are distinct from native read status across package and UI desc
   }
 });
 
-test('all twelve screenshots in the detail document are local PNGs packaged with the README', async () => {
-  const detail = detailFromReadme(await read('README.md')).toString();
-  const screenshots = [...detail.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)];
-  assert.equal(screenshots.length, 12);
-  const paths = screenshots.map(([, , name]) => name);
+test('every detail uses the same twelve local PNGs with nonempty alternative text', async () => {
+  const images = text => [...text.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)];
+  const paths = images((await read('DETAIL.md')).toString()).map(match => match[2]);
+  assert.equal(paths.length, 12);
   assert.deepEqual(paths.slice(-2), ['docs/images/settings-features.png', 'docs/images/restore-preview.png']);
   assert.equal(new Set(paths).size, paths.length);
-  for (const [, alt, name] of screenshots) {
-    assert.ok(alt.trim());
+  for (const { detail } of documents) {
+    const screenshots = images((await read(detail)).toString());
+    assert.deepEqual(screenshots.map(match => match[2]), paths, detail);
+    for (const [, alt, name] of screenshots) assert.ok(alt.trim(), `${detail}: ${name}`);
+  }
+  for (const name of paths) {
     assert.match(name, /^docs\/images\/[a-z0-9-]+\.png$/);
     assert.equal((await read(name)).subarray(0, 8).toString('hex'), '89504e470d0a1a0a', name);
   }

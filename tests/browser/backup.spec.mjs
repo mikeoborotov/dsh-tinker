@@ -456,6 +456,53 @@ test('Features waits for the same lock as restore before saving the profile and 
   expect(after[UNREAD_STORAGE_KEY]).toBe(seed[UNREAD_STORAGE_KEY]);
 });
 
+test('all eight languages: wide backup cards fit both file actions', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mount(page);
+  const dictionaries = await page.evaluate(() => window.fixture.dictionaries);
+  expect(Object.keys(dictionaries)).toHaveLength(8);
+  const panel = page.locator('.wsp-backup'), buttons = panel.locator('.wsp-backup-card').getByRole('button');
+  await expect(panel).toBeVisible();
+  expect(await panel.evaluate(el => el.clientWidth)).toBeGreaterThan(430);
+  for (const [language, t] of Object.entries(dictionaries)) {
+    await page.evaluate(code => window.fixture.setLanguage(code), language);
+    await expect(buttons).toHaveText([t.backupDownload, t.backupChoose]);
+    const sizes = await buttons.evaluateAll(items => items.map(el => ({
+      label: el.textContent, clientWidth: el.clientWidth, scrollWidth: el.scrollWidth,
+      clientHeight: el.clientHeight, scrollHeight: el.scrollHeight,
+    })));
+    expect.soft(sizes.filter(el => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight), language).toEqual([]);
+  }
+});
+
+test('all eight languages: narrow backup review stays open and readable when switching language', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 600 });
+  await mount(page);
+  await choose(page, { ...file, tinkerVersion: '0.4.0' });
+  const review = dialog(page), list = review.getByRole('region');
+  await expect(review).toBeVisible();
+  const dictionaries = await page.evaluate(() => window.fixture.dictionaries);
+  expect(Object.keys(dictionaries)).toHaveLength(8);
+  for (const [language, t] of Object.entries(dictionaries)) await test.step(language, async () => {
+    await page.evaluate(code => window.fixture.setLanguage(code), language);
+    await expect(page.getByRole('tab')).toHaveText([t.featuresTab, t.recoveryTab]);
+    await expect(page.locator('.wsp-backup-card button')).toHaveText([t.backupDownload, t.backupChoose]);
+    await expect(review).toHaveAccessibleName(t.backupReview);
+    await expect(review.locator('.wsp-backup-source')).toContainText('Tinker 0.4.0');
+    await expect(list).toHaveAccessibleName(t.backupChanges);
+    await expect(list.locator('thead')).toBeInViewport({ ratio: 1 });
+    await expect(list.getByRole('columnheader')).toHaveText([t.backupChanges, t.backupNow, t.backupShortAfter], { useInnerText: true });
+    await expect(list.locator('th[scope=rowgroup]')).toHaveText([t.backupSettings, t.backupIcons, t.backupProfile, t.unreadRecoveryTitle]);
+    await expect(row(page, t.backupName).getByRole('cell')).toHaveText(['Local Mira', 'Ира']);
+    for (const name of [t.cancel, t.backupApply]) await expect(button(review, name)).toBeInViewport({ ratio: 1 });
+    const regions = page.locator('html, .wsp-settings-tabs, .wsp-backup-card, .wsp-backup-review, .wsp-backup-source, .wsp-backup-list, footer button');
+    expect(await regions.evaluateAll(items => items.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className))).toEqual([]);
+  });
+  await page.keyboard.press('Escape');
+  await expect(review).toHaveCount(0);
+  expect(await writes(page)).toEqual([]);
+});
+
 for (const [language, width, chooseLabel, title, region, now, after, cancel, apply, close, success] of [
   ['ru', 320, 'Выбрать файл…', 'Восстановить настройки Tinker?', 'Что изменится', 'Сейчас', 'Будет', 'Отмена', 'Восстановить настройки', 'Закрыть', 'Настройки Tinker восстановлены'],
   ['zh', 390, '选择文件…', '恢复 Tinker 设置？', '更改项', '当前', '恢复后', '取消', '恢复设置', '关闭', '已恢复 Tinker 设置'],
