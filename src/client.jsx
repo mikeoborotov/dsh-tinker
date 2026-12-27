@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives';
+import { name as bundleName } from '../package.json';
 import { createPreferences, createStore, storageErrorKey, STORAGE_KEY } from './store.js';
 import { ICON_IDS } from './icons.js';
 import { createDOMAdapter, attachComposerIcon } from './adapters.js';
@@ -20,6 +21,7 @@ import { SettingsSectionIcon } from './settings-icon.jsx';
 import { createBackupStorage } from './backup-storage.js';
 import { BackupTab } from './backup-tab.jsx';
 import { BACKUP_CSS } from './backup-styles.js';
+import { GitHubButton } from './github-button.jsx';
 
 export const inject = ['slots', 'locale', 'sessions', 'workspaces', 'modelDirectories', 'remote', 'remote.session'];
 const NS = 'workspacePlus';
@@ -117,6 +119,9 @@ export function apply(ctx) {
     return () => { window.removeEventListener('storage', onStorage); window.removeEventListener(UNREAD_CHANGE_EVENT, reminders.onChange); };
   });
   registerSidebarFeatures(ctx, { prefs, reminders, namespace: NS });
+  function SettingsPage({ t, view = 'page' }) {
+    return view === 'page' ? <Settings {...{ prefs, profilePrefs, reminders, backups, directories, t }} /> : null;
+  }
   function Overlay(props) {
     const { target, profileTarget } = useStore(ui), profileState = useStore(profilePrefs);
     if (profileTarget && profileState.enabled) return <ProfileDialog prefs={profilePrefs} baseline={profileTarget.baseline} anchor={profileTarget.anchor} t={props.t} onClose={closeProfile} />;
@@ -140,7 +145,11 @@ export function apply(ctx) {
     return <span ref={marker} data-wsp-owned="" style={{ display: 'none' }} />;
   }
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: 'workspace-plus-dialog', order: 90, locale: NS }, Overlay));
-  ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: 'workspace-plus', order: 80, label: 'Tinker', locale: NS }, props => <Settings {...{ prefs, profilePrefs, reminders, backups, directories }} t={props.t} />));
+  ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: 'workspace-plus', order: 80, label: 'Tinker', locale: NS }, SettingsPage));
+  ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({ name: 'plugins.bundle.config', key: bundleName, locale: NS }, SettingsPage));
+  ctx.slots.inject('plugins.detail.actions', () => ctx.slots.register({
+    name: 'plugins.detail.actions', id: 'dsh-tinker-project',
+  }, ({ subject }) => subject?.kind === 'bundle' && subject.pkg.name === bundleName ? <GitHubButton /> : null));
   // Older Hosts have no icon seat: public inject waits without registering an unknown slot.
   ctx.slots.inject('settings.section.icon', () => ctx.slots.register({ name: 'settings.section.icon', id: 'workspace-plus' }, SettingsSectionIcon));
   ctx.slots.inject('conversation.input.right', () => ctx.slots.register({

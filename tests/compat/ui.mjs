@@ -17,6 +17,7 @@ const fixtures = {
 };
 const storageKeys = [settingsKey, ...Object.keys(fixtures)];
 const button = (root, name) => root.getByRole('button', { name, exact: true });
+const logo = 'Hide DeepSeek Harness logo';
 
 async function openHost(page, { baseURL, target = baseURL }) {
   if (new URL(target).origin !== baseURL) throw new Error('Unexpected DSH bootstrap origin');
@@ -45,7 +46,7 @@ async function checkLogo(page, hidden) {
   await expect(mark).toBeVisible({ visible: !hidden });
 }
 
-async function openBackup(page) {
+async function openSettings(page) {
   const account = button(page, 'Account menu');
   await expect(account.or(button(page, 'Settings')).first()).toBeVisible();
   if (await account.isVisible()) {
@@ -60,22 +61,26 @@ async function openBackup(page) {
   await page.getByRole('button', { name: /^Tinker\b/ }).click();
   const panel = page.locator('.wsp-panel');
   await expect(panel.getByRole('heading', { name: 'Tinker' })).toBeVisible();
+  return panel;
+}
+
+async function openBackup(panel) {
   const backup = panel.getByRole('tab', { name: 'Backup' });
   await backup.click();
   const contents = panel.getByRole('tabpanel', { name: 'Backup' });
   await expect(contents).toBeVisible();
   await expect(contents.getByRole('heading')).toHaveText(['Create a backup', 'Restore from a backup']);
   await expect(contents.getByRole('button')).toHaveText(['Download file', 'Choose file…']);
-  return { panel, backup };
+  return backup;
 }
 
 async function checkSettings(page) {
-  const { panel, backup } = await openBackup(page);
+  const panel = await openSettings(page);
+  const backup = await openBackup(panel);
   const [download] = await Promise.all([page.waitForEvent('download'), button(panel, 'Download file').click()]);
   expect(download.suggestedFilename()).toMatch(/^tinker-backup-.*\.json$/);
   await panel.getByRole('tab', { name: 'Features' }).click();
   const features = panel.getByRole('tabpanel', { name: 'Features' });
-  const logo = 'Hide DeepSeek Harness logo';
   const names = ['Workspace appearance', 'Profile appearance', logo, 'In the model picker', 'Beside chats', 'Flag for later'];
   await expect(features.getByRole('switch')).toHaveCount(names.length);
   for (const name of names) {
@@ -109,6 +114,84 @@ async function checkSettings(page) {
   await expect(panel.getByRole('alert')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
+}
+
+async function checkPluginActions(header) {
+  const toggle = header.getByRole('switch');
+  const github = button(header, 'GitHub');
+  const menu = header.locator('button[aria-haspopup="menu"]');
+  await expect(toggle).toHaveText('Disable');
+  await expect(github).toBeInViewport();
+  await expect(github).not.toHaveAttribute('title');
+  await expect(github.locator('svg')).toBeVisible();
+  const measure = control => control.evaluate(node => {
+    const { left, right, top, height } = node.getBoundingClientRect();
+    const { borderRadius, fontFamily, fontSize, fontWeight, lineHeight } = getComputedStyle(node);
+    return { left, right, top, style: { height, borderRadius, fontFamily, fontSize, fontWeight, lineHeight } };
+  });
+  const disable = await measure(toggle);
+  const link = await measure(github);
+  const more = await measure(menu);
+  expect(link.style).toEqual(disable.style);
+  expect([disable.top, more.top]).toEqual([link.top, link.top]);
+  expect(disable.right).toBeLessThanOrEqual(link.left);
+  expect(link.right).toBeLessThanOrEqual(more.left);
+  await toggle.press('Tab');
+  await expect(github).toBeFocused();
+  await github.press('Tab');
+  await expect(menu).toBeFocused();
+}
+
+async function checkPluginSettings(page) {
+  async function openPlugin() {
+    await button(page, 'Plugins').click();
+    await button(page.locator('[data-plugin-package="dsh-tinker"]'), 'Tinker').click();
+  }
+  // With the logo visible, the brand is also a New session button.
+  const leave = button(page.locator('[data-slot="sidebar.session.action"]'), 'New session');
+  const detail = page.locator('[data-plugin-detail="dsh-tinker"]');
+  const settings = detail.getByRole('tabpanel', { name: 'Settings' });
+  const panel = settings.locator('[data-plugin-config] .wsp-panel');
+  const rows = settings.locator('[data-plugin-rows]');
+  const toggle = root => root.getByRole('switch', { name: logo });
+  await openPlugin();
+  await expect(panel.getByRole('tab')).toHaveText(['Features', 'Backup']);
+  await expect(panel.getByRole('switch')).toHaveCount(6);
+  await expect(rows.getByRole('heading', { name: 'Components' })).toBeVisible();
+  const bounds = await panel.boundingBox();
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual((await rows.boundingBox()).y);
+  await test.info().attach('Tinker plugin settings', {
+    body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
+  });
+  const header = detail.locator('[data-has-preview]');
+  await checkPluginActions(header);
+  const darkColor = await button(header, 'GitHub').evaluate(node => getComputedStyle(node).color);
+  await openBackup(panel);
+  await panel.getByRole('tab', { name: 'Features' }).click();
+  await toggle(panel).click();
+  await checkLogo(page, false);
+  await button(rows, 'Configure Tinker').click();
+  const component = page.locator('[data-plugin-row-detail] .wsp-panel');
+  await expect(toggle(component)).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('.wsp-github-button')).toHaveCount(0);
+  await openBackup(component);
+  await leave.click();
+  const general = await openSettings(page);
+  await expect(toggle(general)).toHaveAttribute('aria-checked', 'false');
+  await toggle(general).click();
+  await checkLogo(page, true);
+  await page.keyboard.press('Escape');
+  await expect(general).toBeHidden();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openPlugin();
+  await expect(toggle(panel)).toHaveAttribute('aria-checked', 'true');
+  await expect(button(header, 'GitHub')).not.toHaveCSS('color', darkColor);
+  await test.info().attach('Tinker plugin settings (light)', {
+    body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
+  });
+  await checkPluginActions(header);
+  await leave.click();
+  await page.emulateMedia({ colorScheme: 'dark' });
 }
 
 // Exercise the real Host without an OS file picker.
@@ -275,6 +358,9 @@ export async function exercise(page, options) {
     expect((await storageSnapshot(page)).count).toBe(0);
   });
   await test.step('Check six switches, backup, cancel, restore and logo updates', () => checkSettings(page));
+  if (/^0\.4\.0-(alpha\.[123]|rc\.1)$/.test(options.version)) {
+    await test.step('Check GitHub and shared Tinker settings in Plugins, Components and Settings', () => checkPluginSettings(page));
+  }
   for (const workspace of workspaces) {
     await test.step(`Create ${workspace.name} and save ${workspace.hex} through Appearance`,
       () => customize(page, options, workspace));
@@ -303,7 +389,8 @@ export async function exercise(page, options) {
     await checkRetained(page, options.version, snapshot);
   });
   await test.step('A pre-upgrade record adds no backup actions and stays unchanged', async () => {
-    const { panel } = await openBackup(page);
+    const panel = await openSettings(page);
+    await openBackup(panel);
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     expect(await storageSnapshot(page)).toEqual(snapshot);

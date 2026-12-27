@@ -8,8 +8,8 @@ var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __export = (target, all) => {
-  for (var name in all)
-    __defProp(target, name, { get: all[name], enumerable: true });
+  for (var name2 in all)
+    __defProp(target, name2, { get: all[name2], enumerable: true });
 };
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
@@ -36,8 +36,12 @@ __export(client_exports, {
   inject: () => inject
 });
 module.exports = __toCommonJS(client_exports);
-var import_react9 = __toESM(require("react"), 1);
-var import_dsh_client_ui_primitives7 = require("@deepseek-ai/dsh-client-ui-primitives");
+var import_react10 = __toESM(require("react"), 1);
+var import_dsh_client_ui_primitives8 = require("@deepseek-ai/dsh-client-ui-primitives");
+
+// package.json
+var name = "dsh-tinker";
+var version = "0.5.0";
 
 // src/store.js
 var STORAGE_KEY = "dsh-workspace-plus:v1";
@@ -106,17 +110,17 @@ function validateSettings(input, iconIds) {
 function migrateLegacy(input, iconIds) {
   if (!isRecord(input.profiles) || Object.keys(input.profiles).length > 100) throw new Error("Invalid legacy appearances");
   const saved = /* @__PURE__ */ Object.create(null);
-  for (const [name, appearance] of Object.entries(input.profiles)) {
-    if (!name.trim() || name.length > 80 || ["__proto__", "prototype", "constructor"].includes(name)) throw new Error("Invalid legacy appearance name");
-    saved[name] = validateAppearance(appearance, iconIds);
+  for (const [name2, appearance] of Object.entries(input.profiles)) {
+    if (!name2.trim() || name2.length > 80 || ["__proto__", "prototype", "constructor"].includes(name2)) throw new Error("Invalid legacy appearance name");
+    saved[name2] = validateAppearance(appearance, iconIds);
   }
   const bindings = input.bindings ?? {};
   if (!isRecord(bindings)) throw new Error("Invalid legacy workspace bindings");
   const appearances = /* @__PURE__ */ Object.create(null);
-  for (const [id, name] of Object.entries(bindings)) {
+  for (const [id, name2] of Object.entries(bindings)) {
     validateId(id);
-    if (typeof name !== "string" || !Object.hasOwn(saved, name)) throw new Error("Missing legacy workspace appearance");
-    appearances[id] = { ...saved[name] };
+    if (typeof name2 !== "string" || !Object.hasOwn(saved, name2)) throw new Error("Missing legacy workspace appearance");
+    appearances[id] = { ...saved[name2] };
   }
   return validateSettings({ version: 2, appearances, features: input.features }, iconIds);
 }
@@ -766,10 +770,10 @@ function providerGroups(section, menu, kind, groups) {
       const ownerId = menu.id.slice(0, -5);
       return groups.filter((group) => headingId === `${ownerId}-${group.id}`);
     }
-    const name2 = normalize(section.getAttribute("aria-label"));
+    const name3 = normalize(section.getAttribute("aria-label"));
     const heading2 = section.querySelector(":scope > div.codexModelSelectGroupTitle");
-    if (!name2 || normalize(heading2?.textContent) !== name2) return [];
-    return groups.filter((group) => normalize(group.name) === name2);
+    if (!name3 || normalize(heading2?.textContent) !== name3) return [];
+    return groups.filter((group) => normalize(group.name) === name3);
   }
   if (!section.hasAttribute("data-menu-group")) {
     const heading2 = section.firstElementChild;
@@ -778,8 +782,8 @@ function providerGroups(section, menu, kind, groups) {
     return groups.filter((group) => headingId === `${ownerId}-${group.id}`);
   }
   const heading = section.querySelector(":scope > [data-menu-group-heading]");
-  const name = normalize(heading?.textContent);
-  const named = groups.filter((group) => normalize(group.name) === name || group.id === name);
+  const name2 = normalize(heading?.textContent);
+  const named = groups.filter((group) => normalize(group.name) === name2 || group.id === name2);
   return named.length ? named : groups;
 }
 function ownedMutation(record2, win) {
@@ -1102,6 +1106,10 @@ var CSS2 = `
 .wsp-workspace-picker-menu-icon{width:100%;height:100%;flex-basis:auto;font-size:14px}
 /* RC.2 has no row gap; the title adds 4px after our 6px margin. Move only the glyph. */
 .wsp-session-icon{margin-right:6px;transform:translateX(5px)}
+[data-plugin-detail] button.wsp-github-button{padding:0 12px;font-size:13px;line-height:20px}
+/* DSH 0.4 puts the menu just before the actions slot. Keep it last only on our bundle. */
+[data-plugin-detail] div:has(> button[role="switch"] + span + div .wsp-github-button){reading-flow:flex-visual}
+[data-plugin-detail] button[role="switch"] + span:has(button[aria-haspopup="menu"]):has(+ div .wsp-github-button){order:1}
 .wsp-panel{color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:1.4;max-width:560px}
 .wsp-panel>h2{font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.45px;margin:0 0 7px}
 .wsp-settings-tabs{display:flex;gap:18px;margin:0 0 18px;border-bottom:1px solid var(--dsw-alias-border-l2)}
@@ -6781,14 +6789,14 @@ function LegacyColorPicker(props) {
   return /* @__PURE__ */ import_react2.default.createElement(ColorPickerSurface, { ...props, position });
 }
 function AnchoredColorPicker(props) {
-  const name = "--wsp-color-anchor-" + (0, import_react2.useId)().replace(/[^a-zA-Z0-9_-]/g, "");
+  const name2 = "--wsp-color-anchor-" + (0, import_react2.useId)().replace(/[^a-zA-Z0-9_-]/g, "");
   const [ready, setReady] = (0, import_react2.useState)(false);
   (0, import_react2.useLayoutEffect)(() => {
     const anchor = props.anchorRef.current, panel = props.dialogRef.current;
     if (!anchor?.isConnected || !panel?.isConnected) return;
     let active = true;
     const previous = anchor.style.getPropertyValue("anchor-name"), priority = anchor.style.getPropertyPriority("anchor-name");
-    const owned = previous && previous !== "none" ? `${previous}, ${name}` : name;
+    const owned = previous && previous !== "none" ? `${previous}, ${name2}` : name2;
     anchor.style.setProperty("anchor-name", owned, priority);
     setReady(true);
     let frame = 0;
@@ -6847,8 +6855,8 @@ function AnchoredColorPicker(props) {
         else anchor.style.removeProperty("anchor-name");
       }
     };
-  }, [props.anchorRef, props.dialogRef, name]);
-  return /* @__PURE__ */ import_react2.default.createElement(ColorPickerSurface, { ...props, cssAnchor: true, position: ready ? { "--wsp-color-anchor": name } : null });
+  }, [props.anchorRef, props.dialogRef, name2]);
+  return /* @__PURE__ */ import_react2.default.createElement(ColorPickerSurface, { ...props, cssAnchor: true, position: ready ? { "--wsp-color-anchor": name2 } : null });
 }
 function ColorPickerSurface({ anchorRef, dialogRef, color, onChange, onApply, onCancel, onDismiss, t, position, cssAnchor }) {
   const [hsv, setHsv] = (0, import_react2.useState)(() => hexToHsv(color));
@@ -7475,10 +7483,10 @@ function attachSidebarBranding(marker) {
   const anchor = marker.closest('[data-slot="sidebar.brand.name"]');
   if (!anchor || anchor.tagName !== "DIV" || anchor.style.display !== "contents") return () => {
   };
-  const name = anchor.parentElement, identity = name?.parentElement, brand = identity?.parentElement;
+  const name2 = anchor.parentElement, identity = name2?.parentElement, brand = identity?.parentElement;
   const row = brand?.parentElement, root = row?.parentElement, sessionRow = row?.nextElementSibling;
   const newSession = sessionButton(sessionRow);
-  if (name?.tagName !== "SPAN" || identity?.tagName !== "SPAN" || !["SPAN", "BUTTON"].includes(brand?.tagName) || row?.tagName !== "DIV" || !row.hasAttribute("data-window-drag") || root?.tagName !== "DIV" || !newSession?.getAttribute("aria-label")?.trim() || newSession.disabled || newSession.hidden || newSession.type !== "button" || !newSession.querySelector("svg") || identity.children.length !== 2 || identity.lastElementChild !== name || !identity.firstElementChild.querySelector('[data-slot="sidebar.brand.mark"] svg') || brand.children.length !== 1 || row.firstElementChild !== brand || brand.tagName === "BUTTON" && brand.getAttribute("aria-label") !== newSession.getAttribute("aria-label") || row.children.length !== 1 && row.children.length !== 2 || row.children.length === 2 && !row.lastElementChild.matches("button[aria-label]:has(svg)")) return () => {
+  if (name2?.tagName !== "SPAN" || identity?.tagName !== "SPAN" || !["SPAN", "BUTTON"].includes(brand?.tagName) || row?.tagName !== "DIV" || !row.hasAttribute("data-window-drag") || root?.tagName !== "DIV" || !newSession?.getAttribute("aria-label")?.trim() || newSession.disabled || newSession.hidden || newSession.type !== "button" || !newSession.querySelector("svg") || identity.children.length !== 2 || identity.lastElementChild !== name2 || !identity.firstElementChild.querySelector('[data-slot="sidebar.brand.mark"] svg') || brand.children.length !== 1 || row.firstElementChild !== brand || brand.tagName === "BUTTON" && brand.getAttribute("aria-label") !== newSession.getAttribute("aria-label") || row.children.length !== 1 && row.children.length !== 2 || row.children.length === 2 && !row.lastElementChild.matches("button[aria-label]:has(svg)")) return () => {
   };
   const changes = [];
   function tag(element, attr) {
@@ -8795,8 +8803,8 @@ function createBackupStorage({ storage, prefs, profilePrefs, reminders, iconIds,
   const originals = /* @__PURE__ */ new WeakMap();
   function capture() {
     const raw = {};
-    for (const [name, key] of Object.entries(keys)) raw[name] = storage.getItem(key);
-    for (const [name, key] of Object.entries(keys)) if (storage.getItem(key) !== raw[name]) throw stale();
+    for (const [name2, key] of Object.entries(keys)) raw[name2] = storage.getItem(key);
+    for (const [name2, key] of Object.entries(keys)) if (storage.getItem(key) !== raw[name2]) throw stale();
     const snapshot = {
       settings: readSection(() => readSettings(raw.settings, iconIds)),
       profile: readSection(() => validateBackupProfile(raw.profile === null ? parseProfile(null) : parseUniqueJSON(raw.profile, parseProfile))),
@@ -8818,7 +8826,7 @@ function createBackupStorage({ storage, prefs, profilePrefs, reminders, iconIds,
     } catch {
       throw writeFailed();
     }
-    const entries = Object.entries(keys).map(([name, key]) => ({ key, before: raw[name], after: JSON.stringify(next[name]) }));
+    const entries = Object.entries(keys).map(([name2, key]) => ({ key, before: raw[name2], after: JSON.stringify(next[name2]) }));
     let acquired = false;
     try {
       await locks.request(UNREAD_STORAGE_KEY, async () => {
@@ -8847,9 +8855,6 @@ function createBackupStorage({ storage, prefs, profilePrefs, reminders, iconIds,
 // src/backup-tab.jsx
 var import_react8 = __toESM(require("react"), 1);
 var import_dsh_client_ui_primitives6 = require("@deepseek-ai/dsh-client-ui-primitives");
-
-// package.json
-var version = "0.5.0";
 
 // src/backup-changes.js
 function backupChanges(current, next, workspaces, sessions) {
@@ -8908,8 +8913,8 @@ var paths = {
   close: "M6 6l12 12M6 18 18 6",
   info: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v5m0-9v.4"
 };
-function BackupIcon({ name }) {
-  return /* @__PURE__ */ import_react7.default.createElement("svg", { className: "wsp-backup-symbol", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.7", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ import_react7.default.createElement("path", { d: paths[name] }));
+function BackupIcon({ name: name2 }) {
+  return /* @__PURE__ */ import_react7.default.createElement("svg", { className: "wsp-backup-symbol", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.7", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ import_react7.default.createElement("path", { d: paths[name2] }));
 }
 var groupNames = { settings: "backupSettings", icons: "backupIcons", profile: "backupProfile", flags: "unreadRecoveryTitle" };
 function subject(group, row, t, defaultName) {
@@ -8960,7 +8965,7 @@ function ChangeTable({ changes, t, defaultName }) {
   } }, t(direction === "up" ? "backupTop" : "backupNext"), " ", direction === "up" ? "\u2191" : "\u2193"));
 }
 function BackupReview({ review, t, defaultName, close, restore, busy }) {
-  const { data, name, changes } = review;
+  const { data, name: name2, changes } = review;
   const lang = t("language");
   const date = new Intl.DateTimeFormat(lang, { dateStyle: "long", timeStyle: "short" }).format(new Date(data.exportedAt));
   return /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Modal, { open: true, headless: true, title: t("backupReview"), onClose: close, className: "wsp-backup-review" }, /* @__PURE__ */ import_react7.default.createElement("header", null, /* @__PURE__ */ import_react7.default.createElement("h2", { "data-modal-autofocus": true, tabIndex: -1, onKeyDown: (event) => {
@@ -8968,7 +8973,7 @@ function BackupReview({ review, t, defaultName, close, restore, busy }) {
       event.preventDefault();
       event.currentTarget.closest("[role=dialog]").querySelector("footer button:last-child")?.focus();
     }
-  } }, t("backupReview")), /* @__PURE__ */ import_react7.default.createElement("button", { type: "button", "aria-label": t("close"), disabled: busy, onClick: close }, /* @__PURE__ */ import_react7.default.createElement(BackupIcon, { name: "close" }))), /* @__PURE__ */ import_react7.default.createElement("div", { className: "wsp-settings-card wsp-backup-source" }, /* @__PURE__ */ import_react7.default.createElement(BackupIcon, { name: "file" }), /* @__PURE__ */ import_react7.default.createElement("div", null, /* @__PURE__ */ import_react7.default.createElement("strong", null, t("backupFrom"), lang === "zh" || lang === "ja" ? "" : " ", date), /* @__PURE__ */ import_react7.default.createElement("div", null, /* @__PURE__ */ import_react7.default.createElement("bdi", null, name), /* @__PURE__ */ import_react7.default.createElement("span", null, "Tinker ", data.tinkerVersion)))), /* @__PURE__ */ import_react7.default.createElement(ChangeTable, { changes, t, defaultName }), /* @__PURE__ */ import_react7.default.createElement("footer", null, /* @__PURE__ */ import_react7.default.createElement("p", null, t("backupReplace")), /* @__PURE__ */ import_react7.default.createElement("div", null, /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { variant: "outline", disabled: busy, onClick: close }, t("cancel")), /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { variant: "primary", disabled: busy, onClick: restore }, busy ? t("loading") : t("backupApply")))));
+  } }, t("backupReview")), /* @__PURE__ */ import_react7.default.createElement("button", { type: "button", "aria-label": t("close"), disabled: busy, onClick: close }, /* @__PURE__ */ import_react7.default.createElement(BackupIcon, { name: "close" }))), /* @__PURE__ */ import_react7.default.createElement("div", { className: "wsp-settings-card wsp-backup-source" }, /* @__PURE__ */ import_react7.default.createElement(BackupIcon, { name: "file" }), /* @__PURE__ */ import_react7.default.createElement("div", null, /* @__PURE__ */ import_react7.default.createElement("strong", null, t("backupFrom"), lang === "zh" || lang === "ja" ? "" : " ", date), /* @__PURE__ */ import_react7.default.createElement("div", null, /* @__PURE__ */ import_react7.default.createElement("bdi", null, name2), /* @__PURE__ */ import_react7.default.createElement("span", null, "Tinker ", data.tinkerVersion)))), /* @__PURE__ */ import_react7.default.createElement(ChangeTable, { changes, t, defaultName }), /* @__PURE__ */ import_react7.default.createElement("footer", null, /* @__PURE__ */ import_react7.default.createElement("p", null, t("backupReplace")), /* @__PURE__ */ import_react7.default.createElement("div", null, /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { variant: "outline", disabled: busy, onClick: close }, t("cancel")), /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { variant: "primary", disabled: busy, onClick: restore }, busy ? t("loading") : t("backupApply")))));
 }
 function BackupResult({ result, close, t }) {
   const ok = result.title === "backupDoneTitle" || result.title === "backupSameTitle";
@@ -8978,12 +8983,12 @@ function BackupResult({ result, close, t }) {
 }
 
 // src/backup-tab.jsx
-function download(text, name) {
+function download(text, name2) {
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   try {
     const a = document.createElement("a");
     a.href = url;
-    a.download = name;
+    a.download = name2;
     a.click();
   } finally {
     setTimeout(() => URL.revokeObjectURL(url), 1e3);
@@ -9192,15 +9197,34 @@ var BACKUP_CSS = `
 @media(max-height:460px){.wsp-backup-review[role=dialog]{display:block}.wsp-backup-review .wsp-backup-list{overflow:visible}.wsp-backup-review .wsp-backup-source{max-height:none}}
 `;
 
+// src/github-button.jsx
+var import_react9 = __toESM(require("react"), 1);
+var import_dsh_client_ui_primitives7 = require("@deepseek-ai/dsh-client-ui-primitives");
+var repository = "https://github.com/mikeoborotov/dsh-tinker";
+function GitHubButton() {
+  const icon = /* @__PURE__ */ import_react9.default.createElement("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "currentColor", "aria-hidden": "true", focusable: "false" }, /* @__PURE__ */ import_react9.default.createElement("path", { d: "M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656" }));
+  return /* @__PURE__ */ import_react9.default.createElement(
+    import_dsh_client_ui_primitives7.Button,
+    {
+      className: "wsp-github-button",
+      variant: "outline",
+      size: "md",
+      icon,
+      onClick: () => window.open(repository, "_blank", "noopener,noreferrer")
+    },
+    "GitHub"
+  );
+}
+
 // src/client.jsx
 var inject = ["slots", "locale", "sessions", "workspaces", "modelDirectories", "remote", "remote.session"];
 var NS = "workspacePlus";
 function SettingsFeature({ label, description, checked, onChange, disabled = false }) {
-  return /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-feature" }, /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-feature-copy" }, /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-feature-label" }, label), /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-feature-description" }, description)), /* @__PURE__ */ import_react9.default.createElement(import_dsh_client_ui_primitives7.Switch, { label, checked, onChange, disabled }));
+  return /* @__PURE__ */ import_react10.default.createElement("div", { className: "wsp-settings-feature" }, /* @__PURE__ */ import_react10.default.createElement("div", { className: "wsp-settings-feature-copy" }, /* @__PURE__ */ import_react10.default.createElement("div", { className: "wsp-settings-feature-label" }, label), /* @__PURE__ */ import_react10.default.createElement("div", { className: "wsp-settings-feature-description" }, description)), /* @__PURE__ */ import_react10.default.createElement(import_dsh_client_ui_primitives8.Switch, { label, checked, onChange, disabled }));
 }
 function Settings({ prefs, profilePrefs, reminders, backups, directories, t }) {
-  const state = useStore(prefs), profileState = useStore(profilePrefs), unreadState = useStore(reminders), [error, setError] = (0, import_react9.useState)("");
-  const [activeTab, setActiveTab] = (0, import_react9.useState)("features"), tabsId = (0, import_react9.useId)(), tabRefs = (0, import_react9.useRef)([]);
+  const state = useStore(prefs), profileState = useStore(profilePrefs), unreadState = useStore(reminders), [error, setError] = (0, import_react10.useState)("");
+  const [activeTab, setActiveTab] = (0, import_react10.useState)("features"), tabsId = (0, import_react10.useId)(), tabRefs = (0, import_react10.useRef)([]);
   const tabs = ["features", "recovery"];
   function onTabKeyDown(event, index2) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing || event.nativeEvent?.isComposing) return;
@@ -9233,8 +9257,8 @@ function Settings({ prefs, profilePrefs, reminders, backups, directories, t }) {
       setError(profilePrefs.getSnapshot().error && e.code === profilePrefs.getSnapshot().error ? "" : storageErrorKey(e, fallback));
     }
   }
-  const feature = (key) => /* @__PURE__ */ import_react9.default.createElement(SettingsFeature, { key, label: t(key), description: t(key + "Description"), checked: state.features[key], onChange: (next) => safe(() => withSettingsLock(() => prefs.toggle(key, next))) });
-  return /* @__PURE__ */ import_react9.default.createElement("section", { className: "wsp-panel" }, /* @__PURE__ */ import_react9.default.createElement("h2", null, "Tinker"), /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-tabs", role: "tablist", "aria-label": t("settingsTabsLabel") }, tabs.map((tab, index2) => /* @__PURE__ */ import_react9.default.createElement(
+  const feature = (key) => /* @__PURE__ */ import_react10.default.createElement(SettingsFeature, { key, label: t(key), description: t(key + "Description"), checked: state.features[key], onChange: (next) => safe(() => withSettingsLock(() => prefs.toggle(key, next))) });
+  return /* @__PURE__ */ import_react10.default.createElement("section", { className: "wsp-panel" }, /* @__PURE__ */ import_react10.default.createElement("h2", null, "Tinker"), /* @__PURE__ */ import_react10.default.createElement("div", { className: "wsp-settings-tabs", role: "tablist", "aria-label": t("settingsTabsLabel") }, tabs.map((tab, index2) => /* @__PURE__ */ import_react10.default.createElement(
     "button",
     {
       key: tab,
@@ -9252,7 +9276,7 @@ function Settings({ prefs, profilePrefs, reminders, backups, directories, t }) {
       onKeyDown: (event) => onTabKeyDown(event, index2)
     },
     t(tab + "Tab")
-  ))), (state.error || error) && /* @__PURE__ */ import_react9.default.createElement("div", { role: "alert", className: "wsp-error" }, t(error || state.errorKey)), (unreadState.error || unreadState.lastError) && /* @__PURE__ */ import_react9.default.createElement("div", { role: "alert", className: "wsp-error" }, flagFailure(t, unreadState)), /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-features-panel`, "aria-labelledby": `${tabsId}-features-tab`, hidden: activeTab !== "features", tabIndex: 0 }, /* @__PURE__ */ import_react9.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react9.default.createElement("h3", null, t("settingsAppearance")), /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-card" }, feature("workspaces"), /* @__PURE__ */ import_react9.default.createElement(SettingsFeature, { label: t("profileFeature"), description: t("profileFeatureDescription"), checked: profileState.enabled, disabled: Boolean(profileState.error), onChange: (next) => safe(() => withSettingsLock(() => profilePrefs.toggle(next))) }), feature("branding")), profileState.error && /* @__PURE__ */ import_react9.default.createElement("div", { role: "alert", className: "wsp-error" }, t(profileState.error), " ", /* @__PURE__ */ import_react9.default.createElement(import_dsh_client_ui_primitives7.Button, { size: "sm", onClick: () => safe(() => profilePrefs.retry()) }, t("retry")))), /* @__PURE__ */ import_react9.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react9.default.createElement("h3", null, t("settingsModelLogos")), /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-card" }, feature("composer"), feature("sessions"))), /* @__PURE__ */ import_react9.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react9.default.createElement("h3", null, t("settingsChats")), /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-card" }, feature("unread")))), /* @__PURE__ */ import_react9.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-recovery-panel`, "aria-labelledby": `${tabsId}-recovery-tab`, hidden: activeTab !== "recovery", tabIndex: 0 }, activeTab === "recovery" && /* @__PURE__ */ import_react9.default.createElement(BackupTab, { ...{ backups, directories, t, prefs, profilePrefs, reminders, state, unreadState, profileState, tabsId, safe }, onRestored: () => setError("") })));
+  ))), (state.error || error) && /* @__PURE__ */ import_react10.default.createElement("div", { role: "alert", className: "wsp-error" }, t(error || state.errorKey)), (unreadState.error || unreadState.lastError) && /* @__PURE__ */ import_react10.default.createElement("div", { role: "alert", className: "wsp-error" }, flagFailure(t, unreadState)), /* @__PURE__ */ import_react10.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-features-panel`, "aria-labelledby": `${tabsId}-features-tab`, hidden: activeTab !== "features", tabIndex: 0 }, /* @__PURE__ */ import_react10.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react10.default.createElement("h3", null, t("settingsAppearance")), /* @__PURE__ */ import_react10.default.createElement("div", { className: "wsp-settings-card" }, feature("workspaces"), /* @__PURE__ */ import_react10.default.createElement(SettingsFeature, { label: t("profileFeature"), description: t("profileFeatureDescription"), checked: profileState.enabled, disabled: Boolean(profileState.error), onChange: (next) => safe(() => withSettingsLock(() => profilePrefs.toggle(next))) }), feature("branding")), profileState.error && /* @__PURE__ */ import_react10.default.createElement("div", { role: "alert", className: "wsp-error" }, t(profileState.error), " ", /* @__PURE__ */ import_react10.default.createElement(import_dsh_client_ui_primitives8.Button, { size: "sm", onClick: () => safe(() => profilePrefs.retry()) }, t("retry")))), /* @__PURE__ */ import_react10.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react10.default.createElement("h3", null, t("settingsModelLogos")), /* @__PURE__ */ import_react10.default.createElement("div", { className: "wsp-settings-card" }, feature("composer"), feature("sessions"))), /* @__PURE__ */ import_react10.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react10.default.createElement("h3", null, t("settingsChats")), /* @__PURE__ */ import_react10.default.createElement("div", { className: "wsp-settings-card" }, feature("unread")))), /* @__PURE__ */ import_react10.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-recovery-panel`, "aria-labelledby": `${tabsId}-recovery-tab`, hidden: activeTab !== "recovery", tabIndex: 0 }, activeTab === "recovery" && /* @__PURE__ */ import_react10.default.createElement(BackupTab, { ...{ backups, directories, t, prefs, profilePrefs, reminders, state, unreadState, profileState, tabsId, safe }, onRestored: () => setError("") })));
 }
 function apply(ctx) {
   const locale = ctx.locale, prefs = createPreferences(window.localStorage, ICON_IDS, withSettingsLock), ui = createStore({ target: null }), currentModels = createStore({});
@@ -9320,14 +9344,17 @@ function apply(ctx) {
     };
   });
   registerSidebarFeatures(ctx, { prefs, reminders, namespace: NS });
+  function SettingsPage({ t: t2, view = "page" }) {
+    return view === "page" ? /* @__PURE__ */ import_react10.default.createElement(Settings, { ...{ prefs, profilePrefs, reminders, backups, directories, t: t2 } }) : null;
+  }
   function Overlay(props) {
     const { target, profileTarget } = useStore(ui), profileState = useStore(profilePrefs);
-    if (profileTarget && profileState.enabled) return /* @__PURE__ */ import_react9.default.createElement(ProfileDialog, { prefs: profilePrefs, baseline: profileTarget.baseline, anchor: profileTarget.anchor, t: props.t, onClose: closeProfile });
-    return target ? /* @__PURE__ */ import_react9.default.createElement(AppearanceDialog, { key: target.id, target, prefs, ui, workspaces: ctx.workspaces, t: props.t, lang: props.lang }) : null;
+    if (profileTarget && profileState.enabled) return /* @__PURE__ */ import_react10.default.createElement(ProfileDialog, { prefs: profilePrefs, baseline: profileTarget.baseline, anchor: profileTarget.anchor, t: props.t, onClose: closeProfile });
+    return target ? /* @__PURE__ */ import_react10.default.createElement(AppearanceDialog, { key: target.id, target, prefs, ui, workspaces: ctx.workspaces, t: props.t, lang: props.lang }) : null;
   }
   function Composer({ directory, sessionId }) {
-    const state = useStore(directory), settings = useStore(prefs), marker = (0, import_react9.useRef)(null);
-    (0, import_react9.useEffect)(() => {
+    const state = useStore(directory), settings = useStore(prefs), marker = (0, import_react10.useRef)(null);
+    (0, import_react10.useEffect)(() => {
       currentModels.set((s) => ({ ...s, [sessionId]: state.pending ?? state.current }));
       return () => currentModels.set((s) => {
         const next = { ...s };
@@ -9335,18 +9362,23 @@ function apply(ctx) {
         return next;
       });
     }, [sessionId, state.current, state.pending]);
-    (0, import_react9.useLayoutEffect)(() => {
+    (0, import_react10.useLayoutEffect)(() => {
       if (!marker.current || !settings.features.composer) return;
       return attachComposerIcon(marker.current, state.pending ?? state.current);
     }, [state.current, state.pending, settings.features.composer]);
-    (0, import_react9.useLayoutEffect)(() => {
+    (0, import_react10.useLayoutEffect)(() => {
       if (!marker.current || !settings.features.composer) return;
       return attachModelMenuIcons(marker.current, directory);
     }, [directory, settings.features.composer]);
-    return /* @__PURE__ */ import_react9.default.createElement("span", { ref: marker, "data-wsp-owned": "", style: { display: "none" } });
+    return /* @__PURE__ */ import_react10.default.createElement("span", { ref: marker, "data-wsp-owned": "", style: { display: "none" } });
   }
   ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "workspace-plus-dialog", order: 90, locale: NS }, Overlay));
-  ctx.slots.inject("settings.section", () => ctx.slots.register({ name: "settings.section", id: "workspace-plus", order: 80, label: "Tinker", locale: NS }, (props) => /* @__PURE__ */ import_react9.default.createElement(Settings, { ...{ prefs, profilePrefs, reminders, backups, directories }, t: props.t })));
+  ctx.slots.inject("settings.section", () => ctx.slots.register({ name: "settings.section", id: "workspace-plus", order: 80, label: "Tinker", locale: NS }, SettingsPage));
+  ctx.slots.inject("plugins.bundle.config", () => ctx.slots.register({ name: "plugins.bundle.config", key: name, locale: NS }, SettingsPage));
+  ctx.slots.inject("plugins.detail.actions", () => ctx.slots.register({
+    name: "plugins.detail.actions",
+    id: "dsh-tinker-project"
+  }, ({ subject: subject2 }) => subject2?.kind === "bundle" && subject2.pkg.name === name ? /* @__PURE__ */ import_react10.default.createElement(GitHubButton, null) : null));
   ctx.slots.inject("settings.section.icon", () => ctx.slots.register({ name: "settings.section.icon", id: "workspace-plus" }, SettingsSectionIcon));
   ctx.slots.inject("conversation.input.right", () => ctx.slots.register({
     name: "conversation.input.right",
