@@ -268,7 +268,9 @@ export async function exercise(page, options) {
     // This optional overlay can arrive asynchronously, including on a later navigation.
     const setup = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /Get started/i }) });
     await page.addLocatorHandler(setup, async dialog => {
-      await dialog.getByRole('button', { name: /^(Close|Configure later)$/ }).first().click();
+      // The welcome dialog can mount behind Settings on reload. Dismiss only
+      // that optional dialog; all controls under test still require real clicks.
+      await dialog.getByRole('button', { name: /^(Close|Configure later)$/ }).first().dispatchEvent('click');
     });
     await checkBoot(page, options.version);
     await expect(preview(page)).toBeHidden();
