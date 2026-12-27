@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { test, expect } from '@playwright/test';
+import { errors, test, expect } from '@playwright/test';
 import { checkWorkspaceGeometry } from '../workspace-geometry.mjs';
 
 const workspaces = [
@@ -262,15 +262,13 @@ export async function acknowledgeOnPrevious(page, options) {
 }
 
 export async function exercise(page, options) {
+  const setup = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /Get started/i }) });
   await test.step(options.upgradeFrom ? 'Verify Tinker on the upgraded profile' : 'Open the clean DSH profile and verify the installed Tinker entry', async () => {
     await openHost(page, options);
     if (!options.upgradeFrom) await acknowledge(page);
     // This optional overlay can arrive asynchronously, including on a later navigation.
-    const setup = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /Get started/i }) });
     await page.addLocatorHandler(setup, async dialog => {
-      // The welcome dialog can mount behind Settings on reload. Dismiss only
-      // that optional dialog; all controls under test still require real clicks.
-      await dialog.getByRole('button', { name: /^(Close|Configure later)$/ }).first().dispatchEvent('click');
+      await dialog.getByRole('button', { name: /^(Close|Configure later)$/ }).first().click();
     });
     await checkBoot(page, options.version);
     await expect(preview(page)).toBeHidden();
@@ -298,6 +296,10 @@ export async function exercise(page, options) {
   });
   await test.step('Verify both icons and all four records after page reload', async () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
+    // Let optional onboarding appear before opening Settings. Dismissing it
+    // during navigation can also close the account menu or Settings itself.
+    try { await setup.waitFor({ state: 'visible', timeout: 3000 }); }
+    catch (error) { if (!(error instanceof errors.TimeoutError)) throw error; }
     await checkRetained(page, options.version, snapshot);
   });
   await test.step('A pre-upgrade record adds no backup actions and stays unchanged', async () => {
