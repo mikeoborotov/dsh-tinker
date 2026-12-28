@@ -19,7 +19,7 @@ Un complemento para [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-h
 3. Pega la línea completa en el campo **Nombre o dirección del paquete**:
 
    ```text
-   dsh-tinker@0.5.0
+   dsh-tinker@0.5.1
    ```
 
 4. Haz clic en **Instalar** y habilita el complemento.

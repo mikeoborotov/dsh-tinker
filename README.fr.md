@@ -19,7 +19,7 @@ Un plugin pour [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 3. Collez la ligne entière dans le champ **Nom ou adresse du colis** :
 
    ```text
-   dsh-tinker@0.5.0
+   dsh-tinker@0.5.1
    ```
 
 4. Cliquez sur **Installer**, puis activez le plugin.

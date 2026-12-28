@@ -41,7 +41,7 @@ var import_dsh_client_ui_primitives8 = require("@deepseek-ai/dsh-client-ui-primi
 
 // package.json
 var name = "dsh-tinker";
-var version = "0.5.0";
+var version = "0.5.1";
 
 // src/store.js
 var STORAGE_KEY = "dsh-workspace-plus:v1";
