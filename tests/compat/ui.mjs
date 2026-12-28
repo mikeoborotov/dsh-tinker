@@ -164,6 +164,8 @@ async function checkPluginSettings(page) {
     await expect(panel.getByRole('heading', { name: 'Tinker', exact: true })).toHaveCount(0);
     await expect(cards(panel)).toHaveCount(count);
     const column = await rows.boundingBox();
+    // A narrow column would also pass with the general settings width limit.
+    expect(column.width).toBeGreaterThan(560);
     const bounds = await panel.boundingBox();
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(column.y);
     function checkEdges({ x, width }) {
@@ -177,6 +179,8 @@ async function checkPluginSettings(page) {
       await expect(card).toHaveCSS('background-color', transparent);
     }
   }
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 1680, height: 1160 });
   await openPlugin();
   await expect(panel.getByRole('tab')).toHaveText(['Features', 'Backup']);
   await expect(panel.getByRole('switch')).toHaveCount(6);
@@ -196,7 +200,7 @@ async function checkPluginSettings(page) {
   const component = page.locator('[data-plugin-row-detail] .wsp-panel');
   await expect(component.getByRole('heading', { name: 'Tinker', exact: true })).toBeVisible();
   await expect(toggle(component)).toHaveAttribute('aria-checked', 'false');
-  await expect(button(component, 'GitHub')).toHaveCount(0);
+  await expect(button(page.locator('[data-plugin-row-detail]'), 'GitHub')).toHaveCount(0);
   await openBackup(component);
   await leave.click();
   const general = await openSettings(page);
@@ -233,6 +237,7 @@ async function checkPluginSettings(page) {
   await checkLayout(2);
   await leave.click();
   await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize(viewport);
 }
 
 // Exercise the real Host without an OS file picker.
