@@ -116,6 +116,12 @@ async function checkSettings(page) {
   await expect(panel).toBeHidden();
 }
 
+const measureControl = control => control.evaluate(node => {
+  const { left, right, top, height } = node.getBoundingClientRect();
+  const { borderRadius, fontFamily, fontSize, fontWeight, lineHeight } = getComputedStyle(node);
+  return { left, right, top, style: { height, borderRadius, fontFamily, fontSize, fontWeight, lineHeight } };
+});
+
 async function checkPluginActions(header) {
   const toggle = header.getByRole('switch');
   const github = button(header, 'GitHub');
@@ -124,14 +130,9 @@ async function checkPluginActions(header) {
   await expect(github).toBeInViewport();
   await expect(github).not.toHaveAttribute('title');
   await expect(github.locator('svg')).toBeVisible();
-  const measure = control => control.evaluate(node => {
-    const { left, right, top, height } = node.getBoundingClientRect();
-    const { borderRadius, fontFamily, fontSize, fontWeight, lineHeight } = getComputedStyle(node);
-    return { left, right, top, style: { height, borderRadius, fontFamily, fontSize, fontWeight, lineHeight } };
-  });
-  const disable = await measure(toggle);
-  const link = await measure(github);
-  const more = await measure(menu);
+  const disable = await measureControl(toggle);
+  const link = await measureControl(github);
+  const more = await measureControl(menu);
   expect(link.style).toEqual(disable.style);
   expect([disable.top, more.top]).toEqual([link.top, link.top]);
   expect(disable.right).toBeLessThanOrEqual(link.left);
@@ -140,6 +141,7 @@ async function checkPluginActions(header) {
   await expect(github).toBeFocused();
   await github.press('Tab');
   await expect(menu).toBeFocused();
+  return link.style;
 }
 
 async function checkPluginSettings(page) {
@@ -158,6 +160,7 @@ async function checkPluginSettings(page) {
   const transparent = 'rgba(0, 0, 0, 0)';
   async function checkLayout(count) {
     await expect(rows.getByRole('heading', { name: 'Components' })).toBeVisible();
+    await expect(button(detail, 'GitHub')).toHaveCount(1);
     await expect(panel.getByRole('heading', { name: 'Tinker', exact: true })).toHaveCount(0);
     await expect(cards(panel)).toHaveCount(count);
     const column = await rows.boundingBox();
@@ -182,7 +185,7 @@ async function checkPluginSettings(page) {
     body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
   });
   const header = detail.locator('[data-has-preview]');
-  await checkPluginActions(header);
+  const githubStyle = await checkPluginActions(header);
   const darkColor = await button(header, 'GitHub').evaluate(node => getComputedStyle(node).color);
   await openBackup(panel);
   await checkLayout(2);
@@ -193,12 +196,24 @@ async function checkPluginSettings(page) {
   const component = page.locator('[data-plugin-row-detail] .wsp-panel');
   await expect(component.getByRole('heading', { name: 'Tinker', exact: true })).toBeVisible();
   await expect(toggle(component)).toHaveAttribute('aria-checked', 'false');
-  await expect(page.locator('.wsp-github-button')).toHaveCount(0);
+  await expect(button(component, 'GitHub')).toHaveCount(0);
   await openBackup(component);
   await leave.click();
   const general = await openSettings(page);
   await expect(toggle(general)).toHaveAttribute('aria-checked', 'false');
   await expect(general).toHaveCSS('max-width', '560px');
+  const github = button(general, 'GitHub');
+  await expect(github).toBeInViewport();
+  await expect(github.locator('svg')).toBeVisible();
+  await expect(github).not.toHaveAttribute('title');
+  const title = await measureControl(general.getByRole('heading', { name: 'Tinker', exact: true }));
+  const link = await measureControl(github);
+  expect(link.style).toEqual(githubStyle);
+  expect(link.left).toBeGreaterThan(title.right);
+  expect(Math.abs(link.top + link.style.height / 2 - title.top - title.style.height / 2)).toBeLessThanOrEqual(1);
+  await test.info().attach('Tinker general settings', {
+    body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
+  });
   await expect(cards(general)).toHaveCount(3);
   for (const card of await cards(general).all()) await expect(card).not.toHaveCSS('background-color', transparent);
   await toggle(general).click();

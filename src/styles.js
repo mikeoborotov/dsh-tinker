@@ -7,12 +7,13 @@ export const CSS = `
 .wsp-workspace-picker-menu-icon{width:100%;height:100%;flex-basis:auto;font-size:14px}
 /* RC.2 has no row gap; the title adds 4px after our 6px margin. Move only the glyph. */
 .wsp-session-icon{margin-right:6px;transform:translateX(5px)}
-[data-plugin-detail] button.wsp-github-button{padding:0 12px;font-size:13px;line-height:20px}
+:is([data-plugin-detail],.wsp-settings-heading) button.wsp-github-button{padding:0 12px;font-size:13px;line-height:20px}
 /* DSH 0.4 puts the menu just before the actions slot. Keep it last only on our bundle. */
 [data-plugin-detail] div:has(> button[role="switch"] + span + div .wsp-github-button){reading-flow:flex-visual}
 [data-plugin-detail] button[role="switch"] + span:has(button[aria-haspopup="menu"]):has(+ div .wsp-github-button){order:1}
 .wsp-panel{color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:1.4;max-width:560px}
-.wsp-panel>h2{font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.45px;margin:0 0 7px}
+.wsp-settings-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:7px}
+.wsp-settings-heading>h2{font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.45px;margin:0}
 .wsp-settings-tabs{display:flex;gap:18px;margin:0 0 18px;border-bottom:1px solid var(--dsw-alias-border-l2)}
 .wsp-settings-tabs>.wsp-settings-tab{box-sizing:border-box;flex:none;min-height:34px;padding:0 2px;margin:0 0 -1px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:14px;line-height:20px;white-space:nowrap;cursor:pointer}
 .wsp-settings-tabs>.wsp-settings-tab[aria-selected=true]{color:var(--dsw-alias-label-primary);border-bottom-color:var(--dsw-alias-label-primary)}
@@ -22,7 +23,7 @@ export const CSS = `
 .wsp-settings-group>h3{font-size:12px;line-height:17px;font-weight:600;margin:0 0 7px}
 .wsp-settings-card{border:1px solid var(--dsw-alias-settings-card-stroke,var(--dsw-alias-border-l4));border-radius:var(--dsw-radius-md);background:var(--dsw-alias-settings-card-fill,var(--dsw-alias-bg-layer-2));overflow:hidden}
 [data-plugin-detail] .wsp-panel{max-width:none}
-[data-plugin-detail] .wsp-panel>h2{display:none}
+[data-plugin-detail] .wsp-settings-heading,[data-plugin-row-detail] .wsp-settings-heading .wsp-github-button{display:none}
 [data-plugin-detail] .wsp-panel :is(.wsp-settings-group,.wsp-backup)>.wsp-settings-card{background:transparent}
 .wsp-settings-feature{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:53px;padding:10px 13px}
 .wsp-settings-feature+.wsp-settings-feature{border-top:1px solid var(--dsw-alias-border-l3)}
