@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { mkdtemp, readFile, writeFile, mkdir, readdir, realpath, rm, access, symlink } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, writeFile, mkdir, readdir, realpath, rm, access, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -107,9 +107,9 @@ async function tree(root, relative = '') {
 // This is the actual staging parent for this fixture, never the shared OS temp inventory.
 const ownedTemps = async temporaryParent => (await readdir(temporaryParent)).sort();
 
-function withRegistration(client) {
+function withRegistration(client, open) {
   let registration;
-  runInNewContext(client, { window: { __ModuleLoader__: { load(value) {
+  runInNewContext(client, { window: { open, localStorage: { getItem: () => null }, __ModuleLoader__: { load(value) {
     assert.equal(registration, undefined);
     registration = value;
   } } } });
@@ -117,11 +117,61 @@ function withRegistration(client) {
   const exports = registration.factory(name => {
     requests.push(name);
     if (name === 'react') return require('react');
+    if (name === 'react-dom') return {};
     assert.equal(name, '@deepseek-ai/dsh-client-ui-primitives');
-    return {};
+    return { Button: 'button' };
   });
   return { registration, exports, requests };
 }
+
+test('stable and dev plugin pages share settings and link only their own bundle to GitHub', { timeout: 120_000 }, async () => fixture(async (root, temporaryParent) => {
+  await cp(path.join(projectRoot, 'src'), path.join(root, 'src'), { recursive: true });
+  const { tarball } = await packDev({ sourceRoot: root, temporaryParent });
+  const dev = readPackageTarball(await readFile(tarball));
+  for (const [name, client] of [['dsh-tinker', await read('client.js')], [DEV_NAME, dev.get('client.js')]]) {
+    const opened = [];
+    const { registration, exports } = withRegistration(client.toString(), (...args) => opened.push(args));
+    assert.equal(registration.id, name);
+    const injections = new Map(), slots = new Map(), t = key => key;
+    exports.apply({
+      effect() {}, locale: { bind: () => t }, sessions: {}, workspaces: {},
+      slots: {
+        inject(name, fn) { injections.set(name, fn); },
+        register(options, component) { slots.set(options.name, { ...options, component }); },
+      },
+    });
+    injections.get('settings.section')();
+    const section = slots.get('settings.section');
+    assert.equal(section.id, 'workspace-plus');
+    assert.equal(slots.size, 1, 'section is available before the plugin manager');
+    assert.ok(injections.has('plugins.bundle.config'), name + ' must use optional bundle settings');
+    injections.get('plugins.bundle.config')();
+    const bundle = slots.get('plugins.bundle.config');
+    assert.equal(bundle.key, name);
+    assert.equal(bundle.locale, section.locale);
+    assert.equal(bundle.component, section.component);
+    const settings = section.component({ t }), page = bundle.component({ t, view: 'page' });
+    assert.equal(page.type, settings.type);
+    for (const key of ['prefs', 'profilePrefs', 'reminders', 'backups', 'directories', 't']) {
+      assert.ok(page.props[key], key);
+      assert.equal(page.props[key], settings.props[key], key);
+    }
+    assert.equal(bundle.component({ t, view: 'summary' }), null);
+
+    injections.get('plugins.detail.actions')();
+    const action = slots.get('plugins.detail.actions').component;
+    assert.equal(action({ subject: { kind: 'item', id: name } }), null);
+    assert.equal(action({ subject: { kind: 'row', pkg: { name } } }), null);
+    assert.equal(action({ subject: { kind: 'bundle', pkg: { name: name + '-other' } } }), null);
+    const link = action({ subject: { kind: 'bundle', pkg: { name } } });
+    const button = link.type(link.props);
+    assert.equal(button.props.children, 'GitHub');
+    assert.equal(button.props.title, undefined);
+    assert.deepEqual(opened, []);
+    button.props.onClick();
+    assert.deepEqual(opened, [['https://github.com/mikeoborotov/dsh-tinker', '_blank', 'noopener,noreferrer']]);
+  }
+}));
 
 test('dev tgz is a fresh real npm package with matching metadata, factory, locale, hashes and no source writes', { timeout: 120_000 }, async () => fixture(async (root, temporaryParent) => {
   const before = await tree(root), temporaryBefore = await ownedTemps(temporaryParent);

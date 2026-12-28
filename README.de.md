@@ -19,7 +19,7 @@ Ein Plugin für [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harne
 3. Fügen Sie die gesamte Zeile in das Feld **Name oder Adresse des Pakets** ein:
 
    ```text
-   dsh-tinker@0.5.0
+   dsh-tinker@0.5.1
    ```
 
 4. Klicken Sie auf **Installieren** und aktivieren Sie das Plugin.

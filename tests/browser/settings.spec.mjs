@@ -87,6 +87,24 @@ for(const language of ['en','ru'])test(`approved A grouped settings without meta
   await expect(backup.locator('svg[aria-hidden=true]')).toHaveCount(2);
   await expect(tabpanel(page,'features',language).getByRole('switch',{includeHidden:true})).toHaveCount(6);await panel(page).screenshot({path:testInfo.outputPath(`settings-backup-${language}.png`)});
 });
+test('the GitHub button beside the Tinker heading opens the project without changing settings', async ({ page }) => {
+  await mount(page, { trackStorage: true });
+  const heading = panel(page).getByRole('heading', { name: 'Tinker', exact: true });
+  const github = panel(page).getByRole('button', { name: 'GitHub', exact: true });
+  await expect(github).toBeVisible();
+  await expect(github.locator('svg')).toBeVisible();
+  await expect(github).not.toHaveAttribute('title');
+  const title = await heading.boundingBox(), link = await github.boundingBox();
+  expect(link.x).toBeGreaterThan(title.x + title.width);
+  expect(Math.abs(link.y + link.height / 2 - title.y - title.height / 2)).toBeLessThanOrEqual(1);
+  await page.evaluate(() => { window.open = (...args) => { window.opened = args; }; });
+  await github.click();
+  expect(await page.evaluate(() => window.opened)).toEqual(['https://github.com/mikeoborotov/dsh-tinker', '_blank', 'noopener,noreferrer']);
+  await expectSelected(page, 'features');
+  await tab(page, 'recovery').click();
+  await expect(github).toBeVisible();
+  expect(await page.evaluate(() => window.settingsStorageWrites)).toEqual([]);
+});
 test('Chinese settings and flag recovery follow the active locale without resetting the tab or touching storage', async ({ page }) => {
   const seed = { [UNREAD_STORAGE_KEY]: '{broken' };
   await mount(page, { language: 'zh', records: seed, trackStorage: true });
@@ -212,7 +230,7 @@ for(const [scenario,seed] of [
   ['pre-upgrade key only',{[LEGACY_BACKUP_KEY]:' {"version":1,"profiles":{},"bindings":{}}\r\n'}],
 ])test(`healthy ${scenario} settings expose full Backup without emergency controls`,async({page})=>{
   await mount(page,{records:seed,trackStorage:true});
-  await expectSelected(page,'features');await expect(panel(page).getByRole('button')).toHaveCount(0);
+  await expectSelected(page,'features');await expect(panel(page).getByRole('button')).toHaveText(['GitHub']);
   await tab(page,'recovery').click();await expectSelected(page,'recovery');await expectBackupOnly(page);
   await expect(panel(page).locator('details,summary')).toHaveCount(0);
   expect(await records(page)).toEqual(seed);

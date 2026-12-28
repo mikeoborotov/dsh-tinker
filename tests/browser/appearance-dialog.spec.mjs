@@ -297,7 +297,7 @@ test('legacy appearances migrate once without profile/name/advanced or transfer 
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.locator('#settings').getByRole('tab', { name: 'Backup', exact: true }).click();
   await expect(page.locator('#settings .wsp-settings-recovery')).toHaveCount(0);
-  await expect(page.locator('#settings').getByRole('button')).toHaveText(['Download file', 'Choose file…']);
+  await expect(page.locator('#settings').getByRole('button')).toHaveText(['GitHub', 'Download file', 'Choose file…']);
   await expect(page.locator('#settings details, #settings summary')).toHaveCount(0);
 });
 
@@ -313,11 +313,11 @@ for (const quotaKey of [key, key + ':legacy-backup']) test(`migration quota at $
   await page.evaluate(() => window.restoreStorageWrites());
   await page.locator('#settings').getByRole('tab', { name: 'Backup', exact: true }).click();
   await expect(page.locator('#settings [role=alert]')).toHaveText(migrationFull);
-  await expect(page.locator('#settings').getByRole('button')).toHaveText(['Download file', 'Choose file…', 'Retry reading saved settings', 'Reset plugin settings']);
+  await expect(page.locator('#settings').getByRole('button')).toHaveText(['GitHub', 'Download file', 'Choose file…', 'Retry reading saved settings', 'Reset plugin settings']);
   await page.locator('#settings .wsp-settings-recovery').getByRole('button', { name: 'Retry reading saved settings', exact: true }).click();
   await expect(page.locator('#settings [role=alert]')).toHaveCount(0);
   await expect(page.locator('#settings .wsp-settings-recovery')).toHaveCount(0);
-  await expect(page.locator('#settings').getByRole('button')).toHaveText(['Download file', 'Choose file…']);
+  await expect(page.locator('#settings').getByRole('button')).toHaveText(['GitHub', 'Download file', 'Choose file…']);
   await expect(page.locator('.wsp-workspace-icon')).toHaveText('📚');
   expect((await state(page)).appearances).toEqual({ w1: seed.profiles.shared, w2: seed.profiles.shared });
   expect(await page.evaluate(() => localStorage.getItem('dsh-workspace-plus:v1:legacy-backup'))).toBe(JSON.stringify(seed));
@@ -595,7 +595,7 @@ test('unsupported saved settings offer retry and reset alongside the full backup
   await expect(page.locator('#settings [role=alert]')).toHaveText(settingsVersion);
   await page.locator('#settings').getByRole('tab', { name: 'Backup', exact: true }).click();
   await expect(page.locator('#settings [role=alert]')).toHaveText(settingsVersion);
-  await expect(page.locator('#settings').getByRole('button')).toHaveText(['Download file', 'Choose file…', 'Retry reading saved settings', 'Reset plugin settings']);
+  await expect(page.locator('#settings').getByRole('button')).toHaveText(['GitHub', 'Download file', 'Choose file…', 'Retry reading saved settings', 'Reset plugin settings']);
   await expect(page.getByRole('button', { name: 'Retry reading saved settings' })).toBeVisible();
   await expect(page.locator('#settings .wsp-settings-recovery input[type=file]')).toHaveCount(0);
   await expect(page.locator('#settings .wsp-backup input[type=file]')).toHaveCount(1);
