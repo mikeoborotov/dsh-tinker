@@ -154,12 +154,30 @@ async function checkPluginSettings(page) {
   const panel = settings.locator('[data-plugin-config] .wsp-panel');
   const rows = settings.locator('[data-plugin-rows]');
   const toggle = root => root.getByRole('switch', { name: logo });
+  const cards = root => root.locator('.wsp-settings-card:visible');
+  const transparent = 'rgba(0, 0, 0, 0)';
+  async function checkLayout(count) {
+    await expect(rows.getByRole('heading', { name: 'Components' })).toBeVisible();
+    await expect(panel.getByRole('heading', { name: 'Tinker', exact: true })).toHaveCount(0);
+    await expect(cards(panel)).toHaveCount(count);
+    const column = await rows.boundingBox();
+    const bounds = await panel.boundingBox();
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(column.y);
+    function checkEdges({ x, width }) {
+      expect(Math.abs(x - column.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(x + width - (column.x + column.width))).toBeLessThanOrEqual(1);
+    }
+    checkEdges(bounds);
+    checkEdges(await panel.getByRole('tablist').boundingBox());
+    for (const card of await cards(panel).all()) {
+      checkEdges(await card.boundingBox());
+      await expect(card).toHaveCSS('background-color', transparent);
+    }
+  }
   await openPlugin();
   await expect(panel.getByRole('tab')).toHaveText(['Features', 'Backup']);
   await expect(panel.getByRole('switch')).toHaveCount(6);
-  await expect(rows.getByRole('heading', { name: 'Components' })).toBeVisible();
-  const bounds = await panel.boundingBox();
-  expect(bounds.y + bounds.height).toBeLessThanOrEqual((await rows.boundingBox()).y);
+  await checkLayout(3);
   await test.info().attach('Tinker plugin settings', {
     body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
   });
@@ -167,17 +185,22 @@ async function checkPluginSettings(page) {
   await checkPluginActions(header);
   const darkColor = await button(header, 'GitHub').evaluate(node => getComputedStyle(node).color);
   await openBackup(panel);
+  await checkLayout(2);
   await panel.getByRole('tab', { name: 'Features' }).click();
   await toggle(panel).click();
   await checkLogo(page, false);
   await button(rows, 'Configure Tinker').click();
   const component = page.locator('[data-plugin-row-detail] .wsp-panel');
+  await expect(component.getByRole('heading', { name: 'Tinker', exact: true })).toBeVisible();
   await expect(toggle(component)).toHaveAttribute('aria-checked', 'false');
   await expect(page.locator('.wsp-github-button')).toHaveCount(0);
   await openBackup(component);
   await leave.click();
   const general = await openSettings(page);
   await expect(toggle(general)).toHaveAttribute('aria-checked', 'false');
+  await expect(general).toHaveCSS('max-width', '560px');
+  await expect(cards(general)).toHaveCount(3);
+  for (const card of await cards(general).all()) await expect(card).not.toHaveCSS('background-color', transparent);
   await toggle(general).click();
   await checkLogo(page, true);
   await page.keyboard.press('Escape');
@@ -186,10 +209,13 @@ async function checkPluginSettings(page) {
   await openPlugin();
   await expect(toggle(panel)).toHaveAttribute('aria-checked', 'true');
   await expect(button(header, 'GitHub')).not.toHaveCSS('color', darkColor);
+  await checkLayout(3);
   await test.info().attach('Tinker plugin settings (light)', {
     body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
   });
   await checkPluginActions(header);
+  await openBackup(panel);
+  await checkLayout(2);
   await leave.click();
   await page.emulateMedia({ colorScheme: 'dark' });
 }

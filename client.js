@@ -1120,6 +1120,9 @@ var CSS2 = `
 .wsp-settings-group{margin:0 0 15px}
 .wsp-settings-group>h3{font-size:12px;line-height:17px;font-weight:600;margin:0 0 7px}
 .wsp-settings-card{border:1px solid var(--dsw-alias-settings-card-stroke,var(--dsw-alias-border-l4));border-radius:var(--dsw-radius-md);background:var(--dsw-alias-settings-card-fill,var(--dsw-alias-bg-layer-2));overflow:hidden}
+[data-plugin-detail] .wsp-panel{max-width:none}
+[data-plugin-detail] .wsp-panel>h2{display:none}
+[data-plugin-detail] .wsp-panel :is(.wsp-settings-group,.wsp-backup)>.wsp-settings-card{background:transparent}
 .wsp-settings-feature{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:53px;padding:10px 13px}
 .wsp-settings-feature+.wsp-settings-feature{border-top:1px solid var(--dsw-alias-border-l3)}
 .wsp-settings-feature-copy{min-width:0}
