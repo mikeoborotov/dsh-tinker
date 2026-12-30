@@ -14,12 +14,14 @@ Um plug-in para o [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-har
 
 ## Instalação
 
+**Você usa o Tinker 0.4.x ou 0.5.x?** Antes de atualizar, faça um backup em **Configurações / Tinker / Backup**. Essas versões não conseguem ler configurações ou backups que contenham ícones adicionados na versão 0.6.0.
+
 1. Abra **Plug-ins / Adicionar plug-in**.
 2. Selecione **Registro oficial do npm**.
 3. Cole a linha inteira no campo **Nome ou endereço do pacote**:
 
    ```text
-   dsh-tinker@0.5.1
+   dsh-tinker@0.6.0
    ```
 
 4. Clique em **Instalar** e ative o plug-in.
@@ -65,11 +67,13 @@ Escolha um ícone para cada espaço de trabalho na barra lateral.
 
 </div>
 
-No menu do espaço de trabalho, selecione **Personalizar ícone**. Escolha um ícone e uma cor, use um emoji ou carregue uma imagem.
+No menu do espaço de trabalho, selecione **Personalizar ícone**. Explore os 1.512 ícones por categoria ou pesquise em qualquer um dos oito idiomas disponíveis. Escolha **Preenchidos** ou **Contorno** e selecione uma cor. Você também pode usar um emoji ou carregar uma imagem.
+
+Ao atualizar o Tinker ou restaurar um backup antigo, os 36 ícones originais são substituídos pelos ícones preenchidos correspondentes. As cores que você escolheu são mantidas.
 
 <div align="center">
 
-![Prévia com uma pasta azul ao lado de Infra, a paleta de cores e a grade de ícones](docs/images/workspace-icons.png)
+![A prévia mostra um ícone verde de código ao lado de Demo Lab. À direita ficam a paleta de cores, o campo de busca e os ícones preenchidos](docs/images/workspace-icons.png)
 
 </div>
 
@@ -95,7 +99,7 @@ Atalho padrão: `Ctrl+Alt+U` (no aplicativo para Windows e Linux e na versão we
 
 <div align="center">
 
-![Ao passar o mouse sobre o contorno da bandeira, aparece a dica “Flag for later”. Após o clique, uma bandeira azul aparece à esquerda do título da conversa](docs/images/chat-flag.png)
+![Ao passar o mouse sobre a bandeira sem preenchimento, aparece a dica “Flag for later”. Após o clique, uma bandeira azul aparece à esquerda do título da conversa](docs/images/chat-flag.png)
 
 </div>
 

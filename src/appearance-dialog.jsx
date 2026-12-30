@@ -42,7 +42,7 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
   const appearance = drafts[kind];
   const [error, setError] = useState(''), [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const editor = useRef(null);
+  const editor = useRef(null), saveButton = useRef(null);
   const [iconQuery, setIconQuery] = useState(''), [emojiQuery, setEmojiQuery] = useState('');
   const [weight, setWeight] = useState(() => iconById(drafts.icon.icon).weight);
   const lastIconCategory = useRef(null), pickedEmoji = useRef(initial.kind === 'emoji');
@@ -152,7 +152,8 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
     footer={<>
       <Button className="wsp-reset-action" variant="ghost" disabled={saving} onClick={restoreDefault}>{t('reset')}</Button>
       <Button variant="outline" onClick={close}>{t('cancel')}</Button>
-      <Button variant="primary" disabled={!canSave} onClick={save}>{loading ? t('loading') : t('save')}</Button>
+      <Button ref={saveButton} variant="primary" disabled={!canSave} onClick={save}
+        onKeyDown={event => { if (event.key === 'Enter' && event.repeat) event.preventDefault(); }}>{loading ? t('loading') : t('save')}</Button>
     </>}>
     <div className="wsp-appearance-body" ref={editor} inert={saving}>
       <div className="wsp-appearance-context">
@@ -186,7 +187,7 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
                 onChange={color => setAppearance({ kind: 'icon', color })} onApply={() => closeColorPicker()} onCancel={() => closeColorPicker(true)} onDismiss={() => closeColorPicker()} />}
             </div>
           </div>}
-          <AppearanceCatalog appearance={appearance} restoring={restoring} onSelect={setAppearance} menu={menu} t={t}
+          <AppearanceCatalog appearance={appearance} restoring={restoring} onSelect={setAppearance} saveButton={saveButton} menu={menu} t={t}
             autoReveal={kind === 'icon' || pickedEmoji.current} lastIconCategory={lastIconCategory} weight={weight} setWeight={setWeight}
             query={kind === 'icon' ? iconQuery : emojiQuery} setQuery={kind === 'icon' ? setIconQuery : setEmojiQuery} />
         </div>}

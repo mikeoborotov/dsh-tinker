@@ -41,7 +41,7 @@ var import_dsh_client_ui_primitives9 = require("@deepseek-ai/dsh-client-ui-primi
 
 // package.json
 var name = "dsh-tinker";
-var version = "0.5.1";
+var version = "0.6.0";
 
 // src/store.js
 var STORAGE_KEY = "dsh-workspace-plus:v1";
@@ -8706,7 +8706,7 @@ function useEmojiRows(list, emoji, matches) {
     frame.current = id;
   };
 }
-function AppearanceCatalog({ appearance, restoring, autoReveal, lastIconCategory, onSelect, menu, query, setQuery, weight, setWeight, t }) {
+function AppearanceCatalog({ appearance, restoring, autoReveal, lastIconCategory, onSelect, saveButton, menu, query, setQuery, weight, setWeight, t }) {
   const emoji = appearance.kind === "emoji";
   const lang = t("language") === "language" ? "en" : t("language");
   const selected = emoji ? emojiByKey.get(emojiKey(appearance.emoji)) : iconById(appearance.icon);
@@ -8732,18 +8732,19 @@ function AppearanceCatalog({ appearance, restoring, autoReveal, lastIconCategory
           title: label,
           "aria-label": label,
           "aria-pressed": !restoring && item === selected,
-          onClick: () => {
+          onClick: (event) => {
             if (emoji) onSelect({ kind: "emoji", emoji: item.emoji });
             else {
               lastIconCategory.current = id;
               onSelect({ kind: "icon", icon: item.id });
             }
+            if (event.detail === 0) saveButton.current?.focus();
           }
         },
         emoji ? item.emoji : /* @__PURE__ */ import_react2.default.createElement("span", { className: "wsp-icon", "aria-hidden": "true", dangerouslySetInnerHTML: { __html: iconSVG(item.id) } })
       );
     })));
-  }), [sections, categories, lang, emoji, t, restoring, selected, onSelect, lastIconCategory]);
+  }), [sections, categories, lang, emoji, t, restoring, selected, onSelect, lastIconCategory, saveButton]);
   function sectionAtTop(root) {
     return [...root.children].findLast((section) => section.offsetTop <= root.scrollTop + 1);
   }
@@ -9231,7 +9232,7 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
   const appearance = drafts[kind];
   const [error, setError] = (0, import_react4.useState)(""), [loading, setLoading] = (0, import_react4.useState)(false);
   const [saving, setSaving] = (0, import_react4.useState)(false);
-  const editor = (0, import_react4.useRef)(null);
+  const editor = (0, import_react4.useRef)(null), saveButton = (0, import_react4.useRef)(null);
   const [iconQuery, setIconQuery] = (0, import_react4.useState)(""), [emojiQuery, setEmojiQuery] = (0, import_react4.useState)("");
   const [weight, setWeight] = (0, import_react4.useState)(() => iconById(drafts.icon.icon).weight);
   const lastIconCategory = (0, import_react4.useRef)(null), pickedEmoji = (0, import_react4.useRef)(initial.kind === "emoji");
@@ -9395,7 +9396,19 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
           menu.show(event.target);
         }
       },
-      footer: /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.Button, { className: "wsp-reset-action", variant: "ghost", disabled: saving, onClick: restoreDefault }, t("reset")), /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.Button, { variant: "outline", onClick: close }, t("cancel")), /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.Button, { variant: "primary", disabled: !canSave, onClick: save }, loading ? t("loading") : t("save")))
+      footer: /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.Button, { className: "wsp-reset-action", variant: "ghost", disabled: saving, onClick: restoreDefault }, t("reset")), /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.Button, { variant: "outline", onClick: close }, t("cancel")), /* @__PURE__ */ import_react4.default.createElement(
+        import_dsh_client_ui_primitives3.Button,
+        {
+          ref: saveButton,
+          variant: "primary",
+          disabled: !canSave,
+          onClick: save,
+          onKeyDown: (event) => {
+            if (event.key === "Enter" && event.repeat) event.preventDefault();
+          }
+        },
+        loading ? t("loading") : t("save")
+      ))
     },
     /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-appearance-body", ref: editor, inert: saving }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-appearance-context" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-preview-section" }, /* @__PURE__ */ import_react4.default.createElement("span", { id: "wsp-preview-label", className: "wsp-field-label" }, t("previewLabel")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-list-preview", role: "group", "aria-labelledby": "wsp-preview-label" }, /* @__PURE__ */ import_react4.default.createElement(Preview, { appearance: restoring ? null : appearance }), /* @__PURE__ */ import_react4.default.createElement("span", { title: workspace?.title }, workspace?.title))), /* @__PURE__ */ import_react4.default.createElement("hr", { className: "wsp-preview-divider" }), /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-kind-section" }, /* @__PURE__ */ import_react4.default.createElement("span", { id: "wsp-kind-label", className: "wsp-field-label" }, t("selectIconType")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-kind-tabs", role: "group", "aria-labelledby": "wsp-kind-label" }, ["icon", "emoji", "image"].map((value) => /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.Button, { key: value, className: "wsp-kind-choice", size: "sm", "aria-pressed": kind === value, onClick: () => selectKind(value) }, /* @__PURE__ */ import_react4.default.createElement(KindGlyph, { kind: value }), /* @__PURE__ */ import_react4.default.createElement("span", null, t(value))))))), /* @__PURE__ */ import_react4.default.createElement("div", { key: kind, className: "wsp-appearance-editor", onScrollCapture: (event) => {
       if (menu.open && event.currentTarget.contains(event.target)) menu.close(true);
@@ -9440,6 +9453,7 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
         appearance,
         restoring,
         onSelect: setAppearance,
+        saveButton,
         menu,
         t,
         autoReveal: kind === "icon" || pickedEmoji.current,

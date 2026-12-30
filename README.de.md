@@ -14,12 +14,14 @@ Ein Plugin für [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harne
 
 ## Installation
 
+**Sie verwenden Tinker 0.4.x oder 0.5.x?** Erstellen Sie vor dem Update unter **Einstellungen / Tinker / Sicherung** eine Sicherung. Diese Versionen können Einstellungen und Sicherungen nicht lesen, wenn sie Symbole enthalten, die erst mit 0.6.0 hinzugekommen sind.
+
 1. Öffnen Sie **Plugins / Plugin hinzufügen**.
 2. Wählen Sie **Offizielle npm-Registrierung**.
 3. Fügen Sie die gesamte Zeile in das Feld **Name oder Adresse des Pakets** ein:
 
    ```text
-   dsh-tinker@0.5.1
+   dsh-tinker@0.6.0
    ```
 
 4. Klicken Sie auf **Installieren** und aktivieren Sie das Plugin.
@@ -65,11 +67,13 @@ Geben Sie jedem Arbeitsbereich ein eigenes Symbol in der Seitenleiste.
 
 </div>
 
-Öffnen Sie im Menü des Arbeitsbereichs **Symbol ändern**. Wählen Sie ein Symbol und eine Farbe aus, verwenden Sie ein Emoji oder laden Sie ein Bild hoch.
+Öffnen Sie im Menü des Arbeitsbereichs **Symbol ändern**. Durchsuchen Sie die 1.512 Symbole nach Kategorien oder geben Sie einen Suchbegriff in einer der acht unterstützten Sprachen ein. Wählen Sie **Gefüllt** oder **Umriss** und dann eine Farbe. Sie können auch ein Emoji verwenden oder ein Bild hochladen.
+
+Beim Update des Plugins oder beim Wiederherstellen einer älteren Sicherung ersetzt Tinker die 36 ursprünglichen Symbole durch passende gefüllte Symbole. Ihre Farbauswahl bleibt erhalten.
 
 <div align="center">
 
-![In der Vorschau steht ein blauer Ordner neben Infra. Rechts sind die Farbpalette und die verfügbaren Symbole zu sehen.](docs/images/workspace-icons.png)
+![In der Vorschau steht ein grünes Codesymbol neben Demo Lab. Rechts sind die Farbpalette, das Suchfeld und die gefüllten Symbole zu sehen.](docs/images/workspace-icons.png)
 
 </div>
 

@@ -154,9 +154,10 @@ class Stand(unittest.TestCase):
     def test_published_series_04(self):
         args = run.argument_parser().parse_args(['plugin.tgz', '--series', '0.4', '--offline'])
         versions = run.series_versions(args.series)
-        self.assertEqual(versions, ['0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-alpha.3', '0.4.0-rc.1'])
+        self.assertEqual(versions, ['0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-alpha.3',
+                                    '0.4.0-rc.1', '0.4.0-rc.2', '0.4.1-alpha.1'])
         sources = run.catalog()
-        self.assertEqual([sources[v] for v in versions], ['desktop', 'desktop', 'npm', 'desktop'])
+        self.assertEqual([sources[v] for v in versions], ['desktop', 'desktop', 'npm', 'desktop', 'desktop', 'desktop'])
 
     def test_default_selection_is_still_the_pilot(self):
         args = run.argument_parser().parse_args(['plugin.tgz'])

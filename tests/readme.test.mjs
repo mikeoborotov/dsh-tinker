@@ -4,6 +4,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DETAIL_DOCUMENTS, detailFromReadme, writeDetailDocument } from '../scripts/readme.mjs';
+import { dictionaries } from '../src/locales.js';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const read = name => readFile(path.join(projectRoot, name));
@@ -63,6 +64,18 @@ test('every README pins the install snippet to this release and explains why aft
     assert.ok(explanation.includes('`' + name + '`'), readme);
     assert.match(explanation, /\b24\b/, readme);
     assert.ok(explanation.includes('[pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0)'), readme);
+  }
+});
+
+test('every upgrade warning and workspace guide uses the local Tinker controls', async () => {
+  for (const { language, readme, detail } of documents) {
+    const { recoveryTab, appearance, fill, regular } = dictionaries[language];
+    const intro = (await read(readme)).toString().split(/^1\. /m)[0];
+    for (const text of ['0.4.x', '0.5.x', '0.6.0', `/ Tinker / ${recoveryTab}**`]) {
+      assert.ok(intro.includes(text), `${readme}: ${text}`);
+    }
+    const guide = (await read(detail)).toString().split('workspace-sidebar.png)')[1].split('workspace-icons.png)')[0];
+    for (const label of [appearance, fill, regular]) assert.ok(guide.includes(`**${label}**`), `${detail}: ${label}`);
   }
 });
 
@@ -193,7 +206,7 @@ test('manifest and lockfile preserve 0.2 and 0.3 compatibility and admit only th
   const supported = [
     '>=0.2.0-rc.1 <=0.2.3-alpha.4',
     '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5',
-    '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-alpha.3', '0.4.0-rc.1',
+    '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-alpha.3', '0.4.0-rc.1', '0.4.0-rc.2', '0.4.1-alpha.1',
   ];
   assert.deepEqual(manifest.engines, { dsh: supported.join(' || ') });
   assert.deepEqual(lock.packages[''].engines, manifest.engines);
@@ -221,7 +234,7 @@ test('Compatibility points to the latest release and the history instead of dupl
 test('chat flags are distinct from native read status across package and UI descriptions', async () => {
   const manifest = JSON.parse(await read('package.json'));
   assert.equal(manifest.name, 'dsh-tinker');
-  assert.equal(manifest.version, '0.5.1');
+  assert.equal(manifest.version, '0.6.0');
   assert.equal(manifest.description, 'Everyday usability upgrades - workspace icons, AI model logos, chat flags, profile styling, cleaner sidebar.');
   const readme = (await read('README.md')).toString();
   assert.ok(readme.includes(manifest.description));

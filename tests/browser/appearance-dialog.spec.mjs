@@ -649,6 +649,41 @@ test('native focus/Tab/Escape/X return focus and cancel without saving', async (
   await page.getByRole('button', { name: 'Close', exact: true }).click(); expect(await storage(page)).toBeNull();
 });
 
+for (const [category, steps, key, expected] of [
+  ['Games', 9, 'Enter', { kind: 'icon', icon: 'ph:fill:alien', color: '#4176e6' }],
+  ['Travel & Places', 4, 'Space', { kind: 'emoji', emoji: '🌍' }],
+]) test(`keyboard selection in ${category} focuses Save without confirming the draft`, async ({ page }) => {
+  await setup(page); await open(page);
+  await expect(page.getByRole('searchbox', { name: 'Search icons' })).toBeFocused();
+  if (expected.kind === 'emoji') {
+    const emoji = mode(page, 'Emoji');
+    for (let i = 0; i < 32 && !await emoji.evaluate(el => el.matches(':focus')); i++) await page.keyboard.press('Shift+Tab');
+    await expect(emoji).toBeFocused();
+    await page.keyboard.press('Enter');
+  }
+  const jump = page.locator('.wsp-jump');
+  for (let i = 0; i < 6 && !await jump.evaluate(el => el.matches(':focus')); i++) await page.keyboard.press('Tab');
+  await expect(jump).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem').first()).toBeFocused();
+  for (let i = 0; i < steps; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  const heading = page.getByRole('heading', { name: category, exact: true });
+  await expect(heading).toBeFocused();
+  await page.keyboard.press('Tab');
+  const first = flow(page).locator('section').filter({ has: heading }).locator('button').first();
+  await expect(first).toBeFocused();
+  await page.keyboard.down(key);
+  if (key === 'Enter') await page.keyboard.down(key); // Auto-repeat must not activate Save.
+  await page.keyboard.up(key);
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(action(page, 'Save')).toBeFocused();
+  expect(await storage(page)).toBeNull();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect((await state(page)).appearances.w1).toEqual(expected);
+});
+
 test('IME composition guards search and Save; ordinary Enter only confirms on the button', async ({ page }) => {
   await setup(page); await open(page); await mode(page, 'Emoji').click(); await selectHouse(page);
   const input = page.locator('#wsp-emoji-search'), save = action(page, 'Save');

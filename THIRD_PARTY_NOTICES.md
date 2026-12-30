@@ -258,12 +258,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Legacy workspace icons in documentation screenshots
+## Legacy workspace icons
 
-Some screenshots in the bundled documentation show the former set of 36
-workspace icons from [Lucide](https://github.com/lucide-icons/lucide) 1.52.0.
-The following licenses cover only the icons in those screenshots, not the
-current workspace icon catalog.
+The screenshots of chat flags and model logos show individual workspace icons
+from the former set of 36 [Lucide](https://github.com/lucide-icons/lucide) 1.52.0 icons.
+Tinker retains the old IDs for saved settings and uses the old names and keywords
+for search. The licenses below apply to the legacy icons, not to the current
+Phosphor artwork.
 
 ### Lucide license
 

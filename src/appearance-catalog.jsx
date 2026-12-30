@@ -158,7 +158,7 @@ function useEmojiRows(list, emoji, matches) {
   };
 }
 
-export function AppearanceCatalog({ appearance, restoring, autoReveal, lastIconCategory, onSelect, menu, query, setQuery, weight, setWeight, t }) {
+export function AppearanceCatalog({ appearance, restoring, autoReveal, lastIconCategory, onSelect, saveButton, menu, query, setQuery, weight, setWeight, t }) {
   const emoji = appearance.kind === 'emoji';
   const lang = t('language') === 'language' ? 'en' : t('language');
   const selected = emoji ? emojiByKey.get(emojiKey(appearance.emoji)) : iconById(appearance.icon);
@@ -182,16 +182,17 @@ export function AppearanceCatalog({ appearance, restoring, autoReveal, lastIconC
           const label = emoji ? item[lang] ?? item.en : iconLabel(item.id, t);
           return <Button key={emoji ? item.emoji : item.id} className={emoji ? 'wsp-choice wsp-emoji-choice' : 'wsp-choice'}
             data-id={item.id} title={label} aria-label={label} aria-pressed={!restoring && item === selected}
-            onClick={() => {
+            onClick={event => {
               if (emoji) onSelect({ kind: 'emoji', emoji: item.emoji });
               else { lastIconCategory.current = id; onSelect({ kind: 'icon', icon: item.id }); }
+              if (event.detail === 0) saveButton.current?.focus();
             }}>
             {emoji ? item.emoji : <span className="wsp-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconSVG(item.id) }} />}
           </Button>;
         })}
       </div>
     </section>;
-  }), [sections, categories, lang, emoji, t, restoring, selected, onSelect, lastIconCategory]);
+  }), [sections, categories, lang, emoji, t, restoring, selected, onSelect, lastIconCategory, saveButton]);
 
   function sectionAtTop(root) {
     return [...root.children].findLast(section => section.offsetTop <= root.scrollTop + 1);

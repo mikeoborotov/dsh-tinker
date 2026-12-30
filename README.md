@@ -14,12 +14,14 @@ A plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
 
 ## Install
 
+**Upgrading from Tinker 0.4.x or 0.5.x?** Save a backup in **Settings / Tinker / Backup** before updating. These versions can’t read settings or backups that contain icons introduced in 0.6.0.
+
 1. Open **Plugins / Add plugin**.
 2. Select **Official npm registry**.
 3. Paste the full line into **Package name or address**:
 
    ```text
-   dsh-tinker@0.5.1
+   dsh-tinker@0.6.0
    ```
 
 4. Click **Install** and enable the plugin.
@@ -65,11 +67,13 @@ Give each workspace its own sidebar icon.
 
 </div>
 
-Open **Appearance** in the workspace menu. Pick an icon and color, use an emoji or upload an image.
+Open **Appearance** in the workspace menu. Browse 1,512 icons by category or search in any of the eight supported languages. Choose **Filled** or **Outline** and pick a color. You can also use an emoji or upload an image.
+
+When you update the plugin or restore an older backup, Tinker replaces the 36 original icons with their filled equivalents and keeps your colors.
 
 <div align="center">
 
-![A blue folder next to Infra in the workspace preview, with the color palette and icon grid](docs/images/workspace-icons.png)
+![A green code icon next to Demo Lab in the preview, with the color palette, search box and filled icons](docs/images/workspace-icons.png)
 
 </div>
 
