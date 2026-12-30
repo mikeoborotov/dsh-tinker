@@ -4,3 +4,4 @@ tests/native-settings-rc2/** -text
 tests/native-shortcuts-rc2/** -text
 tests/native-hover-rc1/** -text
 src/emoji-data.json -text
+src/workspace-icons.json -text

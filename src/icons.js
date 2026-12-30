@@ -1,9 +1,13 @@
-import marks from './provider-marks.json';
-import workspaceIcons from './workspace-icons.json';
+import marks from './provider-marks.json' with { type: 'json' };
+import { iconSVG } from './icon-catalog.js';
 
-export const ICONS = workspaceIcons;
-export const ICON_IDS = ICONS.map(icon => icon.id);
-export const PALETTE = ['#4176e6', '#22a06b', '#8b5cf6', '#d946a3', '#e5484d', '#e97924', '#d9a514', '#16a5a3', '#77808c'];
+export { ICON_IDS, iconById, iconByName, iconLabel, iconSVG, searchIcons } from './icon-catalog.js';
+export const DEFAULT_COLOR = '#4176e6';
+export const PALETTE = [
+  '#e5484d', '#e97924', '#d9a514', '#78c008', '#22a06b', '#16a5a3',
+  '#54b4fc', DEFAULT_COLOR, '#8b5cf6', '#c898f0', '#d946a3', '#77808c',
+];
+
 const names = { deepseek: 'DeepSeek', openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google', moonshotai: 'Kimi', xai: 'xAI', mistral: 'Mistral', qwen: 'Qwen', zhipuai: 'Zhipu AI', minimax: 'MiniMax' };
 
 export function vendorOf(selection) {
@@ -35,7 +39,6 @@ export function markSVG(selection) {
   return '<svg viewBox="' + mark.viewBox + '" fill="' + (vendor === 'deepseek' ? '#4176e6' : 'currentColor') + '">' + paths + '</svg>';
 }
 export function selectionOf(snapshot, id) { return snapshot?.byId?.[id]?.projectionValues?.modelSelection?.next ?? null; }
-export function iconSVG(id) { return ICONS.find(icon => icon.id === id)?.svg ?? ICONS[0].svg; }
 export function fillAppearance(element, appearance) {
   element.replaceChildren();
   element.style.color = '';

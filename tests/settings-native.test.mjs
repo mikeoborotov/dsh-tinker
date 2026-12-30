@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { basename } from 'node:path';
 import { build } from 'esbuild';
 import { DETAIL_DOCUMENTS } from '../scripts/readme.mjs';
-import icons from '../src/workspace-icons.json' with { type:'json' };
+import { ICON_IDS, iconById, iconLabel } from '../src/icons.js';
 const languages = ['en','zh','ja','es','fr','de','ru','pt'];
 const rootPath=fileURLToPath(new URL('../',import.meta.url));
 const source=await readFile(new URL('../src/client.jsx',import.meta.url),'utf8');
@@ -33,8 +33,7 @@ test('exact native Switch and lower optional SlotRegistry fixture hashes stay po
     for(const file of data.files){const bytes=await readFile(new URL(file.path,base));assert.equal(bytes.length,file.bytes);assert.equal(createHash('sha256').update(bytes).digest('hex'),file.sha256);}
   }
 });
-test('all Tinker dictionaries include every string, metadata description and searchable icon name',async()=>{
-  assert.equal(icons.length,36);
+test('all Tinker dictionaries include every UI string and metadata description',async()=>{
   assert.deepEqual(Object.keys(dictionaries).sort(),[...languages].sort());
   for(const language of languages) {
     const metadata=JSON.parse(await readFile(new URL(`../locale/${language}.json`,import.meta.url),'utf8'));
@@ -47,13 +46,36 @@ test('all Tinker dictionaries include every string, metadata description and sea
       assert.match(value,script,language+': '+key);
       assert.deepEqual(value.match(/\{[^}]+\}/g),dictionaries.en[key].match(/\{[^}]+\}/g),language+': '+key);
     }
-    for(const icon of icons) assert.equal(dict['icon.'+icon.id],icon[language]);
     assert.equal(dict.markUnread,dict.unread);
     assert.ok(dict.profileFeatureDescription.includes(dict.profileCustomize));
     assert.ok(dict.workspacesDescription.includes(dict.appearance));
   }
   assert.equal(dictionaries.en.profileCustomize,'Appearance');assert.equal(dictionaries.ru.profileCustomize,'Имя и аватар');
   assert.equal(dictionaries.en.profileDialogTitle,'DeepSeek Harness profile appearance');assert.equal(dictionaries.ru.profileDialogTitle,'Оформление профиля DeepSeek Harness');
+});
+
+test('all languages distinguish the icon categories and every icon by name and style',()=>{
+  assert.equal(ICON_IDS.length,3024);
+  const categories=new Set(ICON_IDS.flatMap(id=>iconById(id).categories));
+  assert.equal(categories.size,18);
+  const categoryKeys=[...categories].map(id=>'iconCategory.'+id).sort();
+  for(const language of languages) {
+    const dict=dictionaries[language], t=key=>dict[key];
+    assert.ok(!Object.keys(dict).some(key=>key.startsWith('icon.')),language);
+    assert.deepEqual(Object.keys(dict).filter(key=>key.startsWith('iconCategory.')).sort(),categoryKeys);
+    assert.equal(new Set(categoryKeys.map(t)).size,categories.size,language);
+    const choices=new Set([dict.icon,dict.emoji,dict.image]);
+    for(const id of ICON_IDS) {
+      const {labels,weight}=iconById(id);
+      const hint=weight==='fill'?dict.fillHint:dict.outlineHint;
+      assert.ok(labels[language]?.trim() && hint,language+': '+id);
+      const label=iconLabel(id,t);
+      assert.equal(label,`${labels[language]} (${hint})`,language+': '+id);
+      assert.ok(!choices.has(label),language+': '+label);
+      choices.add(label);
+    }
+    assert.equal(choices.size,ICON_IDS.length+3,language);
+  }
 });
 
 test('all READMEs and plugin detail documents use the actual menu and reset labels in the right sections',async()=>{
@@ -83,9 +105,6 @@ test('translated commands stay distinct from neighboring Harness actions and rea
     const {appearance,profileCustomize,markUnread}=dictionaries[language];
     assert.equal(new Set([appearance,profileCustomize,markUnread]).size,3);
     for(const [label,neighbors] of [[appearance,workspace],[profileCustomize,account],[markUnread,chat]]) assert.ok(!neighbors.includes(label),label);
-    const dict=dictionaries[language];
-    const labels=icons.map(icon=>dict['icon.'+icon.id]);
-    assert.equal(new Set([...labels,dict.icon,dict.emoji,dict.image]).size,icons.length+3);
   }
 });
 test('production optional icon registration waits on the old SDK, renders current 16px owner props, and cleans up',async()=>{

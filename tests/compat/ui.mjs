@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { errors, test, expect } from '@playwright/test';
-import { checkWorkspaceGeometry } from '../workspace-geometry.mjs';
+import { checkLastCategoryJump, checkWorkspaceGeometry } from '../workspace-geometry.mjs';
 
 const workspaces = [
   { name: 'test', hex: '#2468ab', rgb: 'rgb(36, 104, 171)' },
@@ -282,6 +282,12 @@ async function customize(page, { version, workspace }, { name, hex, rgb }) {
       await test.info().attach('Workspace appearance', {
         body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
       });
+      const modes = page.locator('.wsp-kind-tabs');
+      await checkLastCategoryJump(page, 'icon');
+      await button(modes, 'Emoji').click();
+      await checkLastCategoryJump(page, 'emoji');
+      await button(modes, 'Icon').click();
+      await expect(page.locator('#wsp-icon-search')).toBeVisible();
     }
   });
   await button(page, 'Custom color').click();

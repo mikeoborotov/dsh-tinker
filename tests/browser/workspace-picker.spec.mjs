@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { build } from 'esbuild';
+import catalog from '../../src/workspace-icons.json' with { type: 'json' };
 let fixture;
 test.beforeAll(async()=>{fixture=(await build({entryPoints:['tests/workspace-picker-fixture.js'],bundle:true,format:'iife',platform:'browser',write:false})).outputFiles[0].text;});
 test.beforeEach(async({page})=>{
@@ -11,6 +12,19 @@ const chipIcon = page => page.locator('#chip .wsp-workspace-picker-icon');
 test('native new-chat trigger uses authoritative membership, not duplicate caption',async({page})=>{
  await expect(chipIcon(page)).toHaveText('💻');await expect(page.locator('#chip>.folder')).toHaveCSS('display','none');await expect(page.locator('#chip>.chevron')).not.toHaveCSS('display','none');
  await page.evaluate(()=>window.fixture.confirm('w2'));await expect(chipIcon(page)).toHaveText('🏠');
+});
+test('the trigger and open workspace list render migrated and newly selected styles in sync', async ({ page }) => {
+  await page.evaluate(() => window.fixture.confirm('w3'));
+  await page.locator('#chip').click();
+  const row = page.locator('#pick-menu .wsp-workspace-picker-menu-icon').nth(2);
+  const paths = icon => icon.locator('svg path').evaluateAll(nodes => nodes.map(node => node.getAttribute('d')));
+  for (const [id, name, weight] of [['code', 'code-simple', 'fill'], ['ph:regular:code-simple', 'code-simple', 'regular'], ['ph:fill:code', 'code', 'fill']]) {
+    if (id !== 'code') await page.evaluate(icon => window.fixture.prefs.save('w3', { kind: 'icon', icon, color: '#22a06b' }), id);
+    for (const icon of [chipIcon(page), row]) {
+      await expect.poll(() => paths(icon)).toEqual(catalog.icons[name][weight]);
+      await expect(icon.locator('svg')).toHaveCSS('fill', 'rgb(34, 160, 107)');
+    }
+  }
 });
 test('all appearance kinds, reset and switch restore both trigger and open list',async({page})=>{
  await page.evaluate(()=>window.fixture.prefs.save('w1',{kind:'icon',icon:'code',color:'#4176e6'}));await expect(chipIcon(page).locator('svg')).toHaveCount(1);await expect(chipIcon(page)).toHaveCSS('color','rgb(65, 118, 230)');

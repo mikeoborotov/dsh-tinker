@@ -139,7 +139,10 @@ test('unsafe images, invalid emoji/colors, prototype IDs and unsupported schemas
     assert.throws(() => validateSettings(value, ids));
 });
 
-for (const raw of ['{"version":999}', '{bad JSON', '', JSON.stringify({ version: 1, profiles: { shared: icon }, bindings: { one: 'missing' } }), JSON.stringify({ version: 1, profiles: { shared: icon }, bindings: [] })])
+for (const raw of ['{"version":999}', '{bad JSON', '',
+  JSON.stringify({ version: 2, appearances: { one: { ...icon, color: [icon.color] } } }),
+  JSON.stringify({ version: 1, profiles: { shared: icon }, bindings: { one: 'missing' } }),
+  JSON.stringify({ version: 1, profiles: { shared: icon }, bindings: [] })])
   test(`invalid storage is preserved until explicit reset: ${raw.slice(0, 35)}`, () => {
     const storage = memory(); storage.setItem(STORAGE_KEY, raw); storage.setItem(LEGACY_BACKUP_KEY, 'older original');
     const p = createPreferences(storage, ids);

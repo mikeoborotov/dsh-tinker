@@ -245,7 +245,7 @@ export async function packDev({ sourceRoot = projectRoot, npmCli, temporaryParen
     const stage = path.join(temporary, 'package');
     await mkdir(stage);
     for (const [name, bytes] of snapshot) {
-      if (name.startsWith('scripts/') || name === 'package-lock.json' || name === 'src/workspace-icons.json') continue;
+      if (name.startsWith('scripts/') || name === 'package-lock.json') continue;
       const target = path.join(stage, name);
       await mkdir(path.dirname(target), { recursive: true });
       await writeFile(target, bytes);
