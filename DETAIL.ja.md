@@ -32,11 +32,11 @@
 
 </div>
 
-ワークスペースのメニューで **アイコンを変更** を選びます。アイコンと色を選ぶほか、絵文字を使ったり、画像をアップロードしたりできます。
+ワークスペースのメニューで **アイコンを変更** を選びます。1,512 種類のアイコンをカテゴリー別に表示したり、対応する 8 言語のどれでも検索したりできます。**塗りつぶし** または **アウトライン** を選び、色を指定します。絵文字を使ったり、画像をアップロードしたりすることもできます。
 
 <div align="center">
 
-![左のプレビューにはInfraの横に青いフォルダーが表示され、右にはカラーパレットとアイコンが並ぶ](docs/images/workspace-icons.png)
+![プレビューでは Demo Lab の横に緑色のコードアイコンが表示され、右にはカラーパレット、検索欄、塗りつぶしアイコンが並ぶ](docs/images/workspace-icons.png)
 
 </div>
 
@@ -62,7 +62,7 @@
 
 <div align="center">
 
-![フラグの輪郭にポインターを合わせると「Flag for later」と表示され、クリックするとセッション名の左に青いフラグが表示される](docs/images/chat-flag.png)
+![輪郭だけのフラグにポインターを合わせると「Flag for later」と表示され、クリックするとセッション名の左に青いフラグが表示される](docs/images/chat-flag.png)
 
 </div>
 
@@ -129,8 +129,6 @@ DeepSeek Harnessのヘッダーを非表示にすると、**新しいセッシ�
 ## 互換性
 
 対応するDeepSeek HarnessのバージョンとOSについては、[最新リリース](https://github.com/mikeoborotov/dsh-tinker/releases/latest)をご覧ください。
-
-旧バージョンのTinkerをお使いの場合は、[リリース一覧](https://github.com/mikeoborotov/dsh-tinker/releases)から該当するバージョンのリリースノートをご確認ください。
 
 ## ライセンス
 

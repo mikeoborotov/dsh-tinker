@@ -24,8 +24,8 @@ test('complete final Emoji 13.1 fully-qualified catalog with exact sequence fing
   assert.equal(EMOJI_VERSION, '13.1');
   assert.equal(EMOJI.length, 3512);
   assert.equal(known.size, EMOJI.length);
-  assert.equal(EMOJI_GROUPS.length, 9);
-  assert.deepEqual(Object.fromEntries(EMOJI_GROUPS.map(g => [g.id, EMOJI.filter(e => e.group === g.id).length])), expectedCounts);
+  assert.deepEqual(EMOJI_GROUPS.map(g => g.id), Object.keys(expectedCounts));
+  assert.deepEqual(EMOJI.map(e => e.group), Object.entries(expectedCounts).flatMap(([id, n]) => Array(n).fill(id)));
   const fingerprint = createHash('sha256').update(EMOJI.map(e => e.emoji).join('\n')).digest('hex');
   assert.equal(fingerprint, 'c224e70fa1fb6a689c76b34af99839594a86e073a9487fbab5a9130e6c6d5788');
   assert.equal(EMOJI_SOURCE.qualification, 'fully-qualified');

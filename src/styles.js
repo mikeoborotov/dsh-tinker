@@ -38,7 +38,7 @@ export const CSS = `
 /* Modal, its header/X and footer Buttons come from the host's public native primitives.
    Never put wsp-panel on that shell: its broad settings selectors override native controls.
    Both editors use the dialog role to outrank native Modal styles even when they load last. */
-.wsp-appearance-dialog[role="dialog"]{width:min(760px,100%);height:620px;max-height:100%;font:inherit;color:var(--dsw-alias-label-primary)}
+.wsp-appearance-dialog[role="dialog"]{width:min(920px,100%);height:min(740px,100%);max-height:100%;font:inherit;color:var(--dsw-alias-label-primary)}
 .wsp-appearance-content{flex:1;min-height:0;overflow:hidden}
 .wsp-appearance-content>:first-child{flex-shrink:0}
 .wsp-appearance-content>:last-child{flex:1;min-height:0;overflow:hidden}
@@ -57,26 +57,28 @@ export const CSS = `
 .wsp-mode-panel{display:flex;flex:1 0 auto;flex-direction:column;gap:12px;min-width:0;min-height:0}
 .wsp-mode-panel>*{flex-shrink:0}
 .wsp-mode-panel>.wsp-field-label{margin-bottom:-6px}
-.wsp-search-category{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.wsp-search-category{display:grid;grid-template-columns:minmax(0,1fr) 174px;gap:12px}
 .wsp-category-anchor{width:100%;min-width:0}
 .wsp-category-anchor .wsp-category-trigger{width:100%;height:44px;justify-content:space-between;gap:8px;padding:7px 14px;border-radius:var(--dsw-radius-lg);text-align:left}
 .wsp-category-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wsp-category-trigger>svg{flex:none}
+.wsp-style-trigger .wsp-category-value{margin-right:auto}
+.wsp-category-trigger>svg,.wsp-jump>svg{display:block;flex:none}
 /* Portal card sizing only. Menu owns material, rows, hover, checks and keyboard. */
-.wsp-emoji-category-menu{min-width:0;max-width:calc(100vw - 24px)}
+.wsp-style-menu[role=menu]{width:174px}
+:is(.wsp-emoji-category-menu,.wsp-icon-category-menu)[role=menu]{width:min(234px,calc(100vw - 24px));max-height:min(422px,calc(100dvh - 12px - max(12px,var(--dsh-frame-overlay-top,12px))))}
 /* Native Workspace Rename uses this raw-input shape, not the smaller public Input. */
 .wsp-appearance-input{width:100%;height:44px;padding:7px 14px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;outline:none}
 .wsp-appearance-input:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}
 .wsp-appearance-input::placeholder{color:var(--dsw-alias-label-tertiary)}
 .wsp-appearance-input option{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
 .wsp-field-label{display:block;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
-.wsp-color-section{display:flex;flex-direction:column;gap:6px}
+.wsp-color-section{display:flex;flex-direction:column;gap:6px;container-type:inline-size}
+.wsp-color-section+label{margin-top:8px}
 .wsp-appearance-palette{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:7px}
-.wsp-appearance-palette .wsp-color-swatch{width:28px;height:28px;padding:0;border-radius:50%;corner-shape:round;background:var(--wsp-art-color)}
-.wsp-appearance-palette .wsp-color-swatch:hover:not(:disabled){background:var(--wsp-art-color)}
-.wsp-color-swatch[aria-pressed=true]{outline:2px solid var(--dsw-alias-label-primary);outline-offset:3px}
-.wsp-appearance-palette .wsp-custom-color,.wsp-appearance-palette .wsp-custom-color:hover:not(:disabled),.wsp-appearance-palette .wsp-custom-color:active:not(:disabled){width:28px;height:28px;flex:none;padding:0;border:0;border-radius:50%;corner-shape:round;background:conic-gradient(#ff0000 0deg,#ffff00 60deg,#00ff00 120deg,#00ffff 180deg,#0000ff 240deg,#ff00ff 300deg,#ff0000 360deg);box-shadow:none;cursor:pointer}
-.wsp-custom-color:focus-visible{outline:2px solid var(--dsw-alias-label-primary);outline-offset:3px}
+.wsp-appearance-palette :is(.wsp-color-swatch,.wsp-custom-color){width:28px;height:28px;flex:none;padding:0;border:0;border-radius:50%;corner-shape:round}
+.wsp-appearance-palette .wsp-color-swatch,.wsp-appearance-palette .wsp-color-swatch:is(:hover,:active):not(:disabled){background:var(--wsp-art-color)}
+.wsp-appearance-palette [aria-pressed=true],.wsp-custom-color:focus-visible{outline:2px solid var(--dsw-alias-label-primary);outline-offset:3px}
+.wsp-appearance-palette .wsp-custom-color,.wsp-appearance-palette .wsp-custom-color:is(:hover,:active):not(:disabled){background:conic-gradient(#ff0000 0deg,#ffff00 60deg,#00ff00 120deg,#00ffff 180deg,#0000ff 240deg,#ff00ff 300deg,#ff0000 360deg);box-shadow:none;cursor:pointer}
 .wsp-color-picker{z-index:1100;box-sizing:border-box;display:flex;flex-direction:column;width:510px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 12px - max(12px,var(--dsh-frame-overlay-top,12px)));overflow:hidden;border:.5px solid var(--dsw-alias-border-l3);border-radius:16px;corner-shape:round;box-shadow:var(--dsw-elevation-prominent);font:inherit;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary);outline:none}
 /* Native Menu CSS-anchor contract, with the color dialog's existing 8px gap.
    Clamp tall cards to the window, not an above-anchor candidate that can scroll
@@ -111,12 +113,32 @@ export const CSS = `
 .wsp-color-error{margin:7px 0 0;color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:16px}
 .wsp-color-picker-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:.5px solid var(--dsw-alias-border-l3);flex:none}
 @media(max-width:520px){.wsp-color-picker-content{gap:14px;padding-left:14px;padding-right:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.wsp-color-current{width:28px;height:34px}.wsp-color-hex-row{gap:6px}.wsp-color-hex{padding:7px 8px;font-size:12px}.wsp-color-channel>span{font-size:10px}}
-.wsp-choice-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:40px;align-content:start;gap:6px;flex:1 0 80px;min-height:80px;overflow-y:auto;overscroll-behavior:contain;padding:2px;scroll-padding-block:2px}
+.wsp-glyph{display:inline-flex;width:16px;height:16px;flex:0 0 16px;align-items:center;justify-content:center}
+.wsp-glyph svg{width:100%;height:100%;display:block}
+.wsp-flow-tools{display:flex;container-type:inline-size;align-items:center;gap:12px;min-width:0;margin:12px 0 -6px}
+.wsp-flow-label{display:flex;flex:1;align-items:center;flex-wrap:wrap;gap:8px;min-width:0;min-height:20px;white-space:nowrap}
+.wsp-flow-label>.wsp-help{font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary)}
+.wsp-flow-label .wsp-link{height:24px;padding:0 6px;margin:-2px -3px -2px auto;color:var(--dsw-alias-state-business-primary);white-space:nowrap}
+.wsp-flow-tools .wsp-category-anchor{width:auto;margin-right:-2px;flex:none}
+.wsp-flow-tools .wsp-jump{min-width:28px;height:24px;margin-block:-2px;color:var(--dsw-alias-label-secondary);padding:0 4px;gap:5px;font-size:12px}
+.wsp-flow{flex:1 0 132px;position:relative;min-height:132px;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;scroll-padding-block:34px 3px;padding-right:3px}
+.wsp-flow section+section{margin-top:13px}
+.wsp-flow section:last-child{min-height:100%}
+.wsp-flow-heading{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:7px;height:32px;padding:0 4px;margin:0;background:var(--dsw-alias-bg-layer-2);font:inherit;font-weight:550;font-size:13px}
+.wsp-flow-heading:focus-visible{outline-offset:-2px}
+.wsp-flow-heading .wsp-help{font-size:12px;font-weight:400;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary)}
+.wsp-flow-heading::before,.wsp-flow-heading::after{content:'';flex:1;height:1px;background:var(--dsw-alias-border-l2)}
+.wsp-flow-heading::before{margin-right:4px}
+.wsp-flow-heading::after{margin-left:4px}
+.wsp-choice-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:40px;align-content:start;gap:3px 6px;padding:2px}
+/* Add tracks in pairs so a filled icon and its outline never wrap to separate rows. */
+@media(min-width:421px){.wsp-choice-grid{grid-template-columns:repeat(auto-fill,minmax(44px,1fr) minmax(44px,1fr))}}
 .wsp-choice-grid .wsp-choice{height:40px;min-width:0;width:100%;padding:0}
 .wsp-choice[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l4)}
-.wsp-choice .wsp-icon{width:22px;height:22px;flex-basis:22px}
+.wsp-choice .wsp-icon{width:22px;height:22px;flex-basis:22px;color:var(--wsp-art-color)}
 .wsp-emoji-choice{font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;font-size:25px}
-.wsp-results-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wsp-emoji-choice:not([data-emoji-shown]):not(:focus){content-visibility:hidden;pointer-events:none}
+.wsp-empty{display:flex;flex:1 0 100px;min-height:100px;flex-direction:column;gap:12px;justify-content:center;align-items:center;color:var(--dsw-alias-label-secondary)}
 .wsp-help{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .wsp-preview-section{display:flex;flex-direction:column;gap:6px}
 .wsp-list-preview{display:flex;align-items:center;min-width:0;height:34px;gap:6px;padding:0;border:0;border-radius:0;background:transparent;font-size:14px;line-height:20px}
@@ -127,6 +149,7 @@ export const CSS = `
 .wsp-image-dropzone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 16px;flex:1;min-height:220px;border:1px dashed var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);text-align:center}
 .wsp-image-dropzone.wsp-is-dragging{border-color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
 .wsp-drop-title{font-size:16px;line-height:24px}
+.wsp-image-dropzone .wsp-image-hint{display:grid;gap:3px;margin-bottom:6px;text-wrap:balance}
 .wsp-hidden-file{display:none}
 .wsp-error{color:var(--dsw-alias-state-error-primary);margin:10px 0}
 /* The profile editor uses the native Modal shell, not the broad wsp-panel settings rules. */
@@ -154,6 +177,55 @@ export const CSS = `
 .wsp-profile-error{display:flex;flex-direction:column;align-self:stretch;gap:10px;font-size:13px;line-height:20px;color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere}
 .wsp-profile-error>button{align-self:center;max-width:100%;height:auto;min-height:28px;white-space:normal;text-align:center}
 @media(max-width:430px){.wsp-profile-body{gap:20px}.wsp-profile-body .wsp-profile-reset{font-size:11px}}
-@media(max-width:640px){.wsp-appearance-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px}.wsp-appearance-context{gap:8px;padding:0 0 12px;border-right:0;border-bottom:1px solid var(--dsw-alias-border-l3);overflow:visible}.wsp-preview-section{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}.wsp-preview-section>.wsp-field-label{max-width:55%}.wsp-preview-section>.wsp-list-preview{max-width:45%}.wsp-preview-divider{display:none}.wsp-kind-tabs{flex-direction:row;gap:4px}.wsp-kind-tabs .wsp-kind-choice{flex:1;min-width:0;height:36px;padding:4px 8px;gap:6px}.wsp-search-category{grid-template-columns:minmax(0,1fr);gap:8px}.wsp-choice-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
-@media(max-width:480px){.wsp-kind-choice>svg{display:none}.wsp-appearance-palette{gap:10px}.wsp-reset-action{font-size:12px;padding:0 8px}}
+@media(max-width:760px){
+  .wsp-flow-tools{gap:6px}
+  .wsp-flow-label{gap:4px}
+  .wsp-search-category{grid-template-columns:minmax(0,1fr) 144px;gap:8px}
+  .wsp-search-category .wsp-category-trigger{gap:6px;padding-inline:10px;font-size:13px}
+  .wsp-appearance-palette{gap:8px;padding:6px}
+  .wsp-appearance-palette :is(.wsp-color-swatch,.wsp-custom-color){width:23px;height:23px}
+}
+@media(max-width:640px){
+  .wsp-appearance-dialog[role=dialog]{gap:14px;padding-bottom:16px}
+  .wsp-appearance-content>div:first-child{padding:16px 16px 6px}
+  .wsp-appearance-content>div:last-child,.wsp-appearance-dialog[role=dialog]>div:last-child{padding-inline:16px}
+  .wsp-appearance-dialog[role=dialog]>div:last-child{gap:6px}
+  .wsp-appearance-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px}
+  .wsp-appearance-context{gap:8px;padding:0 0 12px;border-right:0;border-bottom:1px solid var(--dsw-alias-border-l3);overflow:visible}
+  .wsp-preview-section{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}
+  .wsp-preview-section>.wsp-field-label{max-width:55%}
+  .wsp-preview-section>.wsp-list-preview{max-width:45%}
+  .wsp-preview-divider{display:none}
+  .wsp-kind-tabs{flex-direction:row;gap:4px}
+  .wsp-kind-tabs .wsp-kind-choice{flex:1;min-width:0;height:36px;padding:4px;gap:6px;justify-content:center}
+  .wsp-kind-tabs .wsp-kind-choice:last-child{flex-grow:1.35}
+  .wsp-mode-panel{gap:10px}
+  .wsp-appearance-body .wsp-appearance-input,.wsp-appearance-body .wsp-category-trigger{height:38px;padding-inline:10px}
+  .wsp-appearance-palette{gap:10px}
+  .wsp-appearance-palette :is(.wsp-color-swatch,.wsp-custom-color){width:22px;height:22px}
+  :is(.wsp-emoji-category-menu,.wsp-icon-category-menu)[role=menu]{width:min(320px,calc(100vw - 50px))}
+}
+@media(max-width:480px){.wsp-kind-choice>svg{display:none}.wsp-reset-action{font-size:12px;padding:0 8px}}
+@media(max-width:420px){
+  .wsp-search-category{grid-template-columns:minmax(0,1fr) 126px}
+  .wsp-search-category .wsp-glyph{display:none}
+  .wsp-search-category .wsp-appearance-input{font-size:13px}
+}
+@media(max-width:405px){
+  .wsp-appearance-dialog[role=dialog]>div:last-child>button{font-size:12px;padding:0 8px;white-space:nowrap}
+  .wsp-appearance-dialog[role=dialog]>div:last-child>.wsp-reset-action{padding-left:2px}
+  .wsp-preview-section .wsp-field-label{font-size:12px}
+}
+@media(max-height:620px){
+  .wsp-appearance-dialog[role=dialog]{padding-bottom:10px;gap:10px}
+  .wsp-appearance-content>div:first-child{padding-block:8px 0}
+}
+@container (width < 522px){
+  .wsp-color-section .wsp-appearance-palette{display:grid;grid-template-columns:repeat(13,minmax(0,26px));justify-content:start;padding:6px;gap:2cqw}
+  .wsp-color-section .wsp-appearance-palette :is(.wsp-color-swatch,.wsp-custom-color){width:100%;height:auto;aspect-ratio:1}
+}
+@container (width < 332px){.wsp-color-section .wsp-appearance-palette{grid-template-columns:repeat(7,minmax(0,24px));gap:10px}}
+@container (max-width:465px){.wsp-flow-label:has(.wsp-link)+.wsp-category-anchor .wsp-category-value{display:none}}
+@container (max-width:340px){.wsp-flow-label .wsp-link{font-size:12px;padding:0 2px}}
+@container (max-width:300px){.wsp-jump .wsp-category-value{display:none}}
 `;

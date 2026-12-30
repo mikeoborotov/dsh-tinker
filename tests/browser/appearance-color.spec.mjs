@@ -4,15 +4,19 @@ import path from 'node:path';
 import { buildFixture } from '../build-fixture.mjs';
 import { checkFocusRing, outlineMetrics } from './outline.mjs';
 
+// Measure the editor with the space taken by native scrollbars, as in a visible window.
+test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 let fixture;
 test.beforeAll(async () => { fixture = await buildFixture(); });
 const runtime = new WeakMap();
 test.beforeEach(({ page }) => { const record = { errors: [], requests: [] }; runtime.set(page, record); page.on('pageerror', error => record.errors.push(error.message)); page.on('request', request => record.requests.push(request.url())); });
 test.afterEach(({ page }) => { const record = runtime.get(page); expect(record.errors).toEqual([]); expect(record.requests.filter(url => url !== 'http://fixture.test/')).toEqual([]); });
 const words = {
-  en: { title: 'Workspace appearance', emoji: 'Emoji', category: 'Emoji category', custom: 'Custom color' },
-  ru: { title: 'Значок рабочего пространства', emoji: 'Эмодзи', category: 'Категория эмодзи', custom: 'Свой цвет' },
+  en: { title: 'Workspace appearance', emoji: 'Emoji', category: 'Jump to category', style: 'Icon style', custom: 'Custom color' },
+  ru: { title: 'Значок рабочего пространства', emoji: 'Эмодзи', category: 'Перейти к категории', style: 'Начертание', custom: 'Свой цвет' },
 };
+const palette = ['#e5484d', '#e97924', '#d9a514', '#78c008', '#22a06b', '#16a5a3',
+  '#54b4fc', '#4176e6', '#8b5cf6', '#c898f0', '#d946a3', '#77808c'];
 async function setup(page, { language = 'en', dark = true, width = 1280, height = 900, frame = 0, longName = false } = {}) {
   await page.setViewportSize({ width, height });
   await page.route('http://fixture.test/**', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><html><body style="margin:0;background:var(--dsw-alias-bg-layer-1)"><div data-row-key="workspace:w1" role="treeitem"><span><svg width="16" height="16"/></span><span><svg/></span><span>Infra</span><span><button id="menu-anchor">...</button><button>New</button></span></div><div id="overlay"></div><div id="settings"></div><div id="marker"></div></body></html>` }));
@@ -40,22 +44,46 @@ const settle = page => page.evaluate(() => new Promise(resolve => requestAnimati
 for (const config of [
   { language: 'en', dark: true, width: 1280, height: 900, wrap: false },
   { language: 'ru', dark: false, width: 390, height: 720, wrap: true },
-]) test(`T164 selected and keyboard-focus outline paint is inside clip bounds ${config.language} ${config.width}`, async ({ page }, info) => {
+  { language: 'ru', dark: true, width: 320, height: 640, wrap: true },
+]) test(`Spectrum order, selection and keyboard focus fit inside clip bounds ${config.language} ${config.width}`, async ({ page }, info) => {
   await setup(page, config);
-  const presets = page.locator('.wsp-color-swatch'), metrics = [];
-  const positions = await presets.evaluateAll(nodes => nodes.map(node => ({ y: node.getBoundingClientRect().y })));
+  const presets = page.locator('.wsp-color-swatch'), custom = page.locator('.wsp-custom-color'), metrics = [];
+  const selected = page.locator('.wsp-appearance-palette button[aria-pressed=true]');
+  await expect(presets).toHaveCount(12);
+  expect(await presets.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(palette);
+  await expect(selected).toHaveAccessibleName('#4176e6');
+  await expect(custom).toHaveAttribute('aria-pressed', 'false');
+  const positions = await page.locator('.wsp-appearance-palette button').evaluateAll(nodes => nodes.map(node => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return { x, y, width, height };
+  }));
+  expect(positions).toHaveLength(palette.length + 1);
   const wrapped = positions.findIndex(position => position.y > positions[0].y + 1);
   if (config.wrap) expect(wrapped, 'narrow fixture must actually wrap the presets').toBeGreaterThan(0);
-  for (let index = 0; index < await presets.count(); index++) {
+  else expect(wrapped, 'all presets and the custom button fit in one row').toBe(-1);
+  const gap = positions[1].x - positions[0].x - positions[0].width;
+  expect(gap).toBeGreaterThan(0);
+  for (const [index, cell] of positions.entries()) {
+    expect(Math.abs(cell.width - cell.height)).toBeLessThan(.5);
+    const previous = positions[index - 1];
+    if (!previous) continue;
+    if (cell.y === previous.y) expect(Math.abs(cell.x - previous.x - previous.width - gap)).toBeLessThan(.5);
+    else expect(cell.y).toBeGreaterThan(previous.y + previous.height);
+  }
+  for (const [index, color] of palette.entries()) {
     const swatch = presets.nth(index);
     await swatch.click();
+    await expect(selected).toHaveAccessibleName(color);
+    const rgb = color.slice(1).match(/../g).map(channel => parseInt(channel, 16)).join(', ');
+    await expect(swatch).toHaveCSS('background-color', `rgb(${rgb})`);
+    await expect(page.locator('.wsp-list-preview .wsp-icon')).toHaveCSS('color', `rgb(${rgb})`);
+    await expect(page.locator('.wsp-choice .wsp-icon').first()).toHaveCSS('color', `rgb(${rgb})`);
     const measurement = { index, wrappedStart: index === wrapped, ...await outlineMetrics(swatch) };
     metrics.push(measurement);
-    if ([0, positions.length - 1, wrapped].includes(index)) await page.getByRole('dialog', { name: words[config.language].title, exact: true }).screenshot({ path: info.outputPath(`selected-${index}.png`), animations: 'disabled' });
+    if ([0, palette.length - 1, wrapped].includes(index)) await page.getByRole('dialog', { name: words[config.language].title, exact: true }).screenshot({ path: info.outputPath(`selected-${index}.png`), animations: 'disabled' });
   }
   await presets.last().focus();
   await page.keyboard.press('Tab');
-  const custom = page.locator('.wsp-custom-color');
   await expect(custom).toBeFocused();
   const focus = await outlineMetrics(custom);
   await page.getByRole('dialog', { name: words[config.language].title, exact: true }).screenshot({ path: info.outputPath('custom-keyboard-focus.png'), animations: 'disabled' });
@@ -69,26 +97,47 @@ for (const config of [
   expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
 });
 
-for (const language of ['en', 'ru']) test(`T164 native category borderbox matches actual trigger across resize ${language}`, async ({ page }, info) => {
+for (const language of ['en', 'ru']) test(`Native style and jump menus fit their rows and viewport across resize ${language}`, async ({ page }, info) => {
   await setup(page, { language });
-  await page.getByRole('button', { name: words[language].emoji, exact: true }).click();
-  const trigger = page.getByRole('button', { name: words[language].category, exact: true }), popup = page.locator('.wsp-emoji-category-menu');
+  const t = words[language];
   const metrics = [];
-  for (const width of [1280, 741, 600, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    await settle(page);
-    if (!await popup.count()) await trigger.click();
-    await expect(popup).toBeVisible();
-    await settle(page);
-    const field = await trigger.boundingBox(), card = await popup.boundingBox();
-    metrics.push({ viewportWidth: width, trigger: field, popup: card, difference: card.width - field.width });
-    await page.screenshot({ path: info.outputPath(`category-${width}.png`) });
+  for (const [kind, count] of [['style', 3], ['icon', 18], ['emoji', 9]]) {
+    if (kind === 'emoji') await page.getByRole('button', { name: t.emoji, exact: true }).click();
+    const style = kind === 'style';
+    const trigger = page.getByRole('button', { name: style ? t.style : t.category, exact: true });
+    const popup = page.locator(style ? '.wsp-style-menu' : `.wsp-${kind}-category-menu`);
+    for (const width of [1280, 741, 600, 390, 350]) {
+      await page.setViewportSize({ width, height: 900 });
+      await settle(page);
+      if (!await popup.count()) await trigger.click();
+      await expect(popup).toBeVisible();
+      const rows = popup.getByRole('menuitem');
+      await expect(rows).toHaveCount(count);
+      await settle(page);
+      const field = await trigger.boundingBox(), card = await popup.boundingBox();
+      const expected = style ? 174 : width <= 640 ? Math.min(320, width - 50) : 234;
+      const clipped = await rows.evaluateAll(items => items.filter(row => row.scrollWidth > row.clientWidth + 1 ||
+        [...row.children].some(child => child.textContent && child.scrollWidth > child.clientWidth + 1)).map(row => row.textContent));
+      metrics.push({ kind, width, trigger: field, popup: card, expected, clipped });
+      if (kind === 'emoji') await page.screenshot({ path: info.outputPath(`category-${width}.png`) });
+    }
+    await page.keyboard.press('Escape');
+    await expect(popup).toHaveCount(0);
   }
   await evidence(info, 'category-metrics.json', { language, measurements: metrics });
-  expect(metrics.filter(item => Math.abs(item.difference) > .5), JSON.stringify(metrics, null, 2)).toEqual([]);
+  for (const { kind, width, trigger, popup, expected, clipped } of metrics) {
+    const label = `${kind} at ${width}px`;
+    expect(Math.abs(popup.width - expected), label).toBeLessThanOrEqual(.5);
+    expect(popup.x, label).toBeGreaterThanOrEqual(11.5);
+    expect(popup.x + popup.width, label).toBeLessThanOrEqual(width - 11.5);
+    expect(popup.y, label).toBeGreaterThanOrEqual(11.5);
+    expect(popup.y + popup.height, label).toBeLessThanOrEqual(900 - 11.5);
+    expect(clipped, label).toEqual([]);
+    if (kind === 'style' && width > 760) expect(Math.abs(popup.width - trigger.width), label).toBeLessThanOrEqual(.5);
+  }
 });
 
-test('T164 custom trigger is a constant full clockwise rainbow without decorative border', async ({ page }, info) => {
+test('Custom trigger is a constant full clockwise rainbow without decorative border', async ({ page }, info) => {
   await setup(page);
   const custom = page.locator('.wsp-custom-color'), measurements = [];
   for (const index of [0, 8, 3]) {
@@ -115,7 +164,7 @@ test('T164 custom trigger is a constant full clockwise rainbow without decorativ
   expect(await custom.evaluate(node => getComputedStyle(node).backgroundImage)).toBe(first.gradient);
 });
 
-test('T164 chosen B picker opens explicitly with split SV HSV HEX and draft-only Apply', async ({ page }, info) => {
+test('Color picker opens explicitly with split SV HSV HEX and draft-only Apply', async ({ page }, info) => {
   await setup(page);
   const picker = page.getByRole('dialog', { name: words.en.custom, exact: true });
   await expect(picker).toHaveCount(0);
@@ -159,6 +208,33 @@ async function openColor(page, language = 'en') {
   return colorPicker(page, language).getByRole('textbox', { name: 'HEX', exact: true });
 }
 const savedColorState = page => page.evaluate(() => localStorage.getItem('dsh-workspace-plus:v1'));
+
+test('HEX moves the selection ring between a preset and the rainbow independently of keyboard focus', async ({ page }) => {
+  await setup(page);
+  const selected = page.locator('.wsp-appearance-palette button[aria-pressed=true]');
+  const blue = page.getByRole('button', { name: '#4176e6', exact: true });
+  const preset = await outlineMetrics(blue);
+  const hex = await openColor(page);
+  await expect(hex).toHaveValue('#4176e6');
+  await hex.fill('12ABCD');
+  await colorPicker(page).getByRole('button', { name: 'Apply' }).click();
+  await page.locator('#wsp-icon-search').focus();
+  await expect(selected).toHaveAccessibleName('Custom color');
+  await expect(blue).toHaveAttribute('aria-pressed', 'false');
+  const rainbow = await outlineMetrics(colorTrigger(page));
+  expect(rainbow.outline).toEqual(preset.outline);
+  expect(rainbow.outline.visible).toBe(true);
+  expect(rainbow.clipped).toEqual([]);
+  await openColor(page);
+  await hex.fill('#54B4FC');
+  await hex.press('Enter');
+  await page.locator('#wsp-icon-search').focus();
+  await expect(selected).toHaveAccessibleName('#54b4fc');
+  await expect(colorTrigger(page)).toHaveAttribute('aria-pressed', 'false');
+  expect((await outlineMetrics(colorTrigger(page))).outline.visible).toBe(false);
+  expect((await outlineMetrics(selected)).outline).toEqual(preset.outline);
+  expect(await savedColorState(page)).toBeNull();
+});
 
 for (const frame of [0, 54]) test(`Custom color keeps HEX and SV keyboard outlines visible at 800x360 frame${frame}`, async ({ page }, info) => {
   await setup(page, { width: 800, height: 360, frame });
@@ -219,7 +295,7 @@ test('Custom color keeps SV stationary when switching from HEX to mouse and keyb
   expect(await plane.boundingBox()).toEqual(box);
 });
 
-test('T164 Cancel X and Escape roll back color and the captured native-default flag', async ({ page }) => {
+test('Cancel X and Escape roll back color and the captured native-default flag', async ({ page }) => {
   await setup(page); await expect(page.locator('.wsp-native-folder')).toHaveCount(1);
   let hex = await openColor(page); await hex.fill('#12abcd');
   await expect(page.locator('.wsp-list-preview .wsp-icon')).toHaveCSS('color', 'rgb(18, 171, 205)');
@@ -236,7 +312,7 @@ test('T164 Cancel X and Escape roll back color and the captured native-default f
   expect(await savedColorState(page)).toBeNull();
 });
 
-test('T164 outside Search and kind change preserve the live valid draft; outer Save writes it once', async ({ page }) => {
+test('Outside Search and kind change preserve the live valid draft; outer Save writes it once', async ({ page }) => {
   await setup(page);
   await page.evaluate(() => { window.colorWrites = 0; const write = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key === 'dsh-workspace-plus:v1') window.colorWrites++; return write.call(this, key, value); }; });
   let hex = await openColor(page); await hex.fill('#12abcd');
@@ -253,7 +329,7 @@ test('T164 outside Search and kind change preserve the live valid draft; outer S
   expect(JSON.parse(await savedColorState(page)).appearances.w1.color).toBe('#123456');
 });
 
-test('T164 native top-layer Tab ShiftTab and two Escape presses have the correct owners', async ({ page }) => {
+test('Native top-layer Tab ShiftTab and two Escape presses have the correct owners', async ({ page }) => {
   await setup(page); await openColor(page);
   await colorPicker(page).getByRole('button', { name: 'Apply', exact: true }).focus(); await page.keyboard.press('Tab');
   await expect(colorPicker(page).getByRole('button', { name: 'Close', exact: true })).toBeFocused(); await page.keyboard.press('Shift+Tab');
@@ -262,14 +338,14 @@ test('T164 native top-layer Tab ShiftTab and two Escape presses have the correct
   await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('#menu-anchor')).toBeFocused(); expect(await savedColorState(page)).toBeNull();
 });
 
-for (const key of ['Enter', 'Escape']) test(`T164 proper INPUT composition ending before picker open guards late ${key}`, async ({ page }) => {
+for (const key of ['Enter', 'Escape']) test(`Input composition ending before picker open guards late ${key}`, async ({ page }) => {
   await setup(page); const source = page.getByRole('searchbox', { name: 'Search icons', exact: true }); await source.focus();
   await source.dispatchEvent('compositionstart'); await source.dispatchEvent('compositionend'); const hex = await openColor(page);
   await hex.press(key); await expect(colorPicker(page)).toBeVisible(); await expect(page.getByRole('dialog', { name: words.en.title, exact: true })).toBeVisible(); expect(await savedColorState(page)).toBeNull();
   await hex.press(key); await expect(colorPicker(page)).toHaveCount(0); await expect(page.getByRole('dialog', { name: words.en.title, exact: true })).toBeVisible(); expect(await savedColorState(page)).toBeNull();
 });
 
-test('T164 active INPUT composition cannot apply from HEX or default button Enter and Space', async ({ page }) => {
+test('Active input composition cannot apply from HEX or default button Enter and Space', async ({ page }) => {
   await setup(page); const hex = await openColor(page); await hex.dispatchEvent('compositionstart'); await hex.press('Enter');
   await expect(colorPicker(page)).toBeVisible(); const apply = colorPicker(page).getByRole('button', { name: 'Apply', exact: true });
   await apply.focus(); await apply.press('Enter'); await expect(colorPicker(page)).toBeVisible(); await apply.press('Space'); await expect(colorPicker(page)).toBeVisible();
@@ -277,7 +353,7 @@ test('T164 active INPUT composition cannot apply from HEX or default button Ente
   await expect(colorPicker(page)).toHaveCount(0); expect(await savedColorState(page)).toBeNull();
 });
 
-test('T164 partial HEX preserves caret and last valid color; alpha names and unsafe text are rejected', async ({ page }) => {
+test('Partial HEX preserves caret and last valid color; alpha names and unsafe text are rejected', async ({ page }) => {
   await setup(page); const hex = await openColor(page); await hex.fill('#0000ff'); await hex.evaluate(node => node.setSelectionRange(2, 2)); await hex.press('a');
   await expect(hex).toHaveValue('#0a000ff'); expect(await hex.evaluate(node => node.selectionStart)).toBe(3);
   await expect(page.locator('.wsp-list-preview .wsp-icon')).toHaveCSS('color', 'rgb(0, 0, 255)');
@@ -288,7 +364,7 @@ test('T164 partial HEX preserves caret and last valid color; alpha names and uns
   await hex.fill('A1B2C3'); await colorPicker(page).getByRole('button', { name: 'Apply', exact: true }).click(); await openColor(page); await expect(hex).toHaveValue('#a1b2c3');
 });
 
-test('T164 HSV channel keyboard keeps hue through zero brightness and saturation', async ({ page }) => {
+test('HSV channel keyboard keeps hue through zero brightness and saturation', async ({ page }) => {
   await setup(page); const hex = await openColor(page); await hex.fill('#0000ff');
   const hue = colorPicker(page).getByRole('slider', { name: 'Hue', exact: true }), brightness = colorPicker(page).getByRole('slider', { name: 'Brightness', exact: true }), saturation = colorPicker(page).getByRole('slider', { name: 'Saturation', exact: true });
   await brightness.press('Home'); await expect(hex).toHaveValue('#000000'); await expect(hue).toHaveValue('240'); await brightness.press('End'); await expect(hex).toHaveValue('#0000ff');
@@ -296,7 +372,7 @@ test('T164 HSV channel keyboard keeps hue through zero brightness and saturation
   await hue.press('ArrowRight'); await expect(hue).toHaveValue('241'); expect(await savedColorState(page)).toBeNull();
 });
 
-test('T164 SV pointer capture and keyboard update live color and release without stale moves', async ({ page }) => {
+test('SV pointer capture and keyboard update live color and release without stale moves', async ({ page }) => {
   await setup(page); const hex = await openColor(page); await hex.fill('#ff0000'); const plane = colorPicker(page).locator('.wsp-color-plane'), box = await plane.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width + 30, box.y - 20); await page.mouse.up();
   await expect(hex).toHaveValue('#ff0000'); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await expect(hex).toHaveValue('#ff0000');
@@ -306,7 +382,7 @@ test('T164 SV pointer capture and keyboard update live color and release without
   await page.mouse.move(box.x + box.width, box.y); await page.mouse.up(); await expect(hex).toHaveValue(cancelled); expect(await savedColorState(page)).toBeNull();
 });
 
-test('T164 locale editor scroll target deletion and disposal clear owned Surface and native backing', async ({ page }) => {
+test('Locale, editor scroll, target deletion and disposal clear owned Surface and native backing', async ({ page }) => {
   await setup(page); let hex = await openColor(page); await hex.fill('#12abcd'); await page.evaluate(() => window.fixture.setLanguage('ru'));
   await expect(colorPicker(page, 'ru')).toHaveCount(0); hex = await openColor(page, 'ru'); await expect(hex).toHaveValue('#12abcd');
   await page.setViewportSize({ width: 800, height: 360 }); await page.locator('.wsp-appearance-editor').evaluate(node => { node.scrollTop = node.scrollHeight; }); await settle(page); await expect(colorPicker(page, 'ru')).toBeVisible();
@@ -324,7 +400,7 @@ for (const config of [
   { language:'en',dark:true,width:1280,height:900,longName:true }, { language:'ru',dark:false,width:1280,height:900 },
   { language:'en',dark:false,width:390,height:720 }, { language:'ru',dark:true,width:800,height:360 },
   { language:'en',dark:true,width:800,height:360,frame:54 },
-]) test(`T164 actual B surface bounds and stable outer footer ${config.language} ${config.width}x${config.height} frame${config.frame || 0}`, async ({ page }, info) => {
+]) test(`Color surface bounds and stable outer footer ${config.language} ${config.width}x${config.height} frame${config.frame || 0}`, async ({ page }, info) => {
   await setup(page, config); const outer = page.getByRole('dialog', { name: words[config.language].title, exact: true }), before = await outer.boundingBox();
   const save = page.getByRole('button', { name: config.language === 'en' ? 'Save' : 'Сохранить', exact: true }), footer = await save.boundingBox();
   const hex = await openColor(page, config.language), picker = colorPicker(page, config.language), box = await picker.boundingBox();

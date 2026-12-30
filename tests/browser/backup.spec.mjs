@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import manifest from '../../package.json' with { type: 'json' };
 import { buildFixture } from '../build-fixture.mjs';
+import { iconSVG } from '../../src/icons.js';
 import { STORAGE_KEY, LEGACY_BACKUP_KEY } from '../../src/store.js';
 import { PROFILE_STORAGE_KEY } from '../../src/profile-store.js';
 import { UNREAD_STORAGE_KEY } from '../../src/unread.js';
@@ -164,7 +165,7 @@ test('review compares named catalog entries, resets and real images without touc
   ]) await expect(row(page, label).getByRole('cell')).toHaveText([current, next]);
   await expect(row(page, 'Infra').getByRole('cell').first()).toHaveText('📚');
   await expect(row(page, 'Infra').getByRole('img', { name: 'Custom image' })).toHaveAttribute('src', png);
-  await expect(row(page, 'Atlas').getByRole('img', { name: 'code #8b5cf6' }).locator('svg')).toBeVisible();
+  await expect(row(page, 'Atlas').getByRole('img', { name: 'Code brackets (filled) #8b5cf6', exact: true }).locator('svg')).toBeVisible();
   await expect(row(page, 'Profile picture').getByRole('cell').first()).toHaveText('Account picture');
   await expect(row(page, 'Profile picture').getByRole('img', { name: 'Custom picture' })).toHaveAttribute('src', png);
   await expect(review.locator('footer').getByRole('button')).toHaveText(['Cancel', 'Restore settings']);
@@ -206,6 +207,68 @@ test('review compares named catalog entries, resets and real images without touc
   await expect(button(page, 'Choose file…')).toBeFocused();
   expect(await writes(page)).toEqual(writesAfterRestore);
   expect(await records(page)).toEqual(after);
+});
+
+test('a 0.5.1 backup previews the current artwork, style and color on both sides before restoring', async ({ page }) => {
+  const icon = (icon, color) => ({ kind: 'icon', icon, color });
+  const current = {
+    studio: icon('ph:regular:video-camera', '#4176e6'), lab: icon('flask-conical', '#78c008'),
+    dev: icon('ph:fill:planet', '#c898f0'), notes: { kind: 'emoji', emoji: '📚' }, w1: icon('code', '#8b5cf6'),
+  };
+  const incoming = {
+    studio: icon('video', '#4176e6'), lab: icon('flask-conical', '#16a5a3'),
+    dev: icon('rocket', '#e97924'), artwork: icon('palette', '#d946a3'), w1: current.w1,
+  };
+  const initial = stored({ ...defaults, settings: { ...defaults.settings, appearances: current }, profile: { ...defaults.profile, name: 'Alex' } });
+  const backup = {
+    ...file, tinkerVersion: '0.5.1',
+    settings: { ...defaults.settings, features: { ...defaults.settings.features, branding: false }, appearances: incoming },
+    profile: { ...defaults.profile, name: 'Alex Morgan' }, flags: { version: 1, unread: { roadmap: true } },
+  };
+  await mount(page, initial);
+  await page.evaluate(() => {
+    window.fixture.setWorkspaces([
+      ['studio', 'Studio'], ['lab', 'Research'], ['dev', 'Development'], ['artwork', 'Design'], ['notes', 'Notes'], ['w1', 'Infra'],
+    ].map(([workspaceId, title]) => ({ workspaceId, title, sessionIds: [] })));
+    window.fixture.setSessions({ roadmap: { id: 'roadmap', title: 'Release plan', displayTitle: 'Release plan', blank: false } });
+  });
+  await choose(page, backup);
+  const review = dialog(page);
+  await expect(review.locator('.wsp-backup-source')).toContainText('Tinker 0.5.1');
+  await expect(review.locator('th[scope=rowgroup]')).toHaveText(['Plugin settings', 'Workspace icons', 'Profile', 'Chat flags']);
+  await expect(review.locator('tbody').nth(1).locator('th[scope=row]')).toHaveText(['Studio', 'Research', 'Development', 'Design', 'Notes']);
+  await expect(row(page, 'Hide DeepSeek Harness logo').getByRole('cell')).toHaveText(['On', 'Off']);
+  await expect(row(page, 'Display name').getByRole('cell')).toHaveText(['Alex', 'Alex Morgan']);
+  await expect(row(page, 'Release plan').getByRole('cell')).toHaveText(['No flag', 'Flagged']);
+  await expect(row(page, 'Notes').getByRole('cell')).toHaveText(['📚', 'Default']);
+  await expect(row(page, 'Design').getByRole('cell').first()).toHaveText('Default');
+  async function checkIcon(workspace, column, value, name) {
+    const image = row(page, workspace).getByRole('cell').nth(column).getByRole('img');
+    const label = `${name} ${value.color}`;
+    await expect(image).toHaveAttribute('title', label);
+    await expect(image).toHaveAttribute('aria-label', label);
+    const rgb = value.color.slice(1).match(/../g).map(pair => parseInt(pair, 16));
+    await expect(image).toHaveCSS('color', `rgb(${rgb.join(', ')})`);
+    const svg = image.locator('svg');
+    await expect(svg).toBeVisible();
+    expect(await svg.evaluate((node, markup) => node.isEqualNode(
+      new DOMParser().parseFromString(markup, 'text/html').body.firstElementChild,
+    ), iconSVG(value.icon))).toBe(true);
+  }
+  await checkIcon('Studio', 0, current.studio, 'Video camera (outline)');
+  await checkIcon('Studio', 1, incoming.studio, 'Video camera (filled)');
+  await checkIcon('Research', 0, current.lab, 'Flask (filled)');
+  await checkIcon('Research', 1, incoming.lab, 'Flask (filled)');
+  await checkIcon('Development', 0, current.dev, 'Ringed planet (filled)');
+  await checkIcon('Development', 1, incoming.dev, 'Rocket launch (filled)');
+  await checkIcon('Design', 1, incoming.artwork, "Artist's palette (filled)");
+  await page.evaluate(() => window.fixture.setLanguage('ru'));
+  await checkIcon('Studio', 0, current.studio, 'Видеокамера (контур)');
+  await checkIcon('Studio', 1, incoming.studio, 'Видеокамера (заливка)');
+  expect(await writes(page)).toEqual([]);
+  await button(review, 'Восстановить настройки').click();
+  await result(page, 'Настройки Tinker восстановлены', 'Закрыть');
+  expect(JSON.parse((await records(page))[STORAGE_KEY])).toEqual(backup.settings);
 });
 
 test('missing IDs are not matched by title; restoration retains the original IDs only', async ({ page }) => {

@@ -19,7 +19,7 @@ A plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
 3. Paste the full line into **Package name or address**:
 
    ```text
-   dsh-tinker@0.5.1
+   dsh-tinker@0.6.0
    ```
 
 4. Click **Install** and enable the plugin.
@@ -27,7 +27,7 @@ A plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
 <details>
 <summary>Why is the version included?</summary>
 
-To make sure you install the latest version of the plugin. If you enter just `dsh-tinker` in the first 24 hours after a release, DSH may install an older version. This is due to the security settings in [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0), the package manager DSH uses.
+For the first 24 hours after a release, [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0) security settings may prevent DSH from selecting the latest version if you enter only `dsh-tinker`.
 
 </details>
 
@@ -65,11 +65,11 @@ Give each workspace its own sidebar icon.
 
 </div>
 
-Open **Appearance** in the workspace menu. Pick an icon and color, use an emoji or upload an image.
+Open **Appearance** in the workspace menu. Browse 1,512 icons by category or search in any of the eight supported languages. Choose **Filled** or **Outline** and pick a color. You can also use an emoji or upload an image.
 
 <div align="center">
 
-![A blue folder next to Infra in the workspace preview, with the color palette and icon grid](docs/images/workspace-icons.png)
+![A green code icon next to Demo Lab in the preview, with the color palette, search box and filled icons](docs/images/workspace-icons.png)
 
 </div>
 
@@ -162,8 +162,6 @@ In **Settings / Tinker / Backup**, save your Tinker settings as a JSON file. To 
 ## Compatibility
 
 See the [latest release](https://github.com/mikeoborotov/dsh-tinker/releases/latest) for supported DeepSeek Harness versions and platform compatibility.
-
-Using an older version of Tinker? Check its [release notes](https://github.com/mikeoborotov/dsh-tinker/releases).
 
 ## License
 

@@ -32,11 +32,11 @@ Donnez à chaque espace de travail sa propre icône dans la barre latérale.
 
 </div>
 
-Dans le menu de l’espace de travail, sélectionnez **Changer l’icône**. Choisissez une icône et sa couleur, utilisez un emoji ou importez une image.
+Dans le menu de l’espace de travail, sélectionnez **Changer l’icône**. Parcourez les 1 512 icônes par catégorie ou lancez une recherche dans l’une des huit langues disponibles. Choisissez **Pleines** ou **Contour**, puis une couleur. Vous pouvez aussi utiliser un emoji ou importer une image.
 
 <div align="center">
 
-![L’aperçu montre un dossier bleu à côté d’Infra, avec la palette de couleurs et la grille d’icônes](docs/images/workspace-icons.png)
+![L’aperçu montre une icône de code verte à côté de Demo Lab. À droite figurent la palette de couleurs, le champ de recherche et les icônes pleines](docs/images/workspace-icons.png)
 
 </div>
 
@@ -129,8 +129,6 @@ Dans **Paramètres / Tinker / Sauvegarde**, enregistrez vos paramètres Tinker d
 ## Compatibilité
 
 Consultez les [notes de la dernière version](https://github.com/mikeoborotov/dsh-tinker/releases/latest) pour connaître les versions de DeepSeek Harness et les systèmes d’exploitation pris en charge.
-
-Vous utilisez une version antérieure de Tinker ? Consultez ses [notes de version](https://github.com/mikeoborotov/dsh-tinker/releases).
 
 ## Licence
 

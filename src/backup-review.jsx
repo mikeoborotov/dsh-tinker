@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives';
-import { iconSVG } from './icons.js';
+import { iconLabel, iconSVG } from './icons.js';
 
 const paths = {
   save: 'M4 3h12l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM7 3v6h9V3M7 21v-8h10v8',
@@ -37,7 +37,7 @@ function valueFor(group, key, value, t) {
   if (!value) return <span className="wsp-backup-default" title={t('backupDefault')}><BackupIcon name="icons" /><span>{t('backupDefault')}</span></span>;
   if (value.kind === 'emoji') return <span className="wsp-backup-emoji">{value.emoji}</span>;
   if (value.kind === 'image') return <img src={value.data} alt={t('backupCustomIcon')} />;
-  const label = `${t('icon.' + value.icon)} ${value.color}`;
+  const label = `${iconLabel(value.icon, t)} ${value.color}`;
   // Only the bundled icon catalog supplies SVG markup, never the chosen file.
   return <span role="img" title={label} aria-label={label} style={{ color: value.color }} dangerouslySetInnerHTML={{ __html: iconSVG(value.icon) }} />;
 }

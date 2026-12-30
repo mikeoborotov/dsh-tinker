@@ -8,6 +8,12 @@ async function mount(page) {
 async function openAppearance(page) {
  await page.evaluate(()=>window.fixture.openWorkspaceMenu());await page.getByRole('menuitem',{name:'Appearance',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();
 }
+async function selectHouse(page) {
+ await page.locator('.wsp-kind-tabs').getByRole('button',{name:'emoji',exact:true}).click();
+ await page.locator('#wsp-emoji-search').fill('🏠');
+ const house=page.locator('.wsp-emoji-choice');
+ await expect(house).toHaveText('🏠');await house.click();
+}
 test.beforeEach(async({page})=>{
  await page.route('http://fixture.test/**',r=>r.fulfill({contentType:'text/html',body:`<!doctype html><html><body>
  <div data-row-key="workspace:w1" role="treeitem"><span><svg width="18" height="18"><path/></svg></span><span><svg/></span><span>Infra</span><span><button id="menu-anchor">...</button><button>New</button></span></div>
@@ -62,7 +68,7 @@ test('all feature switches remove their changes and can re-enable them',async({p
 });
 test('class-backed workspace store renders dialog and persists an emoji',async({page})=>{
  await openAppearance(page);await expect(page.getByRole('dialog')).toBeVisible();
- await page.getByRole('button',{name:'emoji',exact:true}).click();await page.locator('#wsp-emoji').fill('🏠');
+ await selectHouse(page);
  await expect(page.getByRole('textbox',{name:'color'})).toHaveCount(0);
  await page.getByRole('button',{name:'save',exact:true}).click();await expect(page.locator('.wsp-workspace-icon')).toHaveText('🏠');
 });
@@ -74,7 +80,7 @@ test('unsupported workspace markup is left unchanged',async({page})=>{
 
 test('global plugin effect applies workspace icons above prompt independently of model logos',async({page})=>{
  await page.evaluate(()=>{const root=document.createElement('div');root.setAttribute('data-conversation-content','');root.setAttribute('data-conversation-session','s1');root.innerHTML='<div><button id="hero-workspace" aria-haspopup="menu" aria-expanded="false"><svg/><span>Infra</span><svg class="chevron"/></button><div data-slot="conversation.hero.workspace"></div></div>';document.body.append(root);});
- await openAppearance(page);await page.getByRole('button',{name:'emoji',exact:true}).click();await page.locator('#wsp-emoji').fill('🏠');await page.getByRole('button',{name:'save',exact:true}).click();
+ await openAppearance(page);await selectHouse(page);await page.getByRole('button',{name:'save',exact:true}).click();
  await expect(page.locator('#hero-workspace .wsp-workspace-picker-icon')).toHaveText('🏠');await expect(page.locator('.wsp-workspace-icon')).toHaveText('🏠');
  await page.getByRole('switch',{name:'composer',exact:true}).click();await expect(page.locator('#hero-workspace .wsp-workspace-picker-icon')).toHaveText('🏠');
  await page.getByRole('switch',{name:'workspaces',exact:true}).click();await expect(page.locator('#hero-workspace .wsp-workspace-picker-icon')).toHaveCount(0);await expect(page.locator('#hero-workspace>svg').first()).not.toHaveCSS('display','none');

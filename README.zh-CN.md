@@ -19,7 +19,7 @@
 3. 将下面这行内容完整粘贴到 **包名或地址** 输入框中：
 
    ```text
-   dsh-tinker@0.5.1
+   dsh-tinker@0.6.0
    ```
 
 4. 点击**安装**，然后启用插件。
@@ -27,7 +27,7 @@
 <details>
 <summary>为什么要指定版本号？</summary>
 
-这样可以确保安装的是最新版插件。新版本发布后的 24 小时内，如果只输入 `dsh-tinker`，DSH 可能会安装旧版本。这是由 DSH 使用的包管理器 [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0) 的安全设置决定的。
+新版本发布后的 24 小时内，如果只输入 `dsh-tinker`，受 [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0) 安全设置的影响，DSH 可能不会选中最新版。
 
 </details>
 
@@ -65,11 +65,11 @@
 
 </div>
 
-在工作区菜单中选择**自定义图标**。你可以选择图标和颜色、使用表情符号，或上传图片。
+在工作区菜单中选择**自定义图标**。你可以按类别浏览 1,512 个图标，也可以用支持的八种语言中的任意一种搜索图标。选择**实心**或**线框**样式，再设置颜色。你也可以使用表情符号或上传图片。
 
 <div align="center">
 
-![工作区预览中 Infra 旁显示蓝色文件夹，右侧是调色板和图标列表](docs/images/workspace-icons.png)
+![预览中 Demo Lab 旁显示绿色代码图标，右侧是调色板、搜索框和实心图标](docs/images/workspace-icons.png)
 
 </div>
 
@@ -162,8 +162,6 @@
 ## 兼容性
 
 请查看[最新版本](https://github.com/mikeoborotov/dsh-tinker/releases/latest)，了解支持的 DeepSeek Harness 版本和平台。
-
-还在使用旧版 Tinker？请查看对应版本的[发行说明](https://github.com/mikeoborotov/dsh-tinker/releases)。
 
 ## 许可证
 

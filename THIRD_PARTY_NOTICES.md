@@ -135,7 +135,7 @@ SOFTWARE.
 
 The 24px Outline `paint-brush` SVG in `src/appearance-menu.js` comes from
 [Heroicons](https://github.com/tailwindlabs/heroicons), retrieved 2026-10-06.
-This is one menu glyph; the workspace icon collection is unchanged.
+It is a menu glyph, separate from the workspace icon collection.
 
 ```text
 MIT License
@@ -226,8 +226,45 @@ written authorization of the copyright holder.
 
 ## Workspace icons
 
-36 icons are bundled from [Lucide](https://github.com/lucide-icons/lucide),
-`lucide-static` 1.52.0. The exact upstream license is included below by the build.
+The workspace catalog includes the Regular and Fill SVG paths, names, categories,
+tags and aliases of 1,512 icons from
+[Phosphor Icons Core 2.1.1](https://registry.npmjs.org/@phosphor-icons%2fcore/2.1.1).
+Release markers and a repeated tag are omitted. Tinker supplies localized labels
+and search keywords.
+
+Source archive SHA-256: `313332be6190b724da24107addd781799b48bf76b13963f24501112ffe1baadd`.
+
+```text
+MIT License
+
+Copyright (c) 2023 Phosphor Icons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Legacy workspace icons
+
+The screenshots of chat flags and model logos show individual workspace icons
+from the former set of 36 [Lucide](https://github.com/lucide-icons/lucide) 1.52.0 icons.
+Tinker retains the old IDs for saved settings and uses the old names and keywords
+for search. The licenses below apply to the legacy icons, not to the current
+Phosphor artwork.
 
 ### Lucide license
 

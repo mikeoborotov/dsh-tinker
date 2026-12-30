@@ -32,11 +32,11 @@ Asigna a cada espacio de trabajo su propio icono en la barra lateral.
 
 </div>
 
-En el menú del espacio de trabajo, selecciona **Cambiar icono**. Elige un icono y su color, usa un emoji o sube una imagen.
+En el menú del espacio de trabajo, selecciona **Cambiar icono**. Explora los 1512 iconos por categoría o busca en cualquiera de los ocho idiomas disponibles. Elige **Rellenos** o **De contorno** y selecciona un color. También puedes usar un emoji o subir una imagen.
 
 <div align="center">
 
-![La vista previa muestra una carpeta azul junto a Infra. Al lado aparecen la paleta de colores y la cuadrícula de iconos](docs/images/workspace-icons.png)
+![La vista previa muestra un icono de código verde junto a Demo Lab. A la derecha aparecen la paleta de colores, el buscador y los iconos con relleno](docs/images/workspace-icons.png)
 
 </div>
 
@@ -62,7 +62,7 @@ Atajo de teclado predeterminado: `Ctrl+Alt+U` (en la aplicación de escritorio p
 
 <div align="center">
 
-![Al pasar el cursor sobre el contorno de la bandera aparece «Flag for later». Al hacer clic, aparece una bandera azul a la izquierda del título del chat](docs/images/chat-flag.png)
+![Al pasar el cursor sobre la bandera sin relleno aparece «Flag for later». Al hacer clic, aparece una bandera azul a la izquierda del título del chat](docs/images/chat-flag.png)
 
 </div>
 
@@ -129,8 +129,6 @@ En **Configuración / Tinker / Copia de seguridad**, guarda la configuración de
 ## Compatibilidad
 
 Consulta la [última versión](https://github.com/mikeoborotov/dsh-tinker/releases/latest) para ver con qué versiones de DeepSeek Harness y sistemas operativos es compatible Tinker.
-
-¿Usas una versión anterior de Tinker? Consulta sus [notas de publicación](https://github.com/mikeoborotov/dsh-tinker/releases).
 
 ## Licencia
 

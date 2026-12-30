@@ -10,6 +10,7 @@ import { runInNewContext } from 'node:vm';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { packDev, readPackageTarball, verifyDevPackage, DEV_NAME, DEV_TITLE, PACKAGE_FILES } from '../scripts/pack-dev.mjs';
 import { DETAIL_DOCUMENTS, detailFromReadme } from '../scripts/readme.mjs';
+import { ICON_IDS } from '../src/icons.js';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const read = name => readFile(path.join(projectRoot, name));
@@ -52,7 +53,7 @@ const fixtureReadme = Buffer.from([
 ].join('\r\n'));
 const source = marker => `import React from 'react';
 import { Modal } from '@deepseek-ai/dsh-client-ui-primitives';
-import icons from './workspace-icons.json';
+import catalog from './workspace-icons.json';
 const STORAGE_KEY = 'dsh-workspace-plus:v1';
 const LEGACY_BACKUP_KEY = STORAGE_KEY + ':legacy-backup';
 const UNREAD_STORAGE_KEY = 'dsh-workspace-plus:unread:v1';
@@ -60,7 +61,7 @@ const UNREAD_CHANGE_EVENT = 'workspace-plus:unread-change';
 export const inject = ['slots'];
 export function apply(ctx) {
   ctx.slots.register({ name: 'settings.section', id: 'workspace-plus', label: 'Tinker' }, () => <h2>Tinker</h2>);
-  return [Modal, icons.length, ${JSON.stringify(marker)}, STORAGE_KEY, LEGACY_BACKUP_KEY, UNREAD_STORAGE_KEY, UNREAD_CHANGE_EVENT];
+  return [Modal, Object.keys(catalog.icons), ${JSON.stringify(marker)}, STORAGE_KEY, LEGACY_BACKUP_KEY, UNREAD_STORAGE_KEY, UNREAD_CHANGE_EVENT];
 }\n`;
 
 async function fixture(run) {
@@ -80,7 +81,7 @@ async function fixture(run) {
     manifest.scripts = { prepack: 'node -e "require(\'fs\').writeFileSync(\'LIFECYCLE_RAN\',\'bad\');process.exit(73)"' };
     await writeFile(path.join(root, 'package.json'), JSON.stringify(manifest));
     await writeFile(path.join(root, 'src/client.jsx'), source('fresh-source-A'));
-    await writeFile(path.join(root, 'src/workspace-icons.json'), 'STALE_GENERATED_ICONS');
+    await writeFile(path.join(root, 'src/workspace-icons.json'), JSON.stringify({ icons: { 'fixture-glyph': {} } }));
     await writeFile(path.join(root, 'client.js'), 'STALE_CLIENT_MUST_NEVER_BE_PACKED');
     await writeFile(path.join(root, '.env'), 'DO_NOT_COPY_OR_READ=fixture-only\n');
     await writeFile(path.join(root, 'README.md'), fixtureReadme);
@@ -107,9 +108,9 @@ async function tree(root, relative = '') {
 // This is the actual staging parent for this fixture, never the shared OS temp inventory.
 const ownedTemps = async temporaryParent => (await readdir(temporaryParent)).sort();
 
-function withRegistration(client, open) {
+function withRegistration(client, open, getItem = () => null) {
   let registration;
-  runInNewContext(client, { window: { open, localStorage: { getItem: () => null }, __ModuleLoader__: { load(value) {
+  runInNewContext(client, { TextEncoder, window: { open, localStorage: { getItem }, __ModuleLoader__: { load(value) {
     assert.equal(registration, undefined);
     registration = value;
   } } } });
@@ -128,9 +129,16 @@ test('stable and dev plugin pages share settings and link only their own bundle 
   await cp(path.join(projectRoot, 'src'), path.join(root, 'src'), { recursive: true });
   const { tarball } = await packDev({ sourceRoot: root, temporaryParent });
   const dev = readPackageTarball(await readFile(tarball));
+  assert.deepEqual(dev.get('THIRD_PARTY_NOTICES.md'), await read('THIRD_PARTY_NOTICES.md'));
+  assert.match(dev.get('THIRD_PARTY_NOTICES.md').toString(), /Copyright \(c\) 2023 Phosphor Icons/);
+  // Both factories must read the same old and new IDs, without writing on startup.
+  assert.equal(ICON_IDS.length, 3024);
+  const appearances = Object.fromEntries(ICON_IDS.map((icon, i) => ['w' + i, { kind: 'icon', icon, color: '#4176e6' }]));
+  const stored = JSON.stringify({ version: 2, appearances });
   for (const [name, client] of [['dsh-tinker', await read('client.js')], [DEV_NAME, dev.get('client.js')]]) {
     const opened = [];
-    const { registration, exports } = withRegistration(client.toString(), (...args) => opened.push(args));
+    const { registration, exports } = withRegistration(client.toString(), (...args) => opened.push(args),
+      key => key === 'dsh-workspace-plus:v1' ? stored : null);
     assert.equal(registration.id, name);
     const injections = new Map(), slots = new Map(), t = key => key;
     exports.apply({
@@ -152,6 +160,9 @@ test('stable and dev plugin pages share settings and link only their own bundle 
     assert.equal(bundle.component, section.component);
     const settings = section.component({ t }), page = bundle.component({ t, view: 'page' });
     assert.equal(page.type, settings.type);
+    const snapshot = settings.props.prefs.getSnapshot();
+    assert.equal(snapshot.error, null);
+    assert.deepEqual(Object.values(snapshot.appearances).map(value => value.icon), ICON_IDS);
     for (const key of ['prefs', 'profilePrefs', 'reminders', 'backups', 'directories', 't']) {
       assert.ok(page.props[key], key);
       assert.equal(page.props[key], settings.props[key], key);
@@ -197,7 +208,7 @@ test('dev tgz is a fresh real npm package with matching metadata, factory, local
   assert.equal(JSON.parse(await readFile(path.join(root, 'package.json'))).name, 'dsh-tinker');
   assert.equal(JSON.parse(await readFile(path.join(root, 'package-lock.json'))).name, 'dsh-tinker');
   const client = files.get('client.js').toString();
-  assert.doesNotMatch(client, /STALE_CLIENT|STALE_GENERATED_ICONS|DO_NOT_COPY_OR_READ/);
+  assert.doesNotMatch(client, /STALE_CLIENT|DO_NOT_COPY_OR_READ/);
   assert.match(client, /fresh-source-A/);
   assert.deepEqual(files.get('README.md'), readme, 'Pack the full source README without a prologue or transformations');
   assert.equal(sha256(files.get('README.md')), sha256(readme));
@@ -223,7 +234,7 @@ test('dev tgz is a fresh real npm package with matching metadata, factory, local
   assert.equal(slot.label, DEV_TITLE);
   assert.equal(Heading().type, 'h2');
   assert.equal(Heading().props.children, DEV_TITLE);
-  assert.equal(data[1], 36);
+  assert.deepEqual(Array.from(data[1]), ['fixture-glyph'], 'Compile the catalog from the staged snapshot');
   const provenance = JSON.parse(await readFile(result.provenance));
   assert.equal(provenance.source.commit, null);
   assert.equal(provenance.source.snapshotSha256.slice(0, 12), result.version.split('.s')[1]);
@@ -284,6 +295,12 @@ test('dev tgz is a fresh real npm package with matching metadata, factory, local
   const secondClient = readPackageTarball(await readFile(second.tarball)).get('client.js').toString();
   assert.match(secondClient, /fresh-source-B/);
   assert.doesNotMatch(secondClient, /fresh-source-A|STALE_CLIENT/);
+  await writeFile(path.join(root, 'src/workspace-icons.json'), JSON.stringify({ icons: { 'replacement-glyph': {} } }));
+  const third = await packDev({ sourceRoot: root, temporaryParent });
+  assert.notEqual(third.version, second.version, 'Catalog edits alone must change the dev version');
+  const thirdClient = readPackageTarball(await readFile(third.tarball)).get('client.js').toString();
+  assert.match(thirdClient, /replacement-glyph/);
+  assert.doesNotMatch(thirdClient, /fixture-glyph/);
   assert.equal(sha256(await readFile(result.tarball)), result.sha256, 'The previous archive must remain untouched');
 }));
 

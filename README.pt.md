@@ -19,7 +19,7 @@ Um plug-in para o [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-har
 3. Cole a linha inteira no campo **Nome ou endereço do pacote**:
 
    ```text
-   dsh-tinker@0.5.1
+   dsh-tinker@0.6.0
    ```
 
 4. Clique em **Instalar** e ative o plug-in.
@@ -27,7 +27,7 @@ Um plug-in para o [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-har
 <details>
 <summary>Por que incluir o número da versão?</summary>
 
-Para garantir que você instale a versão mais recente do plug-in. Se você digitar apenas `dsh-tinker` nas primeiras 24 horas após o lançamento de uma nova versão, o DSH poderá instalar uma versão anterior. Isso se deve às configurações de segurança do [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0), o gerenciador de pacotes que o DSH usa.
+Se você digitar apenas `dsh-tinker` nas primeiras 24 horas após o lançamento, as configurações de segurança do [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0) podem impedir que o DSH selecione a versão mais recente.
 
 </details>
 
@@ -65,11 +65,11 @@ Escolha um ícone para cada espaço de trabalho na barra lateral.
 
 </div>
 
-No menu do espaço de trabalho, selecione **Personalizar ícone**. Escolha um ícone e uma cor, use um emoji ou carregue uma imagem.
+No menu do espaço de trabalho, selecione **Personalizar ícone**. Explore os 1.512 ícones por categoria ou pesquise em qualquer um dos oito idiomas disponíveis. Escolha **Preenchidos** ou **Contorno** e selecione uma cor. Você também pode usar um emoji ou carregar uma imagem.
 
 <div align="center">
 
-![Prévia com uma pasta azul ao lado de Infra, a paleta de cores e a grade de ícones](docs/images/workspace-icons.png)
+![A prévia mostra um ícone verde de código ao lado de Demo Lab. À direita ficam a paleta de cores, o campo de busca e os ícones preenchidos](docs/images/workspace-icons.png)
 
 </div>
 
@@ -95,7 +95,7 @@ Atalho padrão: `Ctrl+Alt+U` (no aplicativo para Windows e Linux e na versão we
 
 <div align="center">
 
-![Ao passar o mouse sobre o contorno da bandeira, aparece a dica “Flag for later”. Após o clique, uma bandeira azul aparece à esquerda do título da conversa](docs/images/chat-flag.png)
+![Ao passar o mouse sobre a bandeira sem preenchimento, aparece a dica “Flag for later”. Após o clique, uma bandeira azul aparece à esquerda do título da conversa](docs/images/chat-flag.png)
 
 </div>
 
@@ -162,8 +162,6 @@ Em **Configurações / Tinker / Backup**, salve as configurações do Tinker em 
 ## Compatibilidade
 
 Consulte a [versão mais recente](https://github.com/mikeoborotov/dsh-tinker/releases/latest) para ver quais versões do DeepSeek Harness e quais plataformas são compatíveis.
-
-Usa uma versão anterior do Tinker? Consulte as [notas da versão](https://github.com/mikeoborotov/dsh-tinker/releases).
 
 ## Licença
 

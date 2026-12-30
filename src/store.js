@@ -33,7 +33,7 @@ export function createStore(initial) {
 
 export function validateAppearance(value, iconIds) {
   if (!value || typeof value !== 'object') throw new Error('Invalid appearance');
-  if (value.kind === 'icon' && iconIds.includes(value.icon) && /^#[0-9a-f]{6}$/i.test(value.color))
+  if (value.kind === 'icon' && iconIds.includes(value.icon) && typeof value.color === 'string' && /^#[0-9a-f]{6}$/i.test(value.color))
     return { kind: 'icon', icon: value.icon, color: value.color };
   if (value.kind === 'emoji' && typeof value.emoji === 'string' && value.emoji.length <= 32) {
     const parts = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value.emoji.trim())];

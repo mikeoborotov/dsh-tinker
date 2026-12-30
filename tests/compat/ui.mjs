@@ -1,11 +1,11 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { errors, test, expect } from '@playwright/test';
-import { checkWorkspaceGeometry } from '../workspace-geometry.mjs';
+import { checkLastCategoryJump, checkWorkspaceGeometry } from '../workspace-geometry.mjs';
 
 const workspaces = [
-  { name: 'test', hex: '#2468ab', rgb: 'rgb(36, 104, 171)' },
-  { name: 'alpha', hex: '#bf2710', rgb: 'rgb(191, 39, 16)' },
+  { name: 'test', hex: '#2468ab', rgb: 'rgb(36, 104, 171)', query: 'самолет 着陸', icon: 'ph:regular:airplane-landing' },
+  { name: 'alpha', hex: '#bf2710', rgb: 'rgb(191, 39, 16)', query: 'airplane takeoff', icon: 'ph:fill:airplane-takeoff' },
 ];
 const settingsKey = 'dsh-workspace-plus:v1';
 // Only the workspace settings are written via the UI. These three fixtures test
@@ -235,6 +235,23 @@ async function checkPluginSettings(page) {
   await checkPluginActions(header);
   await openBackup(panel);
   await checkLayout(2);
+  // Toggle the bundle, not its component. HMR must remove and restore each contribution once.
+  const saved = await storageSnapshot(page);
+  const documentStart = await page.evaluate(() => performance.timeOrigin);
+  const bundle = header.getByRole('switch');
+  await bundle.click();
+  await expect(bundle).toHaveAttribute('aria-checked', 'false');
+  await expect(button(header, 'GitHub')).toHaveCount(0);
+  await expect(detail.locator('.wsp-panel')).toHaveCount(0);
+  await checkLogo(page, false);
+  await bundle.click();
+  await expect(bundle).toHaveAttribute('aria-checked', 'true');
+  await expect(button(header, 'GitHub')).toHaveCount(1);
+  await expect(panel).toHaveCount(1);
+  await expect(panel.getByRole('tab')).toHaveText(['Features', 'Backup']);
+  await checkLogo(page, true);
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
+  expect(await storageSnapshot(page)).toEqual(saved);
   await leave.click();
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.setViewportSize(viewport);
@@ -255,7 +272,7 @@ async function workspaceRequest(page, method, request) {
 
 const workspaceRow = (page, name) => page.getByRole('treeitem').filter({ hasText: name });
 
-async function customize(page, { version, workspace }, { name, hex, rgb }) {
+async function customize(page, { version, workspace }, { name, hex, rgb, query, icon }) {
   const path = join(workspace, name);
   await mkdir(path);
   const { workspaceId: id, defaultEnvironmentId } = (await workspaceRequest(page, 'workspace/create', { path })).workspace;
@@ -282,8 +299,36 @@ async function customize(page, { version, workspace }, { name, hex, rgb }) {
       await test.info().attach('Workspace appearance', {
         body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
       });
+      const modes = page.locator('.wsp-kind-tabs');
+      const saved = await storageSnapshot(page);
+      for (const [kind, key] of [['icon', 'Enter'], ['emoji', 'Space']]) {
+        if (kind === 'emoji') await button(modes, 'Emoji').click();
+        const choice = await checkLastCategoryJump(page, kind);
+        await page.keyboard.press(key);
+        await expect(choice).toHaveAttribute('aria-pressed', 'true');
+        await expect(button(page, 'Save')).toBeFocused();
+        expect(await storageSnapshot(page)).toEqual(saved);
+      }
+      await button(modes, 'Icon').click();
+      await expect(page.locator('#wsp-icon-search')).toBeVisible();
     }
   });
+  await page.locator('#wsp-icon-search').fill(query);
+  const style = page.locator('.wsp-style-trigger');
+  await expect(style).toHaveText('Filled');
+  if (icon.startsWith('ph:regular:')) {
+    await style.click();
+    await page.locator('.wsp-style-menu').getByText('Outline', { exact: true }).click();
+  }
+  await expect(page.locator('.wsp-choice')).toHaveCount(2);
+  const objectsChoice = page.locator('[data-category="OBJECTS"] .wsp-choice');
+  const mapChoice = page.locator('[data-category="MAP"] .wsp-choice');
+  for (const choice of [objectsChoice, mapChoice]) {
+    await expect(choice).toHaveCount(1);
+    await expect(choice).toHaveAttribute('data-id', icon);
+  }
+  await mapChoice.click();
+  await expect(button(page, 'Save')).not.toBeFocused();
   await button(page, 'Custom color').click();
   const picker = page.getByRole('dialog', { name: 'Custom color' });
   await picker.getByRole('textbox', { name: 'HEX' }).fill(hex);
@@ -291,8 +336,8 @@ async function customize(page, { version, workspace }, { name, hex, rgb }) {
   await button(page, 'Save').click();
   await button(page, 'Choose workspace').hover(); // Leave the row so the folder replaces its hover chevron.
   await expect(row.locator('.wsp-workspace-icon')).toHaveCSS('color', rgb);
-  expect(await page.evaluate(({ key, id }) => JSON.parse(localStorage.getItem(key))?.appearances[id]?.color,
-    { key: settingsKey, id })).toBe(hex);
+  expect(await page.evaluate(({ key, id }) => JSON.parse(localStorage.getItem(key))?.appearances[id],
+    { key: settingsKey, id })).toEqual({ kind: 'icon', icon, color: hex });
   if (editableFolders && name === workspaces[0].name) {
     await test.step('Add a second folder and open the native editor without losing the saved icon', async () => {
       const extra = join(workspace, 'code');
@@ -404,7 +449,7 @@ export async function exercise(page, options) {
     expect((await storageSnapshot(page)).count).toBe(0);
   });
   await test.step('Check six switches, backup, cancel, restore and logo updates', () => checkSettings(page));
-  if (/^0\.4\.0-(alpha\.[123]|rc\.1)$/.test(options.version)) {
+  if (options.version.startsWith('0.4.')) {
     await test.step('Check GitHub and shared Tinker settings in Plugins, Components and Settings', () => checkPluginSettings(page));
   }
   for (const workspace of workspaces) {

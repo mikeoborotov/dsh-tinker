@@ -32,11 +32,11 @@ Give each workspace its own sidebar icon.
 
 </div>
 
-Open **Appearance** in the workspace menu. Pick an icon and color, use an emoji or upload an image.
+Open **Appearance** in the workspace menu. Browse 1,512 icons by category or search in any of the eight supported languages. Choose **Filled** or **Outline** and pick a color. You can also use an emoji or upload an image.
 
 <div align="center">
 
-![A blue folder next to Infra in the workspace preview, with the color palette and icon grid](docs/images/workspace-icons.png)
+![A green code icon next to Demo Lab in the preview, with the color palette, search box and filled icons](docs/images/workspace-icons.png)
 
 </div>
 
@@ -129,8 +129,6 @@ In **Settings / Tinker / Backup**, save your Tinker settings as a JSON file. To 
 ## Compatibility
 
 See the [latest release](https://github.com/mikeoborotov/dsh-tinker/releases/latest) for supported DeepSeek Harness versions and platform compatibility.
-
-Using an older version of Tinker? Check its [release notes](https://github.com/mikeoborotov/dsh-tinker/releases).
 
 ## License
 
