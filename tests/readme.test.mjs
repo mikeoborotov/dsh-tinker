@@ -67,14 +67,25 @@ test('every README pins the install snippet to this release and explains why aft
   }
 });
 
-test('every upgrade warning and workspace guide uses the local Tinker controls', async () => {
+test('every README describes the current release without upgrade or migration notes', async () => {
+  const { name, version } = JSON.parse(await read('package.json'));
+  for (const { readme } of documents) {
+    const text = (await read(readme)).toString().replaceAll('\r\n', '\n');
+    const prose = text.replace(`${name}@${version}`, '').replace(/https?:\/\/[^)\s]+/g, '');
+    assert.doesNotMatch(prose, /\d+\.\d+\.(?:\d+|x)/i, readme);
+    assert.match(text.split(/^## /m)[1], /^[^\n]+\n\n1\. /, `${readme}: start with installation steps`);
+    const workspace = text.split('workspace-sidebar.png)')[1].split('workspace-icons.png)')[0];
+    assert.doesNotMatch(workspace, /\b36\b/, `${readme}: old icon migration`);
+  }
+});
+
+test('every backup and workspace guide uses the local Tinker controls', async () => {
   for (const { language, readme, detail } of documents) {
     const { recoveryTab, appearance, fill, regular } = dictionaries[language];
-    const intro = (await read(readme)).toString().split(/^1\. /m)[0];
-    for (const text of ['0.4.x', '0.5.x', '0.6.0', `/ Tinker / ${recoveryTab}**`]) {
-      assert.ok(intro.includes(text), `${readme}: ${text}`);
-    }
-    const guide = (await read(detail)).toString().split('workspace-sidebar.png)')[1].split('workspace-icons.png)')[0];
+    const text = (await read(detail)).toString();
+    const backup = text.split('settings-features.png)')[1].split('restore-preview.png)')[0];
+    assert.ok(backup.includes(`/ Tinker / ${recoveryTab}**`), `${readme}: ${recoveryTab}`);
+    const guide = text.split('workspace-sidebar.png)')[1].split('workspace-icons.png)')[0];
     for (const label of [appearance, fill, regular]) assert.ok(guide.includes(`**${label}**`), `${detail}: ${label}`);
   }
 });
@@ -214,19 +225,19 @@ test('manifest and lockfile preserve 0.2 and 0.3 compatibility and admit only th
   assert.equal(lock.packages[''].version, manifest.version);
 });
 
-test('Compatibility points to the latest release and the history instead of duplicating version ranges', async () => {
+test('Compatibility points only to the latest release', async () => {
   const releases = 'https://github.com/mikeoborotov/dsh-tinker/releases';
   for (const { language, readme, heading } of documents) {
     const detail = detailFromReadme(await read(readme), heading).toString();
     const [compatibility, license] = detail.split(/^## /m).slice(-2);
     const links = [...compatibility.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)];
-    assert.deepEqual(links.map(match => match[2]), [releases + '/latest', releases], readme);
+    assert.deepEqual(links.map(match => match[2]), [releases + '/latest'], readme);
     assert.doesNotMatch(compatibility, /\d+\.\d+\.|^\|/m, readme);
     assert.match(license, /\[MIT\]\(LICENSE\)/, readme);
     if (language === 'en') {
       assert.match(compatibility, /^Compatibility\r?\n/);
       assert.match(license, /^License\r?\n/);
-      assert.deepEqual(links.map(match => match[1]), ['latest release', 'release notes']);
+      assert.deepEqual(links.map(match => match[1]), ['latest release']);
     }
   }
 });

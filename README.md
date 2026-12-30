@@ -14,8 +14,6 @@ A plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
 
 ## Install
 
-**Upgrading from Tinker 0.4.x or 0.5.x?** Save a backup in **Settings / Tinker / Backup** before updating. These versions can’t read settings or backups that contain icons introduced in 0.6.0.
-
 1. Open **Plugins / Add plugin**.
 2. Select **Official npm registry**.
 3. Paste the full line into **Package name or address**:
@@ -29,7 +27,7 @@ A plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
 <details>
 <summary>Why is the version included?</summary>
 
-To make sure you install the latest version of the plugin. If you enter just `dsh-tinker` in the first 24 hours after a release, DSH may install an older version. This is due to the security settings in [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0), the package manager DSH uses.
+For the first 24 hours after a release, [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0) security settings may prevent DSH from selecting the latest version if you enter only `dsh-tinker`.
 
 </details>
 
@@ -68,8 +66,6 @@ Give each workspace its own sidebar icon.
 </div>
 
 Open **Appearance** in the workspace menu. Browse 1,512 icons by category or search in any of the eight supported languages. Choose **Filled** or **Outline** and pick a color. You can also use an emoji or upload an image.
-
-When you update the plugin or restore an older backup, Tinker replaces the 36 original icons with their filled equivalents and keeps your colors.
 
 <div align="center">
 
@@ -166,8 +162,6 @@ In **Settings / Tinker / Backup**, save your Tinker settings as a JSON file. To 
 ## Compatibility
 
 See the [latest release](https://github.com/mikeoborotov/dsh-tinker/releases/latest) for supported DeepSeek Harness versions and platform compatibility.
-
-Using an older version of Tinker? Check its [release notes](https://github.com/mikeoborotov/dsh-tinker/releases).
 
 ## License
 

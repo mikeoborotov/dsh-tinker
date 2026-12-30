@@ -14,8 +14,6 @@ Un complemento para [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-h
 
 ## Instalación
 
-**¿Usas Tinker 0.4.x o 0.5.x?** Antes de actualizar, guarda una copia en **Configuración / Tinker / Copia de seguridad**. Estas versiones no pueden leer la configuración ni las copias de seguridad que contengan iconos nuevos de la versión 0.6.0.
-
 1. Abre **Complementos / Agregar complemento**.
 2. Selecciona **Registro oficial de npm**.
 3. Pega la línea completa en el campo **Nombre o dirección del paquete**:
@@ -29,7 +27,7 @@ Un complemento para [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-h
 <details>
 <summary>¿Por qué se incluye el número de versión?</summary>
 
-Para asegurarte de instalar la última versión del complemento. Si escribes solo `dsh-tinker` en las primeras 24 horas tras la publicación de una nueva versión, DSH puede instalar una versión anterior. Esto se debe a la configuración de seguridad de [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0), el gestor de paquetes que usa DSH.
+Si escribes solo `dsh-tinker` durante las primeras 24 horas tras la publicación, la configuración de seguridad de [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0) puede impedir que DSH seleccione la última versión.
 
 </details>
 
@@ -68,8 +66,6 @@ Asigna a cada espacio de trabajo su propio icono en la barra lateral.
 </div>
 
 En el menú del espacio de trabajo, selecciona **Cambiar icono**. Explora los 1512 iconos por categoría o busca en cualquiera de los ocho idiomas disponibles. Elige **Rellenos** o **De contorno** y selecciona un color. También puedes usar un emoji o subir una imagen.
-
-Cuando actualizas Tinker o restauras una copia de seguridad anterior, el complemento sustituye los 36 iconos originales por sus equivalentes con relleno y conserva los colores que elegiste.
 
 <div align="center">
 
@@ -166,8 +162,6 @@ En **Configuración / Tinker / Copia de seguridad**, guarda la configuración de
 ## Compatibilidad
 
 Consulta la [última versión](https://github.com/mikeoborotov/dsh-tinker/releases/latest) para ver con qué versiones de DeepSeek Harness y sistemas operativos es compatible Tinker.
-
-¿Usas una versión anterior de Tinker? Consulta sus [notas de publicación](https://github.com/mikeoborotov/dsh-tinker/releases).
 
 ## Licencia
 

@@ -34,8 +34,6 @@
 
 在工作区菜单中选择**自定义图标**。你可以按类别浏览 1,512 个图标，也可以用支持的八种语言中的任意一种搜索图标。选择**实心**或**线框**样式，再设置颜色。你也可以使用表情符号或上传图片。
 
-升级插件或恢复旧备份时，Tinker 会将原来的 36 个图标替换为对应的实心图标，并保留你选择的颜色。
-
 <div align="center">
 
 ![预览中 Demo Lab 旁显示绿色代码图标，右侧是调色板、搜索框和实心图标](docs/images/workspace-icons.png)
@@ -131,8 +129,6 @@
 ## 兼容性
 
 请查看[最新版本](https://github.com/mikeoborotov/dsh-tinker/releases/latest)，了解支持的 DeepSeek Harness 版本和平台。
-
-还在使用旧版 Tinker？请查看对应版本的[发行说明](https://github.com/mikeoborotov/dsh-tinker/releases)。
 
 ## 许可证
 

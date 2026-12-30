@@ -14,8 +14,6 @@ Ein Plugin für [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harne
 
 ## Installation
 
-**Sie verwenden Tinker 0.4.x oder 0.5.x?** Erstellen Sie vor dem Update unter **Einstellungen / Tinker / Sicherung** eine Sicherung. Diese Versionen können Einstellungen und Sicherungen nicht lesen, wenn sie Symbole enthalten, die erst mit 0.6.0 hinzugekommen sind.
-
 1. Öffnen Sie **Plugins / Plugin hinzufügen**.
 2. Wählen Sie **Offizielle npm-Registrierung**.
 3. Fügen Sie die gesamte Zeile in das Feld **Name oder Adresse des Pakets** ein:
@@ -29,7 +27,7 @@ Ein Plugin für [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harne
 <details>
 <summary>Warum ist die Versionsnummer angegeben?</summary>
 
-So stellen Sie sicher, dass Sie die neueste Version des Plugins installieren. Wenn Sie in den ersten 24 Stunden nach der Veröffentlichung nur `dsh-tinker` eingeben, installiert DSH möglicherweise eine ältere Version. Das liegt an den Sicherheitseinstellungen von [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0), dem Paketmanager von DSH.
+Wenn Sie in den ersten 24 Stunden nach der Veröffentlichung nur `dsh-tinker` eingeben, können die Sicherheitseinstellungen von [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0) verhindern, dass DSH die neueste Version auswählt.
 
 </details>
 
@@ -68,8 +66,6 @@ Geben Sie jedem Arbeitsbereich ein eigenes Symbol in der Seitenleiste.
 </div>
 
 Öffnen Sie im Menü des Arbeitsbereichs **Symbol ändern**. Durchsuchen Sie die 1.512 Symbole nach Kategorien oder geben Sie einen Suchbegriff in einer der acht unterstützten Sprachen ein. Wählen Sie **Gefüllt** oder **Umriss** und dann eine Farbe. Sie können auch ein Emoji verwenden oder ein Bild hochladen.
-
-Beim Update des Plugins oder beim Wiederherstellen einer älteren Sicherung ersetzt Tinker die 36 ursprünglichen Symbole durch passende gefüllte Symbole. Ihre Farbauswahl bleibt erhalten.
 
 <div align="center">
 
@@ -166,8 +162,6 @@ Unter **Einstellungen / Tinker / Sicherung** können Sie Ihre Tinker-Einstellung
 ## Kompatibilität
 
 Welche Versionen von DeepSeek Harness und welche Plattformen Tinker unterstützt, steht in den [Hinweisen zur aktuellen Version](https://github.com/mikeoborotov/dsh-tinker/releases/latest).
-
-Nutzen Sie eine ältere Version von Tinker? Lesen Sie die [Hinweise zu Ihrer Version](https://github.com/mikeoborotov/dsh-tinker/releases).
 
 ## Lizenz
 

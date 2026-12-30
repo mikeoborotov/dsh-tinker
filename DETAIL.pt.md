@@ -34,8 +34,6 @@ Escolha um ícone para cada espaço de trabalho na barra lateral.
 
 No menu do espaço de trabalho, selecione **Personalizar ícone**. Explore os 1.512 ícones por categoria ou pesquise em qualquer um dos oito idiomas disponíveis. Escolha **Preenchidos** ou **Contorno** e selecione uma cor. Você também pode usar um emoji ou carregar uma imagem.
 
-Ao atualizar o Tinker ou restaurar um backup antigo, os 36 ícones originais são substituídos pelos ícones preenchidos correspondentes. As cores que você escolheu são mantidas.
-
 <div align="center">
 
 ![A prévia mostra um ícone verde de código ao lado de Demo Lab. À direita ficam a paleta de cores, o campo de busca e os ícones preenchidos](docs/images/workspace-icons.png)
@@ -131,8 +129,6 @@ Em **Configurações / Tinker / Backup**, salve as configurações do Tinker em 
 ## Compatibilidade
 
 Consulte a [versão mais recente](https://github.com/mikeoborotov/dsh-tinker/releases/latest) para ver quais versões do DeepSeek Harness e quais plataformas são compatíveis.
-
-Usa uma versão anterior do Tinker? Consulte as [notas da versão](https://github.com/mikeoborotov/dsh-tinker/releases).
 
 ## Licença
 

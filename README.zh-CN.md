@@ -14,8 +14,6 @@
 
 ## 安装
 
-**从 Tinker 0.4.x 或 0.5.x 升级？** 请先在 **设置 / Tinker / 备份** 中保存一份备份。上述旧版本无法读取包含 0.6.0 新增图标的设置或备份。
-
 1. 打开**插件**，点击**添加插件**。
 2. 选择 **npm 官方源**。
 3. 将下面这行内容完整粘贴到 **包名或地址** 输入框中：
@@ -29,7 +27,7 @@
 <details>
 <summary>为什么要指定版本号？</summary>
 
-这样可以确保安装的是最新版插件。新版本发布后的 24 小时内，如果只输入 `dsh-tinker`，DSH 可能会安装旧版本。这是由 DSH 使用的包管理器 [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0) 的安全设置决定的。
+新版本发布后的 24 小时内，如果只输入 `dsh-tinker`，受 [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0) 安全设置的影响，DSH 可能不会选中最新版。
 
 </details>
 
@@ -68,8 +66,6 @@
 </div>
 
 在工作区菜单中选择**自定义图标**。你可以按类别浏览 1,512 个图标，也可以用支持的八种语言中的任意一种搜索图标。选择**实心**或**线框**样式，再设置颜色。你也可以使用表情符号或上传图片。
-
-升级插件或恢复旧备份时，Tinker 会将原来的 36 个图标替换为对应的实心图标，并保留你选择的颜色。
 
 <div align="center">
 
@@ -166,8 +162,6 @@
 ## 兼容性
 
 请查看[最新版本](https://github.com/mikeoborotov/dsh-tinker/releases/latest)，了解支持的 DeepSeek Harness 版本和平台。
-
-还在使用旧版 Tinker？请查看对应版本的[发行说明](https://github.com/mikeoborotov/dsh-tinker/releases)。
 
 ## 许可证
 

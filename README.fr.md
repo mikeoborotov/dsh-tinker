@@ -14,8 +14,6 @@ Un plugin pour [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 
 ## Installation
 
-**Vous utilisez Tinker 0.4.x ou 0.5.x ?** Avant la mise à jour, enregistrez une sauvegarde dans **Paramètres / Tinker / Sauvegarde**. Ces versions ne peuvent pas lire les paramètres ou les sauvegardes qui contiennent des icônes ajoutées dans la version 0.6.0.
-
 1. Ouvrez **Plugins / Ajouter un plugin**.
 2. Sélectionnez **Registre officiel npm**.
 3. Collez la ligne entière dans le champ **Nom ou adresse du colis** :
@@ -29,7 +27,7 @@ Un plugin pour [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 <details>
 <summary>Pourquoi préciser le numéro de version ?</summary>
 
-Pour être sûr d’installer la dernière version du plugin. Si vous saisissez uniquement `dsh-tinker` dans les 24 heures qui suivent la sortie d’une nouvelle version, DSH peut installer une version plus ancienne. C’est dû aux paramètres de sécurité de [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0), le gestionnaire de paquets utilisé par DSH.
+Si vous saisissez uniquement `dsh-tinker` dans les 24 heures qui suivent la publication, les paramètres de sécurité de [pnpm](https://github.com/pnpm/pnpm/releases/tag/v11.0.0) peuvent empêcher DSH de sélectionner la dernière version.
 
 </details>
 
@@ -68,8 +66,6 @@ Donnez à chaque espace de travail sa propre icône dans la barre latérale.
 </div>
 
 Dans le menu de l’espace de travail, sélectionnez **Changer l’icône**. Parcourez les 1 512 icônes par catégorie ou lancez une recherche dans l’une des huit langues disponibles. Choisissez **Pleines** ou **Contour**, puis une couleur. Vous pouvez aussi utiliser un emoji ou importer une image.
-
-Lors de la mise à jour du plugin ou de la restauration d’une ancienne sauvegarde, Tinker remplace les 36 icônes d’origine par leurs équivalents pleins et conserve les couleurs choisies.
 
 <div align="center">
 
@@ -166,8 +162,6 @@ Dans **Paramètres / Tinker / Sauvegarde**, enregistrez vos paramètres Tinker d
 ## Compatibilité
 
 Consultez les [notes de la dernière version](https://github.com/mikeoborotov/dsh-tinker/releases/latest) pour connaître les versions de DeepSeek Harness et les systèmes d’exploitation pris en charge.
-
-Vous utilisez une version antérieure de Tinker ? Consultez ses [notes de version](https://github.com/mikeoborotov/dsh-tinker/releases).
 
 ## Licence
 

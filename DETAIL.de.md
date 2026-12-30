@@ -34,8 +34,6 @@ Geben Sie jedem Arbeitsbereich ein eigenes Symbol in der Seitenleiste.
 
 Öffnen Sie im Menü des Arbeitsbereichs **Symbol ändern**. Durchsuchen Sie die 1.512 Symbole nach Kategorien oder geben Sie einen Suchbegriff in einer der acht unterstützten Sprachen ein. Wählen Sie **Gefüllt** oder **Umriss** und dann eine Farbe. Sie können auch ein Emoji verwenden oder ein Bild hochladen.
 
-Beim Update des Plugins oder beim Wiederherstellen einer älteren Sicherung ersetzt Tinker die 36 ursprünglichen Symbole durch passende gefüllte Symbole. Ihre Farbauswahl bleibt erhalten.
-
 <div align="center">
 
 ![In der Vorschau steht ein grünes Codesymbol neben Demo Lab. Rechts sind die Farbpalette, das Suchfeld und die gefüllten Symbole zu sehen.](docs/images/workspace-icons.png)
@@ -131,8 +129,6 @@ Unter **Einstellungen / Tinker / Sicherung** können Sie Ihre Tinker-Einstellung
 ## Kompatibilität
 
 Welche Versionen von DeepSeek Harness und welche Plattformen Tinker unterstützt, steht in den [Hinweisen zur aktuellen Version](https://github.com/mikeoborotov/dsh-tinker/releases/latest).
-
-Nutzen Sie eine ältere Version von Tinker? Lesen Sie die [Hinweise zu Ihrer Version](https://github.com/mikeoborotov/dsh-tinker/releases).
 
 ## Lizenz
 
