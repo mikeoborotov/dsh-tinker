@@ -1,0 +1,216 @@
+/* Surrounding application and isolated page controls. */
+body { overflow:hidden }
+.workspace-shell { display:flex; height:100%; min-width:0 }
+.workspace-shell main { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; min-width:0; padding:24px 12px 60px }
+.workspace-title { display:flex; align-items:center; justify-content:center; gap:12px; font-size:22px; font-weight:500; text-align:center; overflow-wrap:anywhere }
+.workspace-title .wsp-icon { width:32px; height:32px; flex-basis:32px; font-size:30px }
+.workspace-shell main button { gap:8px }
+.space-list { display:flex; flex-direction:column; gap:3px; margin:24px 12px }
+.space-list>.wsp-help { padding:0 12px 6px }
+.space-list button { width:100%; justify-content:flex-start; padding-inline:12px; gap:8px; border-radius:var(--dsw-radius-sm); white-space:nowrap }
+.space-list button[aria-current] { background:var(--dsw-alias-interactive-bg-hover) }
+.space-list.rail { margin-inline:4px }
+.space-list.rail button { padding:0; justify-content:center }
+.view-switch { box-sizing:border-box; position:fixed; z-index:1050; inset:auto auto 16px 50%; transform:translateX(-50%); display:flex; align-items:center; justify-content:center; flex-wrap:wrap; width:max-content; max-width:calc(100vw - 20px); gap:3px; padding:4px; background:var(--dsw-alias-bg-layer-3); box-shadow:var(--dsw-elevation-prominent); border:1px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-md) }
+.view-switch button { width:32px; padding:0; font-size:14px; font-weight:500 }
+.view-switch .view-language { width:36px; font-size:12px; font-weight:600 }
+.view-switch>span { height:16px; width:1px; margin:0 3px; background:var(--dsw-alias-border-l4) }
+.view-switch button[aria-pressed=true],.view-switch button[aria-pressed=true]:hover { color:var(--dsw-alias-label-primary-foreground); background:var(--dsw-alias-button-primary-fill) }
+@media(max-width:480px) {
+  .view-switch { gap:2px }
+  .view-switch button { width:28px }
+  .view-switch .view-language { width:32px }
+}
+@media(max-width:420px) {
+  .view-switch { gap:1px }
+  .view-switch button { width:25px }
+  .view-switch .view-language { width:29px }
+}
+@media(max-width:370px) {
+  .view-switch button { width:23px }
+  .view-switch>span { margin-inline:1px }
+}
+@media(max-width:340px) {
+  .view-switch button { width:21px }
+  .view-switch .view-language { width:26px }
+}
+@media(max-height:870px) {
+  [role=presentation]:has(>.ph-large) { padding-block:14px 58px }
+  .ph-large .view-switch { bottom:9px }
+}
+@media(max-height:754px) {
+  [role=presentation]:has(>.wsp-appearance-dialog) { padding-block:14px 58px }
+  .view-switch { bottom:9px }
+}
+/* Catalog. Dimensions of the existing dialog, fields, artwork and swatches come from Tinker. */
+.ph-glyph { display:inline-flex; width:16px; height:16px; flex:0 0 16px; align-items:center; justify-content:center }
+.ph-glyph svg { width:100%; height:100%; display:block }
+.ph-label,.ph-section-title { display:flex; align-items:center; gap:8px; min-height:20px; margin-bottom:-6px }
+.ph-label>.wsp-help { font-variant-numeric:tabular-nums; color:var(--dsw-alias-label-tertiary) }
+.ph-label .ph-link,.ph-section-title .ph-link,.ph-section-title .ph-back,.ph-section-title .ph-jump { height:24px; padding:0 6px; margin-block:-2px; color:var(--dsw-alias-label-secondary); white-space:nowrap }
+.ph-label .ph-link { margin-left:auto; margin-right:-3px }
+.ph-label .ph-link,.ph-section-title .ph-link { color:var(--dsw-alias-state-business-primary) }
+.ph-category-menu { width:min(234px,calc(100vw - 24px)); max-height:min(422px,calc(100dvh - 24px)) }
+.ph-tabs { flex:none; margin:0 }
+.wsp-mode-panel .ph-grid,.ph-sections,.ph-split,.ph-empty { flex:1 0 100px; min-height:100px }
+.ph-grid { row-gap:3px }
+.ph-empty { display:flex; flex-direction:column; gap:12px; justify-content:center; align-items:center; color:var(--dsw-alias-label-secondary) }
+/* 2. A persistent category column, with independent scroll. */
+.wsp-appearance-dialog.icon-layout-2[role=dialog] { width:min(972px,100%) }
+.ph-tools { display:grid; grid-template-columns:minmax(0,1fr) minmax(316px,1fr); align-items:center; gap:12px }
+.ph-split { display:grid; grid-template-columns:198px minmax(0,1fr); gap:16px }
+.ph-groups { display:flex; flex-direction:column; gap:4px; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:2px 9px 2px 2px; border-right:1px solid var(--dsw-alias-border-l3) }
+.ph-groups button { width:100%; height:34px; padding:0 8px; flex:none; font-size:13px; justify-content:flex-start; gap:8px; white-space:nowrap }
+.ph-groups button[aria-pressed=true] { background:var(--dsw-alias-interactive-bg-hover); box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l4) }
+.ph-groups .wsp-help { margin-left:auto; font-size:11px; font-variant-numeric:tabular-nums }
+.ph-split>.ph-grid { height:100% }
+.ph-grid.ph-pairs { grid-auto-rows:90px; gap:12px 6px }
+.ph-pair { display:flex; flex-direction:column; justify-content:space-between; padding:4px 2px; border-radius:var(--dsw-radius-md); background:color-mix(in srgb,var(--dsw-alias-interactive-bg-hover) 55%,transparent) }
+/* 3. Section previews open a full category. */
+.ph-styles .wsp-kind-choice { height:36px }
+.ph-styles .wsp-kind-tabs { gap:2px }
+.ph-section-title .ph-anchor { width:auto; margin-left:auto; margin-right:-3px }
+.ph-section-title .ph-back { margin-left:-6px; gap:3px; font-size:13px }
+.ph-back .ph-glyph,.ph-heading .ph-glyph { width:14px; height:14px; flex-basis:14px }
+.ph-group-title { font-size:13px; line-height:22px; font-weight:500; display:flex; align-items:center; gap:8px; margin-bottom:-8px }
+.ph-sections { overflow-y:auto; overscroll-behavior:contain; padding-right:2px }
+.ph-sections section+section { margin-top:7px }
+.ph-sections .ph-heading { width:100%; height:26px; justify-content:space-between; padding-inline:6px; font-weight:500; font-size:13px }
+.ph-heading .wsp-help { display:flex; align-items:center; font-weight:400; gap:4px }
+.ph-sections .ph-sample { min-height:0; overflow:visible }
+/* 4. Section headings and all their icons scroll together. Only the icon style is a filter. */
+.ph-flow-tools { display:flex; container-type:inline-size; align-items:center; gap:12px; min-width:0; margin-bottom:-6px }
+.ph-flow-tools .ph-label { flex:1; margin:0; white-space:nowrap }
+.ph-flow-tools .ph-anchor { width:auto; margin-right:-4px }
+.ph-flow-tools .ph-jump { height:24px; margin-block:-2px; color:var(--dsw-alias-label-secondary); padding:0 4px; gap:5px; font-size:12px }
+.ph-flow-fields { grid-template-columns:minmax(0,1fr) 174px }
+.ph-flow-fields #ph-style-value { margin-right:auto }
+.ph-style-menu { width:174px }
+.ph-flow { flex:1 0 132px; position:relative; min-height:132px; overflow-y:auto; overscroll-behavior:contain; overflow-anchor:none; scroll-padding-block:34px 3px; padding:0 3px 0 0 }
+.ph-flow section+section { margin-top:13px }
+.ph-flow-heading { position:sticky; top:0; z-index:1; display:flex; align-items:center; gap:7px; height:32px; padding:0 4px; margin:0; background:var(--dsw-alias-bg-layer-2); font:inherit; font-weight:550; font-size:13px }
+.ph-flow-heading .wsp-help { font-size:12px; font-weight:400; font-variant-numeric:tabular-nums; color:var(--dsw-alias-label-tertiary) }
+.ph-flow-heading::after, :is(.icon-layout-9,.emoji-layout-9) .ph-flow-heading::before { content:''; flex:1; height:1px; background:var(--dsw-alias-border-l2) }
+.ph-flow-heading::after { margin-left:4px }
+:is(.icon-layout-9,.emoji-layout-9) .ph-flow-heading::before { margin-right:4px }
+[data-heading-preview="10"] .ph-flow-heading::before,
+[data-heading-preview="11"] .ph-flow-heading::after { flex:0 1 min(24px,6%) }
+.ph-flow .ph-flow-grid { min-height:0; overflow:visible; row-gap:3px }
+/* 5-8. All three tabs share a larger frame. The extra space goes to the right pane. */
+.wsp-appearance-dialog.ph-large[role=dialog] { width:min(920px,100%); height:min(740px,100%) }
+.ph-large .ph-flow section:last-child { min-height:100% }
+@media(min-width:421px) {
+  /* Add tracks in pairs so a filled icon and its outline never wrap to separate rows. */
+  .ph-large .wsp-choice-grid { grid-template-columns:repeat(auto-fill,minmax(44px,1fr) minmax(44px,1fr)) }
+}
+/* 6. Navigator under the mode switch, with the current section reflected as the list moves. */
+.ph-side-jump:empty { display:none }
+.ph-side-jump .wsp-category-trigger { height:40px; padding-inline:10px; font-size:13px; gap:6px }
+.ph-side-jump .wsp-category-value { margin-right:auto }
+@media(max-width:640px) {
+  .ph-side-jump:not(:empty) { display:flex; align-items:center; gap:8px; justify-content:space-between }
+  .ph-side-jump>.wsp-field-label { margin:0; font-size:12px }
+  .ph-side-jump .ph-anchor { width:172px; flex:none }
+  .wsp-appearance-body .ph-side-jump .wsp-category-trigger { height:32px; font-size:12px; padding-inline:8px }
+}
+/* 7. The pinned section name doubles as the menu trigger. */
+.ph-flow-heading .ph-anchor { width:auto; margin-left:-6px }
+.ph-flow-heading .ph-jump { height:28px; padding-inline:6px; gap:7px; font:inherit; font-weight:550; color:inherit }
+.ph-flow-heading .ph-jump>svg { color:var(--dsw-alias-label-secondary) }
+/* 8 and 9. Keep navigation with the list, below both filters. */
+:is(.icon-layout-8,.icon-layout-9) .wsp-color-section + label { margin-top:8px }
+:is(.icon-layout-8,.icon-layout-9,.emoji-layout-9) .ph-flow-tools { margin-top:12px }
+:is(.icon-layout-8,.icon-layout-9,.emoji-layout-9) .ph-jump .ph-glyph { display:none }
+:is(.icon-layout-8,.icon-layout-9,.emoji-layout-9) .ph-jump>svg { display:block }
+:is(.icon-layout-8,.icon-layout-9,.emoji-layout-9) .ph-jump:has(#ph-category-value) { min-width:28px }
+.emoji-layout-9 .wsp-emoji-choice:not([data-emoji-shown]):not(:focus) { content-visibility:hidden; pointer-events:none }
+.wsp-image-dropzone .ph-image-hint { display:grid; gap:3px; margin-bottom:6px; text-wrap:balance }
+.icon-layout-9 .wsp-custom-color[aria-pressed=true] { outline:2px solid var(--dsw-alias-label-primary); outline-offset:3px }
+.icon-layout-9 .wsp-color-section { container-type:inline-size }
+@container (width < 522px) {
+  .icon-layout-9 .wsp-color-section .wsp-appearance-palette { display:grid; grid-template-columns:repeat(13,minmax(0,26px)); justify-content:start; padding:6px; gap:2cqw }
+  .icon-layout-9 .wsp-appearance-palette button:is(.wsp-color-swatch,.wsp-custom-color) { width:100%; height:auto; aspect-ratio:1 }
+}
+@container (width < 332px) {
+  .icon-layout-9 .wsp-color-section .wsp-appearance-palette { grid-template-columns:repeat(7,24px); gap:10px }
+}
+@container (max-width:465px) {
+  .ph-label:has(.ph-link)+.ph-anchor #ph-category-value { display:none }
+}
+@container (max-width:340px) {
+  .ph-label:has(.ph-link) .wsp-help,.ph-jump>svg { display:none }
+  .ph-label .ph-link { font-size:12px; padding:0 2px }
+  .emoji-layout-9 .ph-label:has(.ph-link) .wsp-help { display:inline }
+  .emoji-layout-9 .ph-label { min-width:0; flex-wrap:wrap }
+}
+@container (max-width:300px) {
+  .ph-jump #ph-category-value { display:none }
+}
+@media(max-width:760px) {
+  .ph-flow-tools { gap:6px }
+  .ph-flow-fields { grid-template-columns:minmax(0,1fr) 144px; gap:8px }
+  .ph-flow-fields .wsp-category-trigger { gap:6px; padding-inline:10px; font-size:13px }
+  .ph-flow-tools .ph-label { gap:4px }
+}
+@media(max-width:420px) {
+  .ph-flow-fields { grid-template-columns:minmax(0,1fr) 126px }
+  .ph-flow-fields .ph-glyph { display:none }
+  .ph-flow-fields .wsp-appearance-input { font-size:13px }
+}
+@media(min-width:761px) and (max-width:945px) {
+  .ph-split { grid-template-columns:174px minmax(0,1fr); gap:10px }
+  .ph-groups button { padding-inline:5px; gap:5px; font-size:12px }
+  .ph-split .ph-grid { grid-template-columns:repeat(6,minmax(0,1fr)) }
+  .ph-tools { grid-template-columns:minmax(0,1fr) 275px }
+}
+@media(max-width:760px) {
+  .wsp-appearance-body .wsp-appearance-palette { gap:8px; padding:6px }
+  .wsp-appearance-palette button:is(.wsp-color-swatch,.wsp-custom-color) { width:23px; height:23px }
+  .ph-tools,.ph-split { display:flex; flex-direction:column; gap:8px; align-items:stretch }
+  .ph-split { flex-basis:142px; min-height:142px }
+  .ph-groups { flex:none; flex-direction:row; overflow-x:auto; padding:1px 1px 5px; border:0 }
+  .ph-groups button { width:auto; height:32px; padding-inline:10px; font-size:12px }
+  .ph-groups .wsp-help { display:none }
+  .ph-split>.ph-grid { height:auto }
+  .ph-sample { grid-template-columns:repeat(6,minmax(0,1fr)) }
+  .ph-tabs [role=tab] { font-size:13px; padding-inline:4px }
+  .ph-section-title { flex-wrap:wrap; column-gap:3px }
+  .ph-section-title .ph-link { order:3 }
+}
+@media(max-width:640px) {
+  .workspace-shell>div:first-child { display:none }
+  [role=presentation]:has(>.wsp-appearance-dialog) { padding:14px 10px 62px }
+  .wsp-appearance-dialog[role=dialog] { height:min(716px,100%); gap:14px; padding-bottom:16px }
+  .wsp-appearance-content>div:first-child { padding:16px 16px 6px }
+  .wsp-appearance-content>div:last-child,.wsp-appearance-dialog[role=dialog]>div:last-child { padding-inline:16px }
+  .wsp-appearance-dialog[role=dialog]>div:last-child { gap:6px }
+  .wsp-appearance-body .wsp-mode-panel { gap:10px }
+  .wsp-appearance-body .wsp-appearance-input,.wsp-appearance-body .wsp-category-trigger { height:38px; padding-inline:10px }
+  .wsp-appearance-body .wsp-appearance-palette { gap:10px; padding:6px }
+  .wsp-appearance-palette button:is(.wsp-color-swatch,.wsp-custom-color) { width:22px; height:22px }
+  .wsp-kind-tabs .wsp-kind-choice { padding-inline:4px; justify-content:center }
+  .wsp-kind-tabs .wsp-kind-choice:last-child { flex-grow:1.35 }
+  .ph-category-menu { width:min(320px,calc(100vw - 50px)) }
+  .ph-section-title .ph-link { margin-left:auto }
+  .ph-section-title:has(.ph-link) .ph-anchor { margin-left:0 }
+  .ph-section-title:has(.ph-link) .ph-jump #ph-category-value { display:none }
+  .ph-section-title:has(.ph-link) .ph-jump { padding:0 3px }
+}
+@media(max-width:405px) {
+  .wsp-appearance-body .wsp-appearance-palette { justify-content:space-between; gap:4px }
+  .wsp-appearance-dialog[role=dialog]>div:last-child>button { font-size:12px; padding:0 8px; white-space:nowrap }
+  .wsp-appearance-dialog[role=dialog]>div:last-child>.wsp-reset-action { padding-left:2px }
+  .wsp-appearance-dialog .wsp-preview-section .wsp-field-label { font-size:12px }
+  .ph-section-title { row-gap:6px }
+  .ph-tabs [role=tab] { font-size:12px }
+}
+@media(max-height:620px) {
+  [role=presentation]:has(>.wsp-appearance-dialog) { padding-top:6px; padding-bottom:52px }
+  .wsp-appearance-dialog[role=dialog] { height:100%; padding-bottom:10px; gap:10px }
+  .wsp-appearance-content>div:first-child { padding-block:8px 0 }
+  .view-switch { bottom:7px }
+}
+@media(max-width:580px) {
+  [role=presentation]:has(>.wsp-appearance-dialog) { padding-bottom:84px }
+  .view-switch { bottom:7px }
+}

@@ -1,14 +1,20 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Button, Menu, IconChevronDownOutlineRegular, IconFolderCloseRegular, observeComposition } from '@deepseek-ai/dsh-client-ui-primitives';
-import { ICONS, ICON_IDS, PALETTE, fillAppearance } from './icons.js';
+import { ICON_IDS, PALETTE, fillAppearance } from './icons.js';
 import { storageErrorKey, validateAppearance } from './store.js';
 import { withSettingsLock } from './unread.js';
 import { useStore } from './use-store.js';
-import { EMOJI_GROUPS, normalizeSearch, searchEmoji } from './emoji-catalog.js';
+import { EMOJI_GROUPS, searchEmoji } from './emoji-catalog.js';
 import { IMAGE_ACCEPT, imageData } from './image-upload.js';
 import { ColorPicker } from './color-picker.jsx';
+import { useCatalog, IconCatalog, EmojiCatalog, SideWeights } from './prototype-icon-catalog.jsx';
 
 const DEFAULT_ICON = { kind: 'icon', icon: 'folder', color: PALETTE[0] };
+// Variant 9 adds lime, sky blue and lilac without changing the saved colors or default.
+const SPECTRUM = [
+  PALETTE[4], PALETTE[5], PALETTE[6], '#78c008', PALETTE[1], PALETTE[7],
+  '#54b4fc', PALETTE[0], PALETTE[2], '#c898f0', PALETTE[3], PALETTE[8],
+];
 const PAGE_SIZE = 120;
 const hasFiles = event => [...(event.dataTransfer?.types ?? [])].includes('Files');
 
@@ -17,7 +23,7 @@ function Artwork({ appearance }) {
   useLayoutEffect(() => { if (ref.current) fillAppearance(ref.current, appearance); }, [appearance]);
   return <span ref={ref} className="wsp-icon" aria-hidden="true" />;
 }
-function Preview({ appearance }) {
+export function Preview({ appearance }) {
   return appearance ? <Artwork appearance={appearance} />
     : <span className="wsp-icon wsp-native-folder" aria-hidden="true"><IconFolderCloseRegular size={16} /></span>;
 }
@@ -30,13 +36,13 @@ function KindGlyph({ kind }) {
   </svg>;
 }
 
-export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
+export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang, variant, controls }) {
   const list = useStore(workspaces.list);
   const workspace = list.items.find(item => item.workspaceId === target.id);
   const saved = useRef(prefs.appearance(target.id)).current;
   const initial = saved ?? DEFAULT_ICON;
   const [restoring, setRestoring] = useState(!saved);
-  const [kind, setKind] = useState(initial.kind);
+  const [kind, setKind] = useState(target.icons ? 'icon' : initial.kind);
   const [drafts, setDrafts] = useState(() => ({
     icon: DEFAULT_ICON, emoji: { kind: 'emoji', emoji: '💻' }, image: { kind: 'image', data: '' }, [initial.kind]: initial,
   }));
@@ -44,7 +50,12 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
   const [error, setError] = useState(''), [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const editor = useRef(null);
-  const [iconQuery, setIconQuery] = useState(''), [emojiQuery, setEmojiQuery] = useState('');
+  const spectrum = variant === '9';
+  const catalog = useCatalog(drafts.icon.icon, spectrum ? '8' : variant);
+  const selectedColor = spectrum ? drafts.icon.color.toLowerCase() : drafts.icon.color;
+  const [sideJump, setSideJump] = useState(null);
+  const [emojiQuery, setEmojiQuery] = useState('');
+  const pickedEmoji = useRef(initial.kind === 'emoji');
   const [emojiGroup, setEmojiGroup] = useState('all'), [emojiLimit, setEmojiLimit] = useState(PAGE_SIZE);
   const [categoryOpen, setCategoryOpen] = useState(false), categoryTrigger = useRef(null);
   const [categoryAutoFocus, setCategoryAutoFocus] = useState(false), [categoryWidth, setCategoryWidth] = useState(0);
@@ -84,6 +95,7 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
   }
   const close = () => { closeColorPicker(); closeCategory(); uploadGeneration.current++; ui.set({ target: null }); };
   function setAppearance(next) {
+    if (next.kind === 'emoji') pickedEmoji.current = true;
     setRestoring(false); setKind(next.kind); setDrafts(previous => ({ ...previous, [next.kind]: next }));
   }
   function selectKind(next) {
@@ -126,7 +138,7 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
     observer?.observe(trigger);
     window.addEventListener('resize', measure);
     return () => { active = false; observer?.disconnect(); window.removeEventListener('resize', measure); };
-  }, [kind, language, target.id, targetAvailable]);
+  }, [kind, language, target.id, targetAvailable, spectrum]);
   useEffect(() => {
     // Locale changes withdraw the old popup; only return its own keyboard focus.
     closeColorPicker(); closeCategory(categoryOpen && Boolean(document.activeElement?.closest('.wsp-emoji-category-menu')));
@@ -146,14 +158,8 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
     });
     return () => { active = false; cancelAnimationFrame(frame); };
   }, [categoryOpen, kind, language, target.id, targetAvailable]);
-  const matchingIcons = useMemo(() => {
-    const terms = normalizeSearch(iconQuery).split(' ').filter(Boolean);
-    return ICONS.filter(({ svg, ...namesAndKeywords }) => {
-      const text = normalizeSearch(Object.values(namesAndKeywords).join(' '));
-      return terms.every(term => text.includes(term));
-    });
-  }, [iconQuery]);
-  const matchingEmoji = useMemo(() => searchEmoji(emojiQuery, emojiGroup), [emojiQuery, emojiGroup]);
+  const activeGroup = spectrum ? 'all' : emojiGroup;
+  const matchingEmoji = useMemo(() => searchEmoji(emojiQuery, activeGroup), [emojiQuery, activeGroup]);
   let valid = true;
   if (!restoring) try { validateAppearance(appearance, ICON_IDS); } catch { valid = false; }
   const canSave = !loading && !saving && valid;
@@ -183,7 +189,8 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
     finally { if (generation === uploadGeneration.current) setLoading(false); }
   }
   return <Modal open title={t('changeAppearance')} closeLabel={t('close')} onClose={close}
-    className="wsp-appearance-dialog" contentClassName="wsp-appearance-content"
+    className={'wsp-appearance-dialog' + (kind === 'icon' ? ' icon-layout-' + variant : kind === 'emoji' && spectrum ? ' emoji-layout-9' : '') + (Number(variant) >= 5 ? ' ph-large' : '')}
+    contentClassName="wsp-appearance-content"
     onKeyDownCapture={event => {
       const composing = compositionObserver.current?.guards(event.nativeEvent);
       const inColorPicker = colorDialog.current?.contains(event.target);
@@ -211,6 +218,7 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
       <Button className="wsp-reset-action" variant="ghost" disabled={saving} onClick={restoreDefault}>{t('reset')}</Button>
       <Button variant="outline" onClick={close}>{t('cancel')}</Button>
       <Button variant="primary" disabled={!canSave} onClick={save}>{loading ? t('loading') : t('save')}</Button>
+      {controls(() => selectKind('icon'))}
     </>}>
     <div className="wsp-appearance-body" ref={editor} inert={saving}>
       <div className="wsp-appearance-context">
@@ -225,6 +233,8 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
             {['icon', 'emoji', 'image'].map(value => <Button key={value} className="wsp-kind-choice" size="sm" aria-pressed={kind === value} onClick={() => selectKind(value)}><KindGlyph kind={value} /><span>{t(value)}</span></Button>)}
           </div>
         </div>
+        {kind === 'icon' && catalog.sideWeights && <SideWeights {...catalog} t={t} />}
+        {kind === 'icon' && variant === '6' && <div className="wsp-kind-section ph-side-jump" ref={setSideJump} />}
       </div>
       {/* A new mode must not inherit the previous panel's scroll offset in short windows. */}
       <div key={kind} className="wsp-appearance-editor" onScrollCapture={event => {
@@ -235,26 +245,24 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
           <div className="wsp-color-section">
             <span className="wsp-field-label">{t('selectIconColor')}</span>
             <div className="wsp-appearance-palette" role="group" aria-label={t('selectIconColor')}>
-              {PALETTE.map(color => <Button key={color} className="wsp-color-swatch" title={color} aria-label={color}
-                aria-pressed={color === appearance.color} style={{ '--wsp-art-color': color }} onClick={() => setAppearance({ ...appearance, color })} />)}
+              {(spectrum ? SPECTRUM : PALETTE).map(color => <Button key={color} className="wsp-color-swatch" title={color} aria-label={color}
+                aria-pressed={color === selectedColor} style={{ '--wsp-art-color': color }} onClick={() => setAppearance({ ...appearance, color })} />)}
               <Button ref={colorTrigger} className="wsp-custom-color" aria-label={t('customColor')} title={t('customColor')} aria-haspopup="dialog" aria-expanded={colorPickerOpen}
+                aria-pressed={spectrum ? !SPECTRUM.includes(selectedColor) : undefined}
                 onClick={() => colorPickerOpen ? closeColorPicker() : openColorPicker()} />
               {colorPickerOpen && <ColorPicker anchorRef={colorTrigger} dialogRef={colorDialog} color={drafts.icon.color} t={t}
                 onChange={color => setAppearance({ ...drafts.icon, color })} onApply={() => closeColorPicker()} onCancel={() => closeColorPicker(true)} onDismiss={() => closeColorPicker()} />}
             </div>
           </div>
-          <label className="wsp-field-label" htmlFor="wsp-icon-search">{t('selectIcon')}</label>
-          <input id="wsp-icon-search" className="wsp-appearance-input" type="search" data-modal-autofocus aria-label={t('searchIcons')} placeholder={t('searchIcons')}
-            value={iconQuery} onChange={event => setIconQuery(event.target.value)} />
-          <div className="wsp-choice-grid" role="group" aria-label={t('icon')}>
-            {matchingIcons.map(icon => <Button key={icon.id} className="wsp-choice" title={t('icon.' + icon.id)} aria-label={t('icon.' + icon.id)}
-              aria-pressed={appearance.icon === icon.id} onClick={() => setAppearance({ ...appearance, icon: icon.id })}>
-              <span className="wsp-icon" style={{ color: appearance.color }} dangerouslySetInnerHTML={{ __html: icon.svg }} />
-            </Button>)}
-          </div>
-          {matchingIcons.length === 0 && <p className="wsp-help" role="status">{t('noResults')}</p>}
+          <IconCatalog {...catalog} sideJump={sideJump} appearance={appearance} restoring={restoring} t={t}
+            onSelect={icon => setAppearance({ ...appearance, icon })} />
         </div>}
-        {kind === 'emoji' && <div className="wsp-mode-panel">
+        {kind === 'emoji' && spectrum && <div className="wsp-mode-panel">
+          <EmojiCatalog matches={matchingEmoji} query={emojiQuery} setQuery={setEmojiQuery} t={t}
+            appearance={appearance} restoring={restoring} autoReveal={pickedEmoji.current}
+            onSelect={emoji => setAppearance({kind:'emoji', emoji})} />
+        </div>}
+        {kind === 'emoji' && !spectrum && <div className="wsp-mode-panel">
           <label className="wsp-field-label" htmlFor="wsp-emoji-search">{t('selectEmoji')}</label>
           <div className="wsp-search-category">
             <input id="wsp-emoji-search" className="wsp-appearance-input" type="search" data-modal-autofocus aria-label={t('searchEmoji')} placeholder={t('searchEmoji')}
@@ -289,11 +297,14 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
               if (event.dataTransfer.files.length) upload(event.dataTransfer.files); else { uploadGeneration.current++; setLoading(false); setError('imageDropFiles'); }
             }}>
             <span className="wsp-drop-title">{t('dropImage')}</span>
-            <span className="wsp-help">{t('orChooseImage')}</span>
-            <Button variant="outline" data-modal-autofocus onClick={() => uploadInput.current?.click()}>{t('upload')}</Button>
+            {spectrum ? <div className="wsp-help ph-image-hint">
+              <span>{t('imageFormats')}</span>
+              <span>{t('imageLocalCopy')}</span>
+            </div> : <span className="wsp-help">{t('orChooseImage')}</span>}
+            <Button variant="outline" data-modal-autofocus onClick={() => uploadInput.current?.click()}>{t(spectrum ? 'chooseImageFile' : 'upload')}</Button>
             <input ref={uploadInput} id="wsp-upload" className="wsp-hidden-file" tabIndex={-1} type="file" accept={IMAGE_ACCEPT} aria-label={t('upload')}
               onChange={event => { upload(event.target.files); event.target.value = ''; }} />
-            <span className="wsp-help">{t('imageHint')}</span>
+            {!spectrum && <span className="wsp-help">{t('imageHint')}</span>}
           </div>
         </div>}
         {error && <div role="alert" className="wsp-error">{t(error)}</div>}
