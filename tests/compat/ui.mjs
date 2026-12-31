@@ -74,15 +74,22 @@ async function openBackup(panel) {
   return backup;
 }
 
-async function checkSettings(page) {
+const navigation = 'Folders for workspaces and chats';
+async function checkSettings(page, version) {
   const panel = await openSettings(page);
   const backup = await openBackup(panel);
   const [download] = await Promise.all([page.waitForEvent('download'), button(panel, 'Download file').click()]);
   expect(download.suggestedFilename()).toMatch(/^tinker-backup-.*\.json$/);
   await panel.getByRole('tab', { name: 'Features' }).click();
   const features = panel.getByRole('tabpanel', { name: 'Features' });
-  const names = ['Workspace appearance', 'Profile appearance', logo, 'In the model picker', 'Beside chats', 'Flag for later'];
-  await expect(features.getByRole('switch')).toHaveCount(names.length);
+  const names = ['Workspace appearance', 'Profile appearance', logo, 'In the model picker', 'Beside chats', 'Chat flags'];
+  const nav = features.getByRole('switch', { name: navigation, exact: true });
+  const hasNavigation = version === '0.4.0-rc.1' || await nav.isVisible();
+  if (hasNavigation) {
+    await expect(nav).toBeEnabled();
+    await expect(nav).toHaveAttribute('aria-checked', 'false');
+  }
+  await expect(features.getByRole('switch')).toHaveCount(names.length + Number(hasNavigation));
   for (const name of names) {
     const control = features.getByRole('switch', { name, exact: true });
     await expect(control).toBeEnabled();
@@ -114,6 +121,7 @@ async function checkSettings(page) {
   await expect(panel.getByRole('alert')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
+  return hasNavigation;
 }
 
 const measureControl = control => control.evaluate(node => {
@@ -144,7 +152,8 @@ async function checkPluginActions(header) {
   return link.style;
 }
 
-async function checkPluginSettings(page) {
+async function checkPluginSettings(page, hasNavigation) {
+  const featureCards = hasNavigation ? 4 : 3;
   async function openPlugin() {
     await button(page, 'Plugins').click();
     await button(page.locator('[data-plugin-package="dsh-tinker"]'), 'Tinker').click();
@@ -183,8 +192,9 @@ async function checkPluginSettings(page) {
   await page.setViewportSize({ width: 1680, height: 1160 });
   await openPlugin();
   await expect(panel.getByRole('tab')).toHaveText(['Features', 'Backup']);
-  await expect(panel.getByRole('switch')).toHaveCount(6);
-  await checkLayout(3);
+  await expect(panel.getByRole('switch')).toHaveCount(hasNavigation ? 7 : 6);
+  if (hasNavigation) await expect(panel.getByRole('switch', { name: navigation, exact: true })).toHaveAttribute('aria-checked', 'false');
+  await checkLayout(featureCards);
   await test.info().attach('Tinker plugin settings', {
     body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
   });
@@ -218,7 +228,7 @@ async function checkPluginSettings(page) {
   await test.info().attach('Tinker general settings', {
     body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
   });
-  await expect(cards(general)).toHaveCount(3);
+  await expect(cards(general)).toHaveCount(featureCards);
   for (const card of await cards(general).all()) await expect(card).not.toHaveCSS('background-color', transparent);
   await toggle(general).click();
   await checkLogo(page, true);
@@ -228,7 +238,7 @@ async function checkPluginSettings(page) {
   await openPlugin();
   await expect(toggle(panel)).toHaveAttribute('aria-checked', 'true');
   await expect(button(header, 'GitHub')).not.toHaveCSS('color', darkColor);
-  await checkLayout(3);
+  await checkLayout(featureCards);
   await test.info().attach('Tinker plugin settings (light)', {
     body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
   });
@@ -448,9 +458,9 @@ export async function exercise(page, options) {
     await expect(preview(page)).toBeHidden();
     expect((await storageSnapshot(page)).count).toBe(0);
   });
-  await test.step('Check six switches, backup, cancel, restore and logo updates', () => checkSettings(page));
+  const hasNavigation = await test.step('Check feature switches, backup, cancel, restore and logo updates', () => checkSettings(page, options.version));
   if (options.version.startsWith('0.4.')) {
-    await test.step('Check GitHub and shared Tinker settings in Plugins, Components and Settings', () => checkPluginSettings(page));
+    await test.step('Check GitHub and shared Tinker settings in Plugins, Components and Settings', () => checkPluginSettings(page, hasNavigation));
   }
   for (const workspace of workspaces) {
     await test.step(`Create ${workspace.name} and save ${workspace.hex} through Appearance`,

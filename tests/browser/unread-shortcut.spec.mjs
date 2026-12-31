@@ -12,7 +12,7 @@ async function mount(page,options={}){
 }
 const stats=page=>page.evaluate(()=>window.unreadShortcutFixture.stats());
 const key=page=>page.keyboard.press('Control+Alt+u');
-const menuitem=page=>page.getByRole('menuitem',{name:/Flag for later/});
+const menuitem=page=>page.getByRole('menuitem',{name:/^Flag/});
 
 test('native dispatcher marks the current main Session once without changing draft, focus, model or mainView',async({page})=>{
   await mount(page);const before=await stats(page),composer=page.getByRole('textbox',{name:'Composer'});await composer.focus();
@@ -24,6 +24,27 @@ test('native dispatcher marks the current main Session once without changing dra
   expect((await stats(page)).sessions).toEqual(before.sessions);expect((await stats(page)).writes).toBe(1);expect((await stats(page)).events).toBe(1);
   await page.getByRole('button',{name:'Menu other'}).click();await menuitem(page).click();
   await expect.poll(async()=>(await stats(page)).unread).toEqual({main:true,other:true});expect((await stats(page)).sessions).toEqual(before.sessions);
+  await composer.focus();await key(page);
+  await expect.poll(async()=>(await stats(page)).unread).toEqual({other:true});
+  await page.getByRole('button',{name:'Menu other'}).click();await page.getByRole('menuitem',{name:/Remove flag/}).click();
+  await expect.poll(async()=>(await stats(page)).unread).toEqual({});
+});
+
+test('structured session action replaces legacy item, toggles the captured row and tracks service loss',async({page})=>{
+  await mount(page);
+  const actions=()=>page.evaluate(()=>window.unreadShortcutFixture.actions());
+  const action={target:'session',order:275,commandId:'workspace-plus.session.mark-unread',label:'Flag'};
+  await page.evaluate(()=>window.unreadShortcutFixture.provideMenus());
+  await expect.poll(actions).toEqual([action]);
+  await page.getByRole('button',{name:'Menu other'}).click();await expect(menuitem(page)).toHaveCount(0);
+  await page.evaluate(()=>window.unreadShortcutFixture.selectFlag());
+  await expect.poll(actions).toEqual([{...action,label:'Remove flag'}]);
+  expect((await stats(page)).unread).toEqual({other:true});
+  await page.evaluate(()=>window.unreadShortcutFixture.selectFlag());await expect.poll(actions).toEqual([action]);
+  await page.evaluate(()=>window.unreadShortcutFixture.guard('off'));await expect.poll(actions).toEqual([]);
+  await page.evaluate(()=>window.unreadShortcutFixture.guard('on'));await expect.poll(actions).toEqual([action]);
+  await page.evaluate(()=>window.unreadShortcutFixture.withdrawMenus());await expect.poll(actions).toEqual([]);
+  await expect(menuitem(page)).toHaveCount(1);
 });
 
 test('legacy MenuItemButton hint tracks effective override, removal, reset and conflict live',async({page})=>{

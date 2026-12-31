@@ -32,7 +32,7 @@ export function validateFlags(value) {
   return { version: 1, unread };
 }
 
-/** Browser-local reminders, independent of native completion and execution state. */
+/** Persistent local flags, independent of native session state. */
 export function createUnreadStore(storage, { locks = globalThis.navigator?.locks } = {}) {
   const store = createStore({ ...empty(), error: null, lastError: null });
   function read() {
@@ -67,15 +67,13 @@ export function createUnreadStore(storage, { locks = globalThis.navigator?.locks
       let next;
       try { next = read(); }
       catch (reason) { readFailed(reason); throw reason; }
-      const changed = operation(next.unread);
-      if (changed) {
-        next = validateFlags(next);
-        const raw = JSON.stringify(next);
-        if (new TextEncoder().encode(raw).length > MAX_FLAGS_BYTES) throw storageError('flagsLimit', 'Chat flags exceed 1 MB');
-        storage.setItem(UNREAD_STORAGE_KEY, raw);
-      }
+      operation(next.unread);
+      next = validateFlags(next);
+      const raw = JSON.stringify(next);
+      if (new TextEncoder().encode(raw).length > MAX_FLAGS_BYTES) throw storageError('flagsLimit', 'Chat flags exceed 1 MB');
+      storage.setItem(UNREAD_STORAGE_KEY, raw);
       store.set({ ...next, error: null, lastError: null });
-      if (changed) signal();
+      signal();
     });
   }
   return {
@@ -87,12 +85,13 @@ export function createUnreadStore(storage, { locks = globalThis.navigator?.locks
     isUnread(id) { return Object.hasOwn(store.getSnapshot().unread, id); },
     async markUnread(id) {
       if (!validId(id)) throw new Error('Invalid session ID');
-      return mutate(unread => { unread[id] = true; return true; });
+      return mutate(unread => { unread[id] = true; });
     },
-    acknowledge(id) {
+    async toggle(id) {
+      if (!validId(id)) throw new Error('Invalid session ID');
       return mutate(unread => {
-        if (!Object.hasOwn(unread, id)) return false;
-        delete unread[id]; return true;
+        if (Object.hasOwn(unread, id)) delete unread[id];
+        else unread[id] = true;
       });
     },
     reportError,
@@ -113,30 +112,4 @@ export function createUnreadStore(storage, { locks = globalThis.navigator?.locks
       });
     },
   };
-}
-
-/**
- * RC.2 publishes mainView reference counts synchronously in sessions.list.
- * A new positive edge also catches re-opening the current chat (1 -> 2 -> 1).
- * Merely updating a running session, rendering a slot or marking it never reads it.
- * No sessions.retain(), navigation patch, history read or provider call is needed.
- */
-export function observeSessionOpenings(sessions, reminders) {
-  function counts() {
-    return new Map(Object.entries(sessions.list.getSnapshot()?.byId ?? {})
-      .map(([id, row]) => [id, row.retainedBy?.mainView ?? 0]).filter(([, count]) => count > 0));
-  }
-  // An already-retained initial view is not proof that it opened AFTER the mark.
-  // Startup restoration before plugin activation, re-enable and HMR are baselines,
-  // not read events. Only later native retain edges can acknowledge a reminder.
-  let previous = counts();
-  function scan() {
-    const next = counts();
-    const opened = [...next].filter(([id, count]) => count > (previous.get(id) ?? 0)).map(([id]) => id);
-    previous = next;
-    for (const id of opened) void reminders.acknowledge(id).catch(reason => reminders.reportError(reason));
-  }
-  const unsubscribe = sessions.list.subscribe(scan);
-  scan();
-  return unsubscribe;
 }

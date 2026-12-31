@@ -54,19 +54,19 @@ Dans le menu de l’espace de travail, sélectionnez **Changer l’icône**. Par
 
 </details>
 
-### Marquer pour plus tard
+### Drapeaux des conversations
 
-Survolez une conversation et cliquez sur le drapeau à droite, ou choisissez **Marquer pour plus tard** dans son menu.
+Une fois l’option **Drapeaux des conversations** activée, survolez une conversation et cliquez sur le drapeau, ou choisissez **Ajouter un drapeau** dans son menu. Pour le retirer, cliquez à nouveau dessus ou choisissez **Retirer le drapeau**.
 
-Raccourci par défaut : `Ctrl+Alt+U` (application de bureau sous Windows et Linux, navigateur sous Windows). Il marque la **conversation ouverte**, pas celle que vous survolez.
+Raccourci par défaut : `Ctrl+Alt+U` (application de bureau sous Windows et Linux, navigateur sous Windows). Il permet d’ajouter ou de retirer un drapeau sur la **conversation ouverte**, pas sur celle que vous survolez.
 
 <div align="center">
 
-![Au survol du drapeau vide, l’infobulle « Flag for later » apparaît. Après un clic, un drapeau bleu s’affiche à gauche du titre de la conversation](docs/images/chat-flag.png)
+![Le bouton en forme de drapeau apparaît au survol d’une conversation. Un drapeau bleu indique que la conversation est marquée](docs/images/chat-flag.png)
 
 </div>
 
-Le drapeau bleu reste en place, même après un redémarrage, jusqu’à ce que vous rouvriez la conversation. Il ne modifie pas le statut de lecture. Les icônes d’état de DSH peuvent le masquer temporairement.
+Ouvrir ou archiver une conversation ne retire pas son drapeau. Les drapeaux restent en place après un redémarrage et ne modifient pas le statut de lecture.
 
 ### Apparence du profil
 
@@ -100,19 +100,27 @@ Masquez l’en-tête DeepSeek Harness pour gagner de la place. Le bouton **Nouve
 
 </div>
 
+### Dossiers pour les espaces de travail et les conversations
+
+Dans **Paramètres / Tinker / Fonctionnalités**, activez **Dossiers pour les espaces de travail et les conversations** pour remplacer la liste des espaces de travail. Cette option est désactivée par défaut et n’apparaît que sur les clients compatibles.
+
+Choisissez **Nouveau dossier d’espaces de travail** dans la barre latérale ou **Nouveau dossier de conversations** dans le menu d’un espace de travail. Faites glisser les éléments dans les dossiers ou utilisez leur menu. Chaque conversation reste dans son espace de travail. Pour personnaliser un dossier, choisissez **Changer l’icône**. La commande **Dissoudre** supprime uniquement le dossier. Son contenu remonte d’un niveau.
+
+Vous pouvez lancer une recherche ou passer à une liste unique sans perdre l’organisation de vos dossiers. Sur les lignes réduites, le nombre en bleu indique combien de conversations portent un drapeau. Le nombre en gris indique le total des conversations qui correspondent au filtre d’archivage.
+
 ## Activez uniquement ce dont vous avez besoin
 
 Dans **Paramètres / Tinker**, activez ou désactivez chaque fonctionnalité séparément.
 
 <div align="center">
 
-![Les six interrupteurs de l’onglet Features de Tinker. Ici, les logos sont visibles dans le sélecteur de modèle, mais pas dans la liste des conversations](docs/images/settings-features.png)
+![Dans l’onglet Features de Tinker, les logos des modèles sont activés dans le sélecteur de modèle, mais pas dans la liste des conversations](docs/images/settings-features.png)
 
 </div>
 
 ## Sauvegarder et restaurer vos paramètres
 
-Dans **Paramètres / Tinker / Sauvegarde**, enregistrez vos paramètres Tinker dans un fichier JSON. Pour les restaurer, choisissez ce fichier et vérifiez les changements avant de confirmer.
+Dans **Paramètres / Tinker / Sauvegarde**, enregistrez vos paramètres Tinker dans un fichier JSON. Pour les restaurer, choisissez ce fichier et vérifiez les changements avant de confirmer. L’organisation des dossiers et l’état de l’option **Dossiers pour les espaces de travail et les conversations** restent sur cet appareil et ne sont pas inclus dans la sauvegarde.
 
 <div align="center">
 

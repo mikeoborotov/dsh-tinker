@@ -11,7 +11,7 @@ function fixture(runtime='desktop', platform='windows') {
   const prefs=createStore({features:{unread:true},error:null}), reminderState=createStore({unread:{},error:null,lastError:null});
   const sessions=createStore({phase:'ready',byId:{main:{id:'main',blank:false,retainedBy:{mainView:1}},menu:{id:'menu',blank:false,retainedBy:{}},running:{id:'running',blank:false,running:true,retainedBy:{}}}});
   const panelInfo=createStore({activePanelId:null}), calls=[], errors=[];
-  const reminders={...reminderState,markUnread:async id=>{calls.push(id);},reportError:error=>errors.push(error.message)};
+  const reminders={...reminderState,toggle:async id=>{calls.push(id);},reportError:error=>errors.push(error.message)};
   const registry=new ShortcutRegistry(runtime,platform), config=registry.config;
   const effects=[];let childEffects=[],waiting;
   const services={shortcuts:registry,layout:{panelInfo}};
@@ -46,10 +46,10 @@ test('actual client Cordis child injection waits, withdraws, reprovides and disp
 
 test('flag shortcut follows the active language and remains searchable by local flag names',()=>{
   const f=fixture();
-  let label='稍后查看';
+  let label='添加旗标';
   const command=createUnreadShortcut(f.ctx,{...f.options,t:key=>key==='markUnread'?label:key});
-  assert.equal(command.label(),'稍后查看');
-  label='Отметить на потом';
+  assert.equal(command.label(),'添加旗标');
+  label='Поставить флажок';
   assert.equal(command.label(),label);
   for(const term of ['flag chat','флажок чата','会话旗标','标记会话','フラグを付ける','Poner bandera','Ajouter un drapeau','Fähnchen setzen','Sinalizar conversa']) {
     assert.ok(command.aliases.includes(term),term);
@@ -116,9 +116,9 @@ test('conflicting registration and absent lifecycle capability leave existing fe
   assert.equal(f.registry.definitions().length,1);f.dispose();
   assert.equal(registerUnreadShortcuts({effect:fn=>fn()},f.options).getSnapshot(),undefined);
 });
-test('durable failure is reported, retry succeeds, already-unread is mark not toggle',async()=>{
+test('durable failure is reported, retry sets the flag, next dispatch removes it',async()=>{
   const f=fixture();let fail=true,events=0;const data=new Map(),storage={getItem:key=>data.get(key)??null,setItem(key,value){if(fail)throw new Error('quota');data.set(key,value);events++;}};
   const durable=createUnreadStore(storage,{locks:{request:async(_key,run)=>run()}});f.options.reminders=durable;f.install();f.dispatch();await settle();assert.equal(durable.isUnread('main'),false);assert.equal(durable.getSnapshot().lastError,'quota');assert.equal(events,0);
   fail=false;f.dispatch();await settle();assert.equal(durable.isUnread('main'),true);assert.equal(events,1);assert.equal(JSON.parse(data.get(UNREAD_STORAGE_KEY)).unread.main,true);
-  f.dispatch();await settle();assert.equal(durable.isUnread('main'),true);assert.equal(events,2);f.dispose();
+  f.dispatch();await settle();assert.equal(durable.isUnread('main'),false);assert.equal(events,2);f.dispose();
 });

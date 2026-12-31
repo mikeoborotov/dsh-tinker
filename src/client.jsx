@@ -11,7 +11,7 @@ import { CSS } from './styles.js';
 import { dictionaries } from './locales.js';
 import { AppearanceDialog } from './appearance-dialog.jsx';
 import { useStore } from './use-store.js';
-import { createUnreadStore, flagFailure, observeSessionOpenings, UNREAD_STORAGE_KEY, UNREAD_CHANGE_EVENT, withSettingsLock } from './unread.js';
+import { createUnreadStore, flagFailure, UNREAD_STORAGE_KEY, UNREAD_CHANGE_EVENT, withSettingsLock } from './unread.js';
 import { registerSidebarFeatures, SESSION_ACTION_CSS } from './session-actions.jsx';
 import { BRANDING_CSS } from './sidebar-branding.js';
 import { createProfilePreferences, PROFILE_STORAGE_KEY } from './profile-store.js';
@@ -22,6 +22,10 @@ import { createBackupStorage } from './backup-storage.js';
 import { BackupTab } from './backup-tab.jsx';
 import { BACKUP_CSS } from './backup-styles.js';
 import { GitHubButton } from './github-button.jsx';
+import { createFolderStore, FOLDER_STORAGE_KEY } from './folders/store.js';
+import { registerNavigation } from './folders/registration.js';
+import { registerFolderIcons } from './folders/menus.jsx';
+import { makeFolderPanel, NAV_CSS } from './folders/panel.jsx';
 
 export const inject = ['slots', 'locale', 'sessions', 'workspaces', 'modelDirectories', 'remote', 'remote.session'];
 const NS = 'workspacePlus';
@@ -33,8 +37,10 @@ function SettingsFeature({ label, description, checked, onChange, disabled = fal
   </div>;
 }
 
-function Settings({ prefs, profilePrefs, reminders, backups, directories, t }) {
+function Settings({ prefs, profilePrefs, reminders, folders, availability, backups, directories, t }) {
   const state = useStore(prefs), profileState = useStore(profilePrefs), unreadState = useStore(reminders), [error, setError] = useState('');
+  const layout = useStore(folders), unavailable = useStore(availability);
+  const navigationError = layout.errorKey || unavailable;
   const [activeTab, setActiveTab] = useState('features'), tabsId = useId(), tabRefs = useRef([]);
   const tabs = ['features', 'recovery'];
   function onTabKeyDown(event, index) {
@@ -55,7 +61,7 @@ function Settings({ prefs, profilePrefs, reminders, backups, directories, t }) {
     try { await fn(); setError(''); }
     catch (e) { setError(profilePrefs.getSnapshot().error && e.code === profilePrefs.getSnapshot().error ? '' : storageErrorKey(e, fallback)); }
   }
-  const feature = key => <SettingsFeature key={key} label={t(key)} description={t(key + 'Description')} checked={state.features[key]} onChange={next => safe(() => withSettingsLock(() => prefs.toggle(key, next)))} />;
+  const feature = (key, label = key) => <SettingsFeature key={key} label={t(label)} description={t(key + 'Description')} checked={state.features[key]} onChange={next => safe(() => withSettingsLock(() => prefs.toggle(key, next)))} />;
   return <section className="wsp-panel">
     <div className="wsp-settings-heading"><h2>Tinker</h2><GitHubButton /></div>
     <div className="wsp-settings-tabs" role="tablist" aria-label={t('settingsTabsLabel')}>
@@ -75,7 +81,17 @@ function Settings({ prefs, profilePrefs, reminders, backups, directories, t }) {
         {profileState.error && <div role="alert" className="wsp-error">{t(profileState.error)} <Button size="sm" onClick={() => safe(() => profilePrefs.retry())}>{t('retry')}</Button></div>}
       </section>
       <section className="wsp-settings-group"><h3>{t('settingsModelLogos')}</h3><div className="wsp-settings-card">{feature('composer')}{feature('sessions')}</div></section>
-      <section className="wsp-settings-group"><h3>{t('settingsChats')}</h3><div className="wsp-settings-card">{feature('unread')}</div></section>
+      <section className="wsp-settings-group"><h3>{t('settingsChats')}</h3><div className="wsp-settings-card">{feature('unread', 'unreadRecoveryTitle')}</div></section>
+      {(unavailable !== 'navUnavailable' || layout.enabled || layout.error) && <section className="wsp-settings-group">
+        <h3>{t('navNavigation')}</h3>
+        <div className="wsp-settings-card">
+          <SettingsFeature label={t('navFeature')} description={t('navFeatureDescription')} checked={layout.enabled}
+            disabled={Boolean(navigationError && !layout.enabled)} onChange={next => safe(() => folders.setEnabled(next), 'navFolderWrite')} />
+        </div>
+        {navigationError && <div role="alert" className="wsp-error">{t(navigationError)}
+          {layout.error && <Button size="sm" onClick={folders.refresh}>{t('retry')}</Button>}
+        </div>}
+      </section>}
     </div>
     <div className="wsp-settings-tabpanel" role="tabpanel" id={`${tabsId}-recovery-panel`} aria-labelledby={`${tabsId}-recovery-tab`} hidden={activeTab !== 'recovery'} tabIndex={0}>
       {activeTab === 'recovery' && <BackupTab {...{ backups, directories, t, prefs, profilePrefs, reminders, state, unreadState, profileState, tabsId, safe }} onRestored={() => setError('')} />}
@@ -86,19 +102,21 @@ function Settings({ prefs, profilePrefs, reminders, backups, directories, t }) {
 export function apply(ctx) {
   const locale = ctx.locale, prefs = createPreferences(window.localStorage, ICON_IDS, withSettingsLock), ui = createStore({ target: null }), currentModels = createStore({});
   const reminders = createUnreadStore(window.localStorage), profilePrefs = createProfilePreferences(window.localStorage);
+  const folders = createFolderStore(window.localStorage);
   const backups = createBackupStorage({ storage: window.localStorage, prefs, profilePrefs, reminders, iconIds: ICON_IDS });
   const directories = { workspaces: ctx.workspaces.list, sessions: ctx.sessions.list, defaultName: () => locale.bind('workspace')('workspace.defaultName') };
   const closeProfile = () => { if (ui.getSnapshot().profileTarget) ui.set({ target: null }); };
   ctx.effect(() => locale.register(NS, dictionaries));
   const t = locale.bind(NS);
-  ctx.effect(() => { const style = document.createElement('style'); style.dataset.wspOwned = ''; style.textContent = CSS + BACKUP_CSS + SESSION_ACTION_CSS + BRANDING_CSS + PROFILE_ADAPTER_CSS; document.head.append(style); return () => style.remove(); });
+  ctx.effect(() => { const style = document.createElement('style'); style.dataset.wspOwned = ''; style.textContent = CSS + BACKUP_CSS + SESSION_ACTION_CSS + BRANDING_CSS + PROFILE_ADAPTER_CSS + NAV_CSS; document.head.append(style); return () => style.remove(); });
+  const editWorkspaceIcon = (id, anchor) => ui.set({ target: { id, anchor } });
+  let adapter;
   ctx.effect(() => {
-    const adapter = createDOMAdapter({ document, preferences: prefs, sessions: ctx.sessions, workspaces: ctx.workspaces, currentModels, onEdit: (id, anchor) => ui.set({ target: { id, anchor } }), translate: t, workspaceMenuLabels: () => nativeWorkspaceMenuLabels(locale) });
+    adapter = createDOMAdapter({ document, preferences: prefs, sessions: ctx.sessions, workspaces: ctx.workspaces, currentModels, onEdit: editWorkspaceIcon, translate: t, workspaceMenuLabels: () => nativeWorkspaceMenuLabels(locale) });
     const unsubscribe = ctx.on('connection/reset', () => adapter.reconnect());
     return () => { unsubscribe(); adapter.dispose(); };
   });
   ctx.effect(() => createWorkspacePickerAdapter({ document, preferences: prefs, workspaces: ctx.workspaces, defaultName: () => locale.bind('workspace')('workspace.defaultName') }).dispose);
-  ctx.effect(() => observeSessionOpenings(ctx.sessions, reminders));
   ctx.effect(() => {
     const adapter = createProfileAdapter({ document, preferences: profilePrefs, translate: t,
       onEdit: profileTarget => { if (profilePrefs.getSnapshot().enabled) ui.set({ target: null, profileTarget }); },
@@ -113,14 +131,20 @@ export function apply(ctx) {
       if (event.key === STORAGE_KEY || event.key === null) prefs.refresh();
       if (event.key === UNREAD_STORAGE_KEY || event.key === null) reminders.refresh();
       if (event.key === PROFILE_STORAGE_KEY || event.key === null) profilePrefs.refresh();
+      if (event.key === FOLDER_STORAGE_KEY || event.key === null) folders.refresh();
     };
     window.addEventListener('storage', onStorage);
     window.addEventListener(UNREAD_CHANGE_EVENT, reminders.onChange);
     return () => { window.removeEventListener('storage', onStorage); window.removeEventListener(UNREAD_CHANGE_EVENT, reminders.onChange); };
   });
-  registerSidebarFeatures(ctx, { prefs, reminders, namespace: NS });
+  const flagAction = registerSidebarFeatures(ctx, { prefs, reminders, namespace: NS });
+  registerFolderIcons(ctx);
+  const availability = registerNavigation(ctx, { folders, namespace: NS, flagAction,
+    makePanel: scope => makeFolderPanel(scope, { prefs, reminders, folders, currentModels, editWorkspaceIcon,
+      ensureProjection: id => adapter.ensureProjection(id) }),
+  });
   function SettingsPage({ t, view = 'page' }) {
-    return view === 'page' ? <Settings {...{ prefs, profilePrefs, reminders, backups, directories, t }} /> : null;
+    return view === 'page' ? <Settings {...{ prefs, profilePrefs, reminders, folders, availability, backups, directories, t }} /> : null;
   }
   function Overlay(props) {
     const { target, profileTarget } = useStore(ui), profileState = useStore(profilePrefs);

@@ -249,8 +249,8 @@ test('chat flags are distinct from native read status across package and UI desc
   assert.equal(manifest.description, 'Everyday usability upgrades - workspace icons, AI model logos, chat flags, profile styling, cleaner sidebar.');
   const readme = (await read('README.md')).toString();
   assert.ok(readme.includes(manifest.description));
-  assert.match(readme, /\*\*Flag for later\*\*/);
-  assert.doesNotMatch(readme, /unread reminder/i);
+  assert.match(readme, /\*\*Chat flags\*\*/);
+  assert.doesNotMatch(readme, /unread reminder|flag for later/i);
   const scripts = { ru: /\p{Script=Cyrillic}/u, zh: /\p{Script=Han}/u, ja: /[\p{Script=Hiragana}\p{Script=Katakana}]/u };
   for (const { language, locale, detail } of documents) {
     const { meta } = JSON.parse(await read(locale));

@@ -53,7 +53,7 @@ async function mount(page,{language='en',dark=true,records={},trackStorage=false
   },{dark,records,trackStorage});
   await page.addScriptTag({content:fixture.js});await page.evaluate(language=>window.settingsFixture.mount(language),language);await expect(panel(page).getByRole('heading',{name:'Tinker',exact:true})).toBeVisible();
 }
-const labels={en:['Workspace appearance','Profile appearance','Hide DeepSeek Harness logo','In the model picker','Beside chats','Flag for later'],ru:['Значки рабочих пространств','Оформление профиля','Скрыть логотип DeepSeek Harness','В меню выбора модели','В списке чатов','Отметить на потом']};
+const labels={en:['Workspace appearance','Profile appearance','Hide DeepSeek Harness logo','In the model picker','Beside chats','Chat flags'],ru:['Значки рабочих пространств','Оформление профиля','Скрыть логотип DeepSeek Harness','В меню выбора модели','В списке чатов','Флажки чатов']};
 for(const language of ['en','ru'])test(`approved A grouped settings without metadata description ${language}`,async({page},testInfo)=>{
   await mount(page,{language});await expect(panel(page).locator('.wsp-settings-description')).toHaveCount(0);for(const metadata of [enMetadata,ruMetadata])await expect(panel(page)).not.toContainText(metadata.meta.description);
   const list=panel(page).getByRole('tablist',{name:tabs[language].label,exact:true});await expect(list.getByRole('tab')).toHaveText([tabs[language].features,tabs[language].recovery]);await expect(list).toHaveClass(/\bwsp-settings-tabs\b/);
@@ -68,8 +68,8 @@ for(const language of ['en','ru'])test(`approved A grouped settings without meta
   await expect(panel(page).getByRole('switch')).toHaveCount(6);
   for(const name of labels[language])await expect(panel(page).getByRole('switch',{name,exact:true})).toHaveAttribute('aria-checked','true');
   const descriptions=await panel(page).locator('.wsp-settings-feature-description').allTextContents();expect(descriptions).toHaveLength(6);expect(descriptions.every(text=>text.length>0&&!text.endsWith('.'))).toBe(true);
-  if(language==='en')expect(descriptions).toEqual(['Adds "Appearance" option to set custom workspace icons','Adds "Appearance" option to set local profile name and picture','Keep navigation without the sidebar brand','Show logos in the selector and model list','Show the selected model logo beside each chat in left sidebar','A local flag stays across restarts until you reopen the chat. It does not change read status in DSH']);
-  else expect(descriptions.at(-1)).toBe('Флажок хранится на этом устройстве даже после перезапуска и исчезает при следующем открытии чата. Статус прочтения не меняется');
+  if(language==='en')expect(descriptions).toEqual(['Adds "Appearance" option to set custom workspace icons','Adds "Appearance" option to set local profile name and picture','Keep navigation without the sidebar brand','Show logos in the selector and model list','Show the selected model logo beside each chat in left sidebar','Flags stay on this device until you remove them. They do not change read status in DSH']);
+  else expect(descriptions.at(-1)).toBe('Флажки хранятся на этом устройстве, пока вы их не снимете. Статус прочтения не меняется');
   await expect(panel(page).getByRole('combobox')).toHaveCount(0);await expect(panel(page).getByRole('button',{name:/Import|Export|Save$/})).toHaveCount(0);
   await expect(panel(page)).not.toContainText(/prototype|demo only|6\/6|Compatible with/i);
   await panel(page).screenshot({path:testInfo.outputPath(`settings-${language}.png`)});
@@ -78,10 +78,10 @@ for(const language of ['en','ru'])test(`approved A grouped settings without meta
   const backup=tabpanel(page,'recovery',language);
   await expectBackupOnly(page,language);
   for(const text of language==='en'?[
-    'Create a backup','Save all Tinker settings in one JSON file, including workspace icons, profile appearance and chat flags.',
+    'Create a backup','Save Tinker settings, workspace icons, profile appearance and chat flags in one JSON file. Folders are not included.',
     'Restore from a backup','Review the changes first. The backup will replace your current settings only after you confirm.',
   ]:[
-    'Создать резервную копию','В файл JSON войдут все настройки Tinker, включая значки рабочих пространств, оформление профиля и флажки чатов.',
+    'Создать резервную копию','Сохраните настройки Tinker, значки рабочих пространств, оформление профиля и флажки чатов в одном файле JSON. Папки не входят в резервную копию.',
     'Восстановить из копии','Сначала вы увидите, что изменится. Настройки из файла заменят текущие только после вашего подтверждения.',
   ])await expect(backup.getByText(text,{exact:true})).toBeVisible();
   await expect(backup.locator('svg[aria-hidden=true]')).toHaveCount(2);
@@ -114,7 +114,7 @@ test('Chinese settings and flag recovery follow the active locale without resett
   const features = settings.getByRole('tabpanel', { name: '功能', exact: true });
   await expect(features.getByRole('heading', { name: '外观', exact: true })).toBeVisible();
   await expect(features.getByRole('switch', { name: /\p{Script=Han}/u })).toHaveCount(6);
-  for (const name of ['工作区图标', '本地昵称和头像', '隐藏 DeepSeek Harness 标志', '模型选择器', '会话列表', '稍后查看']) {
+  for (const name of ['工作区图标', '本地昵称和头像', '隐藏 DeepSeek Harness 标志', '模型选择器', '会话列表', '会话旗标']) {
     await expect(features.getByRole('switch', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
   }
   await expect(features.locator('.wsp-settings-feature-description')).toHaveText(Array(6).fill(/\p{Script=Han}/u));

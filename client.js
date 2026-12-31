@@ -36,8 +36,8 @@ __export(client_exports, {
   inject: () => inject
 });
 module.exports = __toCommonJS(client_exports);
-var import_react11 = __toESM(require("react"), 1);
-var import_dsh_client_ui_primitives9 = require("@deepseek-ai/dsh-client-ui-primitives");
+var import_react19 = __toESM(require("react"), 1);
+var import_dsh_client_ui_primitives13 = require("@deepseek-ai/dsh-client-ui-primitives");
 
 // package.json
 var name = "dsh-tinker";
@@ -65,11 +65,11 @@ function createStore(initial) {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
-    set(next, pending) {
+    set(next, pending2) {
       next = typeof next === "function" ? next(state) : next;
       if (next === state) return;
       state = next;
-      if (pending) pending.push(...listeners);
+      if (pending2) pending2.push(...listeners);
       else for (const fn of listeners) fn();
     }
   };
@@ -130,10 +130,10 @@ function serialize(settings) {
   return raw;
 }
 function createPreferences(storage, iconIds, scheduleMigration) {
-  const empty2 = () => validateSettings({ version: 2, appearances: {}, features: DEFAULT_FEATURES }, iconIds);
+  const empty3 = () => validateSettings({ version: 2, appearances: {}, features: DEFAULT_FEATURES }, iconIds);
   let legacyPending = false;
   function load(mode = "read") {
-    let fallback = empty2();
+    let fallback = empty3();
     try {
       const raw = storage.getItem(STORAGE_KEY);
       if (raw === null) return Object.freeze({ ...fallback, error: null });
@@ -178,12 +178,12 @@ function createPreferences(storage, iconIds, scheduleMigration) {
     void migrate();
   }
   function latest() {
-    const current = load();
-    if (state.getSnapshot().error || current.error) throw storageError("settingsRead", "Saved settings are unavailable. Retry reading them.");
-    return current;
+    const current2 = load();
+    if (state.getSnapshot().error || current2.error) throw storageError("settingsRead", "Saved settings are unavailable. Retry reading them.");
+    return current2;
   }
-  function publish(next, pending) {
-    state.set(Object.freeze({ ...next, error: null }), pending);
+  function publish(next, pending2) {
+    state.set(Object.freeze({ ...next, error: null }), pending2);
   }
   function commit(next) {
     next = validateSettings(next, iconIds);
@@ -222,7 +222,7 @@ function createPreferences(storage, iconIds, scheduleMigration) {
       state.set(load("migrate"));
     },
     resetAll() {
-      commit(empty2());
+      commit(empty3());
     }
   };
 }
@@ -5634,8 +5634,8 @@ function markSVG(selection) {
   const paths2 = mark.paths.map((p) => '<path d="' + p.d + '"' + (p.fillRule ? ' fill-rule="' + p.fillRule + '"' : "") + (p.clipRule ? ' clip-rule="' + p.clipRule + '"' : "") + (p.opacity ? ' opacity="' + p.opacity + '"' : "") + "/>").join("");
   return '<svg viewBox="' + mark.viewBox + '" fill="' + (vendor === "deepseek" ? "#4176e6" : "currentColor") + '">' + paths2 + "</svg>";
 }
-function selectionOf(snapshot, id) {
-  return snapshot?.byId?.[id]?.projectionValues?.modelSelection?.next ?? null;
+function selectionOf(snapshot2, id) {
+  return snapshot2?.byId?.[id]?.projectionValues?.modelSelection?.next ?? null;
 }
 function fillAppearance(element, appearance) {
   element.replaceChildren();
@@ -5687,10 +5687,10 @@ function nativeTarget(trigger) {
   return null;
 }
 function findComposerTarget(getScopes) {
-  for (const scope of getScopes()) {
-    const codex = scope.querySelectorAll('button.codexModelSelectTrigger[aria-haspopup="menu"][title]');
+  for (const scope2 of getScopes()) {
+    const codex = scope2.querySelectorAll('button.codexModelSelectTrigger[aria-haspopup="menu"][title]');
     if (codex.length === 1 && codex[0].querySelector(":scope > .codexModelSelectLabel")) return { trigger: codex[0], kind: "codex" };
-    const native = scope.querySelectorAll('button[aria-haspopup="menu"][aria-busy][title]:not(.codexModelSelectTrigger)');
+    const native = scope2.querySelectorAll('button[aria-haspopup="menu"][aria-busy][title]:not(.codexModelSelectTrigger)');
     if (native.length) {
       const targets = Array.from(native, nativeTarget).filter(Boolean);
       return targets.length === 1 ? targets[0] : null;
@@ -5838,9 +5838,9 @@ function createDOMAdapter({ document: doc, preferences, sessions, workspaces, cu
     el.setAttribute("aria-hidden", "true");
     return el;
   }
-  function restore(record2) {
-    record2.icon.remove();
-    if (record2.original.style.display === "none") record2.original.style.display = record2.display;
+  function restore(record3) {
+    record3.icon.remove();
+    if (record3.original.style.display === "none") record3.original.style.display = record3.display;
   }
   function ensureProjection(id) {
     const value = sessions.list.getSnapshot()?.byId?.[id];
@@ -5866,15 +5866,15 @@ function createDOMAdapter({ document: doc, preferences, sessions, workspaces, cu
   function scanWorkspace(row, state) {
     const id = row.getAttribute("data-row-key").slice("workspace:".length);
     const appearance = state.features.workspaces ? preferences.appearance(id) : void 0;
-    let record2 = restorations.get(row);
-    if (record2 && (!record2.original.isConnected || record2.original.parentElement !== row.firstElementChild)) {
-      restore(record2);
+    let record3 = restorations.get(row);
+    if (record3 && (!record3.original.isConnected || record3.original.parentElement !== row.firstElementChild)) {
+      restore(record3);
       restorations.delete(row);
-      record2 = void 0;
+      record3 = void 0;
     }
     if (!appearance) {
-      if (record2) {
-        restore(record2);
+      if (record3) {
+        restore(record3);
         restorations.delete(row);
       }
       return;
@@ -5885,16 +5885,16 @@ function createDOMAdapter({ document: doc, preferences, sessions, workspaces, cu
       return;
     }
     const signature = JSON.stringify(appearance);
-    if (!record2) {
+    if (!record3) {
       const icon = ownSpan("wsp-workspace-icon");
-      record2 = { original, display: original.style.display, icon, signature: "" };
-      restorations.set(row, record2);
+      record3 = { original, display: original.style.display, icon, signature: "" };
+      restorations.set(row, record3);
       slot.append(icon);
     }
     original.style.display = "none";
-    if (record2.signature !== signature) {
-      fillAppearance(record2.icon, appearance);
-      record2.signature = signature;
+    if (record3.signature !== signature) {
+      fillAppearance(record3.icon, appearance);
+      record3.signature = signature;
     }
     stats.workspaceRows++;
   }
@@ -5943,14 +5943,14 @@ function createDOMAdapter({ document: doc, preferences, sessions, workspaces, cu
   function scanMenu(state) {
     if (!pendingMenu && !ownedMenus.size) return;
     const labels = menuLabels();
-    for (const [menu2, record2] of ownedMenus) {
-      const parts = menu2.isConnected && record2.button.isConnected && workspaceMenuParts(menu2, labels, record2.button);
-      if (!state.features.workspaces || !parts || !knownWorkspace(record2.anchor, record2.id) || record2.anchor.getAttribute("aria-expanded") === "false") {
-        record2.wrapper.remove();
+    for (const [menu2, record3] of ownedMenus) {
+      const parts = menu2.isConnected && record3.button.isConnected && workspaceMenuParts(menu2, labels, record3.button);
+      if (!state.features.workspaces || !parts || !knownWorkspace(record3.anchor, record3.id) || record3.anchor.getAttribute("aria-expanded") === "false") {
+        record3.wrapper.remove();
         ownedMenus.delete(menu2);
       } else {
-        if (record2.button.parentElement.nextElementSibling !== parts.insertionAnchor) parts.insertionAnchor.before(record2.button.parentElement);
-        const caption = record2.button.lastElementChild;
+        if (record3.button.parentElement.nextElementSibling !== parts.insertionAnchor) parts.insertionAnchor.before(record3.button.parentElement);
+        const caption = record3.button.lastElementChild;
         if (caption.textContent !== t("appearance")) caption.textContent = t("appearance");
       }
     }
@@ -5988,8 +5988,8 @@ function createDOMAdapter({ document: doc, preferences, sessions, workspaces, cu
   function scan() {
     const state = preferences.getSnapshot();
     stats.workspaceRows = stats.sessionRows = stats.incompatibleRows = 0;
-    for (const [row, record2] of restorations) if (!row.isConnected) {
-      restore(record2);
+    for (const [row, record3] of restorations) if (!row.isConnected) {
+      restore(record3);
       restorations.delete(row);
     }
     for (const [row, icon] of sessionIcons) if (!row.isConnected) {
@@ -6043,6 +6043,7 @@ function createDOMAdapter({ document: doc, preferences, sessions, workspaces, cu
   scan();
   return {
     stats,
+    ensureProjection,
     reconnect() {
       requested.clear();
       schedule();
@@ -6056,11 +6057,11 @@ function createDOMAdapter({ document: doc, preferences, sessions, workspaces, cu
       doc.removeEventListener("click", onClick, true);
       doc.removeEventListener("keydown", onKeyDown, true);
       doc.removeEventListener("scroll", schedule, true);
-      for (const record2 of restorations.values()) restore(record2);
+      for (const record3 of restorations.values()) restore(record3);
       restorations.clear();
       for (const icon of sessionIcons.values()) icon.remove();
       sessionIcons.clear();
-      for (const record2 of ownedMenus.values()) record2.wrapper.remove();
+      for (const record3 of ownedMenus.values()) record3.wrapper.remove();
       ownedMenus.clear();
       queue.length = 0;
       pendingMenu = null;
@@ -6121,40 +6122,40 @@ function modelLabel(button, kind) {
   if (kind === "codex") return normalize(button.querySelector(".codexModelSelectOptionName")?.textContent);
   return normalize(button.getAttribute("title"));
 }
-function matchingSelection(groups, label) {
-  const matches = groups.flatMap((group) => (group.models ?? []).filter((model) => normalize(model.name) === label).map((model) => ({ provider: group.id, model: model.id })));
+function matchingSelection(groups2, label) {
+  const matches = groups2.flatMap((group) => (group.models ?? []).filter((model) => normalize(model.name) === label).map((model) => ({ provider: group.id, model: model.id })));
   if (!matches.length) return null;
   const vendors = new Set(matches.map(vendorOf));
   return vendors.size === 1 ? matches[0] : null;
 }
-function providerGroups(section, menu, kind, groups) {
+function providerGroups(section, menu, kind, groups2) {
   const headingId = section.getAttribute("aria-labelledby");
   if (kind === "codex") {
     if (section.classList.contains("codexModelSelectGroup") || section.hasAttribute("aria-labelledby")) {
       if (!menu.id.endsWith("-menu")) return [];
       const ownerId = menu.id.slice(0, -5);
-      return groups.filter((group) => headingId === `${ownerId}-${group.id}`);
+      return groups2.filter((group) => headingId === `${ownerId}-${group.id}`);
     }
     const name3 = normalize(section.getAttribute("aria-label"));
     const heading2 = section.querySelector(":scope > div.codexModelSelectGroupTitle");
     if (!name3 || normalize(heading2?.textContent) !== name3) return [];
-    return groups.filter((group) => normalize(group.name) === name3);
+    return groups2.filter((group) => normalize(group.name) === name3);
   }
   if (!section.hasAttribute("data-menu-group")) {
     const heading2 = section.firstElementChild;
     if (heading2?.tagName !== "DIV" || heading2.id !== headingId) return [];
     const ownerId = menu.id.slice(0, -5);
-    return groups.filter((group) => headingId === `${ownerId}-${group.id}`);
+    return groups2.filter((group) => headingId === `${ownerId}-${group.id}`);
   }
   const heading = section.querySelector(":scope > [data-menu-group-heading]");
   const name2 = normalize(heading?.textContent);
-  const named = groups.filter((group) => normalize(group.name) === name2 || group.id === name2);
-  return named.length ? named : groups;
+  const named2 = groups2.filter((group) => normalize(group.name) === name2 || group.id === name2);
+  return named2.length ? named2 : groups2;
 }
-function ownedMutation(record2, win) {
-  if (record2.target instanceof win.Element && record2.target.closest("[data-wsp-owned]")) return true;
-  if (record2.type !== "childList") return false;
-  const changes = [...record2.addedNodes, ...record2.removedNodes];
+function ownedMutation(record3, win) {
+  if (record3.target instanceof win.Element && record3.target.closest("[data-wsp-owned]")) return true;
+  if (record3.type !== "childList") return false;
+  const changes = [...record3.addedNodes, ...record3.removedNodes];
   return changes.length > 0 && changes.every((node) => node instanceof win.Element && node.hasAttribute("data-wsp-owned"));
 }
 function attachModelMenuIcons(marker, directory) {
@@ -6189,7 +6190,7 @@ function attachModelMenuIcons(marker, directory) {
     }
     const seen = /* @__PURE__ */ new Set();
     if (menu && menu.getAttribute("role") && !menu.hidden) {
-      const groups = directory.getSnapshot().groups ?? [];
+      const groups2 = directory.getSnapshot().groups ?? [];
       let selector = owner.kind === "codex" ? 'section.codexModelSelectGroup[role="group"]' : 'section[data-menu-group][role="group"]';
       if (owner.wrapped) {
         selector = ':scope[data-model-menu][role="group"] > div.scrollable[role="menu"] > section[data-menu-group][role="group"]';
@@ -6202,7 +6203,7 @@ function attachModelMenuIcons(marker, directory) {
       for (const section of menu.querySelectorAll(selector)) {
         if (section.hidden) continue;
         if (owner.kind === "codex" && !section.classList.contains("codexModelSelectGroup") && !section.querySelector(":scope > div.codexModelSelectGroupTitle")) continue;
-        const candidates = providerGroups(section, menu, owner.kind, groups);
+        const candidates = providerGroups(section, menu, owner.kind, groups2);
         if (owner.kind === "native" && !section.hasAttribute("data-menu-group") && !candidates.length) continue;
         const buttons = owner.kind === "codex" ? section.querySelectorAll(':scope > button.codexModelSelectOption[role="menuitemradio"]') : section.querySelectorAll(':scope > button[role="menuitemradio"][title]');
         for (const button of buttons) {
@@ -6210,28 +6211,28 @@ function attachModelMenuIcons(marker, directory) {
           const label = modelLabel(button, owner.kind);
           if (!label) continue;
           const selection = matchingSelection(candidates, label), signature = JSON.stringify(selection);
-          let record2 = icons.get(button);
-          if (!record2 || record2.icon.parentElement !== button) {
-            record2?.icon.remove();
+          let record3 = icons.get(button);
+          if (!record3 || record3.icon.parentElement !== button) {
+            record3?.icon.remove();
             const icon = doc.createElement("span");
             icon.className = "wsp-icon wsp-model-menu-icon";
             icon.setAttribute("data-wsp-owned", "");
             icon.setAttribute("aria-hidden", "true");
             button.insertBefore(icon, button.firstChild);
-            record2 = { icon, signature: void 0 };
-            icons.set(button, record2);
+            record3 = { icon, signature: void 0 };
+            icons.set(button, record3);
           }
-          if (record2.signature !== signature) {
-            record2.icon.innerHTML = markSVG(selection);
-            record2.icon.dataset.vendor = vendorName(selection);
-            record2.signature = signature;
+          if (record3.signature !== signature) {
+            record3.icon.innerHTML = markSVG(selection);
+            record3.icon.dataset.vendor = vendorName(selection);
+            record3.signature = signature;
           }
           seen.add(button);
         }
       }
     }
-    for (const [button, record2] of icons) if (!seen.has(button)) {
-      record2.icon.remove();
+    for (const [button, record3] of icons) if (!seen.has(button)) {
+      record3.icon.remove();
       icons.delete(button);
     }
   }
@@ -6248,7 +6249,7 @@ function attachModelMenuIcons(marker, directory) {
     scopeObserver.disconnect();
     menuObserver.disconnect();
     portalObserver.disconnect();
-    for (const record2 of icons.values()) record2.icon.remove();
+    for (const record3 of icons.values()) record3.icon.remove();
     icons.clear();
     observedMenu = null;
   };
@@ -6260,7 +6261,7 @@ var AMBIGUOUS = /* @__PURE__ */ Symbol("shared workspace title and path");
 var SLOT = '[data-slot="conversation.hero.workspace"]';
 function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, defaultName = () => "Default workspace" }) {
   const displayTitle = (workspace) => workspace.title === "default-workspace" ? defaultName() : workspace.title;
-  const win = doc.defaultView, records = /* @__PURE__ */ new Map(), pending = /* @__PURE__ */ new Map(), expanded = /* @__PURE__ */ new Map();
+  const win = doc.defaultView, records = /* @__PURE__ */ new Map(), pending2 = /* @__PURE__ */ new Map(), expanded = /* @__PURE__ */ new Map();
   const rowIds = /* @__PURE__ */ new WeakMap();
   let knownMenus = new Set(doc.querySelectorAll('[role="menu"]'));
   let disposed = false, frame = 0, opening = null;
@@ -6271,40 +6272,40 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
     });
   }
   function restore(target) {
-    const record2 = records.get(target);
-    if (!record2) return;
-    record2.icon.remove();
-    if (record2.original.style.display === "none") record2.original.style.display = record2.display;
+    const record3 = records.get(target);
+    if (!record3) return;
+    record3.icon.remove();
+    if (record3.original.style.display === "none") record3.original.style.display = record3.display;
     records.delete(target);
   }
   function decorate(target, original, id, menu = false) {
     const appearance = id && preferences.getSnapshot().features.workspaces && preferences.appearance(id);
-    let record2 = records.get(target);
-    if (record2 && (record2.original !== original || record2.icon.parentElement !== target)) {
+    let record3 = records.get(target);
+    if (record3 && (record3.original !== original || record3.icon.parentElement !== target)) {
       restore(target);
-      record2 = null;
+      record3 = null;
     }
     if (!appearance || !original) {
       restore(target);
       return;
     }
-    if (!record2) {
+    if (!record3) {
       const icon = doc.createElement("span");
       icon.className = "wsp-icon wsp-workspace-picker-icon" + (menu ? " wsp-workspace-picker-menu-icon" : "");
       icon.setAttribute(OWNED2, "");
       icon.setAttribute("aria-hidden", "true");
-      record2 = { original, display: original.style.display, icon, signature: "" };
-      records.set(target, record2);
+      record3 = { original, display: original.style.display, icon, signature: "" };
+      records.set(target, record3);
     }
-    if (record2.icon.nextElementSibling !== original) original.before(record2.icon);
+    if (record3.icon.nextElementSibling !== original) original.before(record3.icon);
     original.style.display = "none";
     const signature = JSON.stringify(appearance);
-    if (record2.signature !== signature) {
-      fillAppearance(record2.icon, appearance);
-      record2.signature = signature;
+    if (record3.signature !== signature) {
+      fillAppearance(record3.icon, appearance);
+      record3.signature = signature;
     }
   }
-  function owners() {
+  function owners2() {
     return [...doc.querySelectorAll(SLOT)].map((slot) => {
       const root = slot.closest("[data-conversation-content]");
       const buttons = slot.parentElement?.querySelectorAll(':scope > button[aria-haspopup="menu"][aria-expanded]');
@@ -6356,12 +6357,12 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
       group.paths.set(path, group.paths.has(path) ? AMBIGUOUS : item);
     }
     for (const [index2, button] of buttons.entries()) {
-      const [icon, label, check2] = button.children;
+      const [icon, label, check3] = button.children;
       const original = icon?.querySelector(":scope > svg");
-      if (!original || icon.tagName !== "SPAN" || label?.tagName !== "SPAN" || button.hasAttribute("aria-haspopup") || button.children.length > 3 || check2 && !check2.matches("svg")) return null;
+      if (!original || icon.tagName !== "SPAN" || label?.tagName !== "SPAN" || button.hasAttribute("aria-haspopup") || button.children.length > 3 || check3 && !check3.matches("svg")) return null;
       const item = resolveLabel(label, byTitle, popup ? null : items[index2]);
       if (popup && item === AMBIGUOUS) {
-        rows2.push({ button, id: null, selected: !!check2 });
+        rows2.push({ button, id: null, selected: !!check3 });
         continue;
       }
       const id = item?.workspaceId;
@@ -6384,9 +6385,9 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
     return found;
   }
   function scan() {
-    const snapshot = workspaces.list.getSnapshot();
-    const items = snapshot?.phase === "ready" ? snapshot.items : [], live = /* @__PURE__ */ new Set();
-    const currentOwners = owners();
+    const snapshot2 = workspaces.list.getSnapshot();
+    const items = snapshot2?.phase === "ready" ? snapshot2.items : [], live = /* @__PURE__ */ new Set();
+    const currentOwners = owners2();
     const newlyOpened = currentOwners.filter((o) => expanded.get(o.trigger) === false && o.trigger.getAttribute("aria-expanded") === "true");
     if (!opening && newlyOpened.length === 1) opening = { owner: newlyOpened[0], existing: knownMenus };
     for (const owner of currentOwners) {
@@ -6394,13 +6395,13 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
       const { root, trigger, original, label } = owner, sessionId = root.getAttribute("data-conversation-session");
       const matches = sessionId ? items.filter((w) => w.sessionIds?.includes(sessionId)) : [];
       const workspace = matches.length === 1 ? matches[0] : null;
-      const transition = pending.get(root);
-      if (transition && (workspace?.workspaceId === transition.id || sessionId !== transition.sessionId || trigger.hasAttribute("aria-labelledby"))) pending.delete(root);
-      const id = !pending.has(root) && workspace && label.textContent === displayTitle(workspace) ? workspace.workspaceId : null;
+      const transition = pending2.get(root);
+      if (transition && (workspace?.workspaceId === transition.id || sessionId !== transition.sessionId || trigger.hasAttribute("aria-labelledby"))) pending2.delete(root);
+      const id = !pending2.has(root) && workspace && label.textContent === displayTitle(workspace) ? workspace.workspaceId : null;
       decorate(trigger, original, id);
       live.add(trigger);
     }
-    for (const root of pending.keys()) if (!root.isConnected) pending.delete(root);
+    for (const root of pending2.keys()) if (!root.isConnected) pending2.delete(root);
     if (opening && (!currentOwners.some((o) => o.trigger === opening.owner.trigger) || !expanded.get(opening.owner.trigger))) opening = null;
     const rows2 = openRows(items);
     if (rows2?.every((row) => row.id)) {
@@ -6417,19 +6418,19 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
   function onClick(event) {
     const button = event.target instanceof win.Element ? event.target.closest("button") : null;
     if (!button) return;
-    const owner = owners().find((o) => o.trigger === button);
+    const owner = owners2().find((o) => o.trigger === button);
     if (owner) {
       opening = { owner, existing: new Set(doc.querySelectorAll('[role="menu"]')) };
       schedule();
       return;
     }
     if (opening && button.matches('[role="menuitem"]')) {
-      const snapshot = workspaces.list.getSnapshot();
-      const rows2 = snapshot?.phase === "ready" ? openRows(snapshot.items) : null;
+      const snapshot2 = workspaces.list.getSnapshot();
+      const rows2 = snapshot2?.phase === "ready" ? openRows(snapshot2.items) : null;
       const row = rows2?.find((r) => r.button === button);
       if (row && !row.selected && !button.disabled) {
         const { root, trigger } = opening.owner;
-        pending.set(root, { id: row.id, sessionId: root.getAttribute("data-conversation-session") });
+        pending2.set(root, { id: row.id, sessionId: root.getAttribute("data-conversation-session") });
         restore(trigger);
         opening = null;
         schedule();
@@ -6454,7 +6455,7 @@ function createWorkspacePickerAdapter({ document: doc, preferences, workspaces, 
     unsub.forEach((fn) => fn());
     doc.removeEventListener("click", onClick, true);
     for (const target of records.keys()) restore(target);
-    pending.clear();
+    pending2.clear();
     expanded.clear();
     knownMenus.clear();
     opening = null;
@@ -6766,15 +6767,677 @@ var pt_default = {
   }
 };
 
-// src/locales.js
+// src/folders/store-en.js
+var storeEn = {
+  navFolderNameInvalid: "Enter a folder name of up to 72 characters.",
+  navFolderDuplicate: "A folder with this name already exists here.",
+  navFolderConflict: "A folder with the same name already exists one level up. Rename one of them first.",
+  navFolderDestination: "Choose a different destination.",
+  navFolderChanged: "The folder layout has changed. Try again.",
+  navFolderWrite: "Could not save the folder layout.",
+  navFolderRead: "Could not read the folder layout.",
+  navFolderVersion: "Unsupported folder layout version.",
+  navFolderLocks: "Saving folders requires Web Locks in a secure browser context.",
+  navFolderDepth: "Folders can be nested up to 64 levels."
+};
+
+// src/folders/toolbar-en.js
+var toolbarEn = {
+  navSessionView: "Session view",
+  navView: "View",
+  navSort: "Sort",
+  navArchive: "Archive",
+  navOrderBy: "Order by",
+  navFilterSessions: "Filter sessions",
+  navWorkspace: "Workspace",
+  navWorkspaceTree: "Workspace Tree",
+  navFlat: "In one list",
+  navManual: "Manual",
+  navLastUpdated: "Last updated",
+  navHideArchived: "Hide archived",
+  navAllConversations: "All conversations",
+  navArchivedOnly: "Archived only",
+  navSearchSessions: "Search sessions",
+  navClearSearch: "Clear search",
+  navSearchMore: "Show more",
+  navSearchError: "Could not search messages.",
+  navFolders: "Folders",
+  navCollapseAll: "Collapse all",
+  navNewWorkspaceFolder: "New workspace folder",
+  navAddWorkspace: "Add workspace",
+  navViewError: "Could not save view settings."
+};
+
+// src/folders/dialogs-en.js
+var DIALOG_EN = {
+  navRenameWorkspaceFolder: "Rename workspace folder",
+  navRenameSessionFolder: "Rename session folder",
+  navDissolveWorkspaceFolder: "Dissolve workspace folder?",
+  navDissolveSessionFolder: "Dissolve session folder?",
+  navDissolveNote: "Only the folder {name} will be removed. Its contents will move up one level.",
+  navFolderIn: "In {name}",
+  navFolderPreview: "Preview in Folders",
+  navTopLevel: "Top level",
+  navNoFolder: "No folder",
+  navToggleFolder: "Toggle {name}",
+  navName: "Name",
+  navFolderName: "Folder name",
+  navNewFolder: "New folder",
+  navCancelNewFolder: "Cancel new folder",
+  navCreate: "Create",
+  navMove: "Move",
+  navCreateAndMove: "Create and move"
+};
+
+// src/folders/menus-en.js
+var MENU_EN = {
+  navRename: "Rename",
+  navEditIcon: "Edit icon",
+  navMoveWorkspaceFolder: "Move to workspace folder",
+  navMoveSessionFolder: "Move to session folder",
+  navNewWorkspaceFolder: "New workspace folder",
+  navNewSessionFolder: "New session folder",
+  navDissolve: "Dissolve",
+  navFolderActions: "Folder actions for {name}"
+};
+
+// src/folders/en.js
 var en = {
+  ...storeEn,
+  ...toolbarEn,
+  ...DIALOG_EN,
+  ...MENU_EN,
+  navNavigation: "Sidebar navigation",
+  navFeature: "Folders for workspaces and chats",
+  navFeatureDescription: "Replace the workspace list with Folders. The layout and this switch stay on this device and are not included in backups",
+  navUnavailable: "This version of Harness does not provide the controls Folders needs. The standard list is still available.",
+  navConflict: "Another plugin changes the workspace list. Folders is inactive.",
+  navFailed: "Harness restored the standard list. Turn Folders off and on to try again.",
+  navWorkspaceRole: "Workspace",
+  navWorkspaceFolder: "Workspace folder",
+  navSessionFolder: "Session folder",
+  navTotal: "Total sessions",
+  navWaiting: "Waiting for you",
+  navEmptyFolder: "Empty folder",
+  navNoWorkspaces: "No workspaces",
+  navNoSessions: "No sessions yet",
+  navMoveTop: "Move to top level",
+  navTopIn: "Top level in {name}",
+  navNewFailed: "Could not open a new session.",
+  navReorderFailed: "Could not reorder workspaces.",
+  navBackupHint: "Save Tinker settings, workspace icons, profile appearance and chat flags in one JSON file. Folders are not included."
+};
+
+// src/folders/zh.js
+var zh = {
+  navFolderNameInvalid: "\u8BF7\u8F93\u5165\u4E0D\u8D85\u8FC7 72 \u4E2A\u5B57\u7B26\u7684\u6587\u4EF6\u5939\u540D\u79F0\u3002",
+  navFolderDuplicate: "\u6B64\u5904\u5DF2\u6709\u540C\u540D\u6587\u4EF6\u5939\u3002",
+  navFolderConflict: "\u4E0A\u4E00\u7EA7\u5DF2\u6709\u540C\u540D\u6587\u4EF6\u5939\u3002\u8BF7\u5148\u91CD\u547D\u540D\u5176\u4E2D\u4E00\u4E2A\u6587\u4EF6\u5939\u3002",
+  navFolderDestination: "\u8BF7\u9009\u62E9\u5176\u4ED6\u76EE\u6807\u4F4D\u7F6E\u3002",
+  navFolderChanged: "\u6587\u4EF6\u5939\u5E03\u5C40\u5DF2\u66F4\u6539\uFF0C\u8BF7\u91CD\u8BD5\u3002",
+  navFolderWrite: "\u65E0\u6CD5\u4FDD\u5B58\u6587\u4EF6\u5939\u5E03\u5C40\u3002",
+  navFolderRead: "\u65E0\u6CD5\u8BFB\u53D6\u6587\u4EF6\u5939\u5E03\u5C40\u3002",
+  navFolderVersion: "\u4E0D\u652F\u6301\u6B64\u7248\u672C\u7684\u6587\u4EF6\u5939\u5E03\u5C40\u3002",
+  navFolderLocks: "\u4FDD\u5B58\u6587\u4EF6\u5939\u9700\u8981\u5728\u6D4F\u89C8\u5668\u7684\u5B89\u5168\u4E0A\u4E0B\u6587\u4E2D\u4F7F\u7528 Web Locks\u3002",
+  navFolderDepth: "\u6587\u4EF6\u5939\u6700\u591A\u53EF\u5D4C\u5957 64 \u5C42\u3002",
+  navSessionView: "\u4F1A\u8BDD\u89C6\u56FE",
+  navView: "\u89C6\u56FE",
+  navSort: "\u6392\u5E8F",
+  navArchive: "\u5F52\u6863",
+  navOrderBy: "\u6392\u5E8F\u65B9\u5F0F",
+  navFilterSessions: "\u7B5B\u9009\u4F1A\u8BDD",
+  navWorkspace: "\u5DE5\u4F5C\u533A",
+  navWorkspaceTree: "\u5DE5\u4F5C\u533A\u6811",
+  navFlat: "\u5355\u4E00\u5217\u8868",
+  navManual: "\u624B\u52A8\u6392\u5E8F",
+  navLastUpdated: "\u6700\u8FD1\u66F4\u65B0\u65F6\u95F4",
+  navHideArchived: "\u9690\u85CF\u5DF2\u5F52\u6863\u7684\u4F1A\u8BDD",
+  navAllConversations: "\u5168\u90E8\u4F1A\u8BDD",
+  navArchivedOnly: "\u4EC5\u663E\u793A\u5DF2\u5F52\u6863\u7684\u4F1A\u8BDD",
+  navSearchSessions: "\u641C\u7D22\u4F1A\u8BDD",
+  navClearSearch: "\u6E05\u7A7A\u641C\u7D22",
+  navSearchMore: "\u663E\u793A\u66F4\u591A",
+  navSearchError: "\u65E0\u6CD5\u641C\u7D22\u6D88\u606F\u3002",
+  navFolders: "\u6587\u4EF6\u5939",
+  navCollapseAll: "\u5168\u90E8\u6298\u53E0",
+  navNewWorkspaceFolder: "\u65B0\u5EFA\u5DE5\u4F5C\u533A\u6587\u4EF6\u5939",
+  navAddWorkspace: "\u6DFB\u52A0\u5DE5\u4F5C\u533A",
+  navViewError: "\u65E0\u6CD5\u4FDD\u5B58\u89C6\u56FE\u8BBE\u7F6E\u3002",
+  navRenameWorkspaceFolder: "\u91CD\u547D\u540D\u5DE5\u4F5C\u533A\u6587\u4EF6\u5939",
+  navRenameSessionFolder: "\u91CD\u547D\u540D\u4F1A\u8BDD\u6587\u4EF6\u5939",
+  navDissolveWorkspaceFolder: "\u89E3\u6563\u5DE5\u4F5C\u533A\u6587\u4EF6\u5939\uFF1F",
+  navDissolveSessionFolder: "\u89E3\u6563\u4F1A\u8BDD\u6587\u4EF6\u5939\uFF1F",
+  navDissolveNote: "\u53EA\u4F1A\u79FB\u9664\u6587\u4EF6\u5939\u201C{name}\u201D\uFF0C\u5176\u4E2D\u7684\u5185\u5BB9\u4F1A\u79FB\u5230\u4E0A\u4E00\u7EA7\u3002",
+  navFolderIn: "\u5728\u201C{name}\u201D\u4E2D",
+  navFolderPreview: "\u5728\u6587\u4EF6\u5939\u89C6\u56FE\u4E2D\u9884\u89C8",
+  navTopLevel: "\u9876\u5C42",
+  navNoFolder: "\u65E0\u6587\u4EF6\u5939",
+  navToggleFolder: "\u5C55\u5F00\u6216\u6298\u53E0\u201C{name}\u201D",
+  navName: "\u540D\u79F0",
+  navFolderName: "\u6587\u4EF6\u5939\u540D\u79F0",
+  navNewFolder: "\u65B0\u5EFA\u6587\u4EF6\u5939",
+  navCancelNewFolder: "\u53D6\u6D88\u65B0\u5EFA\u6587\u4EF6\u5939",
+  navCreate: "\u521B\u5EFA",
+  navMove: "\u79FB\u52A8",
+  navCreateAndMove: "\u521B\u5EFA\u5E76\u79FB\u52A8",
+  navRename: "\u91CD\u547D\u540D",
+  navEditIcon: "\u7F16\u8F91\u56FE\u6807",
+  navMoveWorkspaceFolder: "\u79FB\u81F3\u5DE5\u4F5C\u533A\u6587\u4EF6\u5939",
+  navMoveSessionFolder: "\u79FB\u81F3\u4F1A\u8BDD\u6587\u4EF6\u5939",
+  navNewSessionFolder: "\u65B0\u5EFA\u4F1A\u8BDD\u6587\u4EF6\u5939",
+  navDissolve: "\u89E3\u6563",
+  navFolderActions: "\u6587\u4EF6\u5939\u201C{name}\u201D\u7684\u64CD\u4F5C",
+  navNavigation: "\u4FA7\u8FB9\u680F\u5BFC\u822A",
+  navFeature: "\u5DE5\u4F5C\u533A\u548C\u4F1A\u8BDD\u6587\u4EF6\u5939",
+  navFeatureDescription: "\u7528\u6587\u4EF6\u5939\u89C6\u56FE\u66FF\u6362\u5DE5\u4F5C\u533A\u5217\u8868\u3002\u6587\u4EF6\u5939\u5E03\u5C40\u548C\u6B64\u5F00\u5173\u7684\u72B6\u6001\u4EC5\u4FDD\u5B58\u5728\u672C\u673A\uFF0C\u4E0D\u5305\u542B\u5728\u5907\u4EFD\u4E2D",
+  navUnavailable: "\u6B64\u7248\u672C\u7684 Harness \u4E0D\u652F\u6301\u6587\u4EF6\u5939\u89C6\u56FE\u6240\u9700\u7684\u64CD\u4F5C\u3002\u4F60\u4ECD\u53EF\u4F7F\u7528\u9ED8\u8BA4\u5217\u8868\u3002",
+  navConflict: "\u5176\u4ED6\u63D2\u4EF6\u5DF2\u66F4\u6539\u5DE5\u4F5C\u533A\u5217\u8868\uFF0C\u6587\u4EF6\u5939\u89C6\u56FE\u672A\u751F\u6548\u3002",
+  navFailed: "Harness \u5DF2\u6062\u590D\u9ED8\u8BA4\u5217\u8868\u3002\u8BF7\u5173\u95ED\u6587\u4EF6\u5939\u529F\u80FD\u540E\u91CD\u65B0\u5F00\u542F\u4EE5\u91CD\u8BD5\u3002",
+  navWorkspaceRole: "\u5DE5\u4F5C\u533A",
+  navWorkspaceFolder: "\u5DE5\u4F5C\u533A\u6587\u4EF6\u5939",
+  navSessionFolder: "\u4F1A\u8BDD\u6587\u4EF6\u5939",
+  navTotal: "\u4F1A\u8BDD\u603B\u6570",
+  navWaiting: "\u7B49\u5F85\u4F60\u5904\u7406",
+  navEmptyFolder: "\u7A7A\u6587\u4EF6\u5939",
+  navNoWorkspaces: "\u6682\u65E0\u5DE5\u4F5C\u533A",
+  navNoSessions: "\u6682\u65E0\u4F1A\u8BDD",
+  navMoveTop: "\u79FB\u81F3\u9876\u5C42",
+  navTopIn: "\u201C{name}\u201D\u7684\u9876\u5C42",
+  navNewFailed: "\u65E0\u6CD5\u6253\u5F00\u65B0\u4F1A\u8BDD\u3002",
+  navReorderFailed: "\u65E0\u6CD5\u8C03\u6574\u5DE5\u4F5C\u533A\u987A\u5E8F\u3002",
+  navBackupHint: "\u5C06 Tinker \u8BBE\u7F6E\u3001\u5DE5\u4F5C\u533A\u56FE\u6807\u3001\u6635\u79F0\u3001\u5934\u50CF\u548C\u4F1A\u8BDD\u65D7\u6807\u4FDD\u5B58\u5230\u540C\u4E00\u4E2A JSON \u6587\u4EF6\u4E2D\u3002\u5907\u4EFD\u4E0D\u5305\u542B\u6587\u4EF6\u5939\u3002"
+};
+
+// src/folders/ja.js
+var ja = {
+  navFolderNameInvalid: "\u30D5\u30A9\u30EB\u30C0\u30FC\u540D\u306F72\u6587\u5B57\u4EE5\u5185\u3067\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  navFolderDuplicate: "\u3053\u3053\u306B\u306F\u540C\u3058\u540D\u524D\u306E\u30D5\u30A9\u30EB\u30C0\u30FC\u304C\u3059\u3067\u306B\u3042\u308A\u307E\u3059\u3002",
+  navFolderConflict: "1\u3064\u4E0A\u306E\u968E\u5C64\u306B\u540C\u3058\u540D\u524D\u306E\u30D5\u30A9\u30EB\u30C0\u30FC\u304C\u3042\u308A\u307E\u3059\u3002\u5148\u306B\u3069\u3061\u3089\u304B\u306E\u540D\u524D\u3092\u5909\u66F4\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  navFolderDestination: "\u5225\u306E\u79FB\u52D5\u5148\u3092\u9078\u3093\u3067\u304F\u3060\u3055\u3044\u3002",
+  navFolderChanged: "\u30D5\u30A9\u30EB\u30C0\u30FC\u306E\u914D\u7F6E\u304C\u5909\u308F\u308A\u307E\u3057\u305F\u3002\u3082\u3046\u4E00\u5EA6\u304A\u8A66\u3057\u304F\u3060\u3055\u3044\u3002",
+  navFolderWrite: "\u30D5\u30A9\u30EB\u30C0\u30FC\u306E\u914D\u7F6E\u3092\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  navFolderRead: "\u30D5\u30A9\u30EB\u30C0\u30FC\u306E\u914D\u7F6E\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  navFolderVersion: "\u3053\u306E\u30D0\u30FC\u30B8\u30E7\u30F3\u306E\u30D5\u30A9\u30EB\u30C0\u30FC\u914D\u7F6E\u30C7\u30FC\u30BF\u306B\u306F\u5BFE\u5FDC\u3057\u3066\u3044\u307E\u305B\u3093\u3002",
+  navFolderLocks: "\u30D5\u30A9\u30EB\u30C0\u30FC\u306E\u4FDD\u5B58\u306B\u306F\u3001\u5B89\u5168\u306A\u30B3\u30F3\u30C6\u30AD\u30B9\u30C8\u3067Web Locks\u3092\u5229\u7528\u3067\u304D\u308B\u30D6\u30E9\u30A6\u30B6\u30FC\u304C\u5FC5\u8981\u3067\u3059\u3002",
+  navFolderDepth: "\u30D5\u30A9\u30EB\u30C0\u30FC\u306F64\u968E\u5C64\u307E\u3067\u4F5C\u6210\u3067\u304D\u307E\u3059\u3002",
+  navSessionView: "\u30BB\u30C3\u30B7\u30E7\u30F3\u306E\u8868\u793A\u5F62\u5F0F",
+  navView: "\u8868\u793A",
+  navSort: "\u4E26\u3073\u9806",
+  navArchive: "\u30A2\u30FC\u30AB\u30A4\u30D6",
+  navOrderBy: "\u4E26\u3079\u66FF\u3048\u306E\u57FA\u6E96",
+  navFilterSessions: "\u30BB\u30C3\u30B7\u30E7\u30F3\u3092\u7D5E\u308A\u8FBC\u3080",
+  navWorkspace: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u5225",
+  navWorkspaceTree: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u306E\u30C4\u30EA\u30FC\u8868\u793A",
+  navFlat: "1\u3064\u306E\u4E00\u89A7\u306B\u307E\u3068\u3081\u308B",
+  navManual: "\u624B\u52D5",
+  navLastUpdated: "\u6700\u7D42\u66F4\u65B0\u65E5\u6642",
+  navHideArchived: "\u30A2\u30FC\u30AB\u30A4\u30D6\u6E08\u307F\u3092\u975E\u8868\u793A",
+  navAllConversations: "\u3059\u3079\u3066\u306E\u30BB\u30C3\u30B7\u30E7\u30F3",
+  navArchivedOnly: "\u30A2\u30FC\u30AB\u30A4\u30D6\u6E08\u307F\u306E\u307F",
+  navSearchSessions: "\u30BB\u30C3\u30B7\u30E7\u30F3\u3092\u691C\u7D22",
+  navClearSearch: "\u691C\u7D22\u3092\u30AF\u30EA\u30A2",
+  navSearchMore: "\u3055\u3089\u306B\u8868\u793A",
+  navSearchError: "\u30E1\u30C3\u30BB\u30FC\u30B8\u3092\u691C\u7D22\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  navFolders: "\u30D5\u30A9\u30EB\u30C0\u30FC",
+  navCollapseAll: "\u3059\u3079\u3066\u6298\u308A\u305F\u305F\u3080",
+  navNewWorkspaceFolder: "\u65B0\u3057\u3044\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u7528\u30D5\u30A9\u30EB\u30C0\u30FC",
+  navAddWorkspace: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u3092\u8FFD\u52A0",
+  navViewError: "\u8868\u793A\u8A2D\u5B9A\u3092\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  navRenameWorkspaceFolder: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u7528\u30D5\u30A9\u30EB\u30C0\u30FC\u306E\u540D\u524D\u3092\u5909\u66F4",
+  navRenameSessionFolder: "\u30BB\u30C3\u30B7\u30E7\u30F3\u7528\u30D5\u30A9\u30EB\u30C0\u30FC\u306E\u540D\u524D\u3092\u5909\u66F4",
+  navDissolveWorkspaceFolder: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u7528\u30D5\u30A9\u30EB\u30C0\u30FC\u3092\u89E3\u9664\u3057\u307E\u3059\u304B\uFF1F",
+  navDissolveSessionFolder: "\u30BB\u30C3\u30B7\u30E7\u30F3\u7528\u30D5\u30A9\u30EB\u30C0\u30FC\u3092\u89E3\u9664\u3057\u307E\u3059\u304B\uFF1F",
+  navDissolveNote: "\u30D5\u30A9\u30EB\u30C0\u30FC\u300C{name}\u300D\u3060\u3051\u304C\u524A\u9664\u3055\u308C\u307E\u3059\u3002\u4E2D\u306E\u9805\u76EE\u306F1\u3064\u4E0A\u306E\u968E\u5C64\u306B\u79FB\u52D5\u3057\u307E\u3059\u3002",
+  navFolderIn: "\u300C{name}\u300D\u5185",
+  navFolderPreview: "\u30D5\u30A9\u30EB\u30C0\u30FC\u3067\u306E\u8868\u793A\u30D7\u30EC\u30D3\u30E5\u30FC",
+  navTopLevel: "\u6700\u4E0A\u4F4D",
+  navNoFolder: "\u30D5\u30A9\u30EB\u30C0\u30FC\u306A\u3057",
+  navToggleFolder: "\u300C{name}\u300D\u3092\u5C55\u958B\u307E\u305F\u306F\u6298\u308A\u305F\u305F\u3080",
+  navName: "\u540D\u524D",
+  navFolderName: "\u30D5\u30A9\u30EB\u30C0\u30FC\u540D",
+  navNewFolder: "\u65B0\u3057\u3044\u30D5\u30A9\u30EB\u30C0\u30FC",
+  navCancelNewFolder: "\u30D5\u30A9\u30EB\u30C0\u30FC\u306E\u4F5C\u6210\u3092\u30AD\u30E3\u30F3\u30BB\u30EB",
+  navCreate: "\u4F5C\u6210",
+  navMove: "\u79FB\u52D5",
+  navCreateAndMove: "\u4F5C\u6210\u3057\u3066\u79FB\u52D5",
+  navRename: "\u540D\u524D\u3092\u5909\u66F4",
+  navEditIcon: "\u30A2\u30A4\u30B3\u30F3\u3092\u7DE8\u96C6",
+  navMoveWorkspaceFolder: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u7528\u30D5\u30A9\u30EB\u30C0\u30FC\u306B\u79FB\u52D5",
+  navMoveSessionFolder: "\u30BB\u30C3\u30B7\u30E7\u30F3\u7528\u30D5\u30A9\u30EB\u30C0\u30FC\u306B\u79FB\u52D5",
+  navNewSessionFolder: "\u65B0\u3057\u3044\u30BB\u30C3\u30B7\u30E7\u30F3\u7528\u30D5\u30A9\u30EB\u30C0\u30FC",
+  navDissolve: "\u30D5\u30A9\u30EB\u30C0\u30FC\u3092\u89E3\u9664",
+  navFolderActions: "\u30D5\u30A9\u30EB\u30C0\u30FC\u300C{name}\u300D\u306E\u64CD\u4F5C",
+  navNavigation: "\u30B5\u30A4\u30C9\u30D0\u30FC\u306E\u30CA\u30D3\u30B2\u30FC\u30B7\u30E7\u30F3",
+  navFeature: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u3068\u30BB\u30C3\u30B7\u30E7\u30F3\u306E\u30D5\u30A9\u30EB\u30C0\u30FC",
+  navFeatureDescription: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u4E00\u89A7\u3092\u30D5\u30A9\u30EB\u30C0\u30FC\u8868\u793A\u306B\u5207\u308A\u66FF\u3048\u307E\u3059\u3002\u30D5\u30A9\u30EB\u30C0\u30FC\u306E\u914D\u7F6E\u3068\u3053\u306E\u30B9\u30A4\u30C3\u30C1\u306E\u8A2D\u5B9A\u306F\u3053\u306E\u7AEF\u672B\u306B\u306E\u307F\u4FDD\u5B58\u3055\u308C\u3001\u30D0\u30C3\u30AF\u30A2\u30C3\u30D7\u306B\u306F\u542B\u307E\u308C\u307E\u305B\u3093",
+  navUnavailable: "\u3053\u306E\u30D0\u30FC\u30B8\u30E7\u30F3\u306EHarness\u306B\u306F\u30D5\u30A9\u30EB\u30C0\u30FC\u8868\u793A\u306B\u5FC5\u8981\u306A\u6A5F\u80FD\u304C\u3042\u308A\u307E\u305B\u3093\u3002\u6A19\u6E96\u306E\u4E00\u89A7\u306F\u5F15\u304D\u7D9A\u304D\u4F7F\u3048\u307E\u3059\u3002",
+  navConflict: "\u5225\u306E\u30D7\u30E9\u30B0\u30A4\u30F3\u304C\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u4E00\u89A7\u3092\u5909\u66F4\u3057\u3066\u3044\u308B\u305F\u3081\u3001\u30D5\u30A9\u30EB\u30C0\u30FC\u8868\u793A\u306F\u7121\u52B9\u3067\u3059\u3002",
+  navFailed: "Harness\u304C\u6A19\u6E96\u306E\u4E00\u89A7\u306B\u623B\u3057\u307E\u3057\u305F\u3002\u3082\u3046\u4E00\u5EA6\u8A66\u3059\u306B\u306F\u3001\u30D5\u30A9\u30EB\u30C0\u30FC\u8868\u793A\u3092\u30AA\u30D5\u306B\u3057\u3066\u304B\u3089\u30AA\u30F3\u306B\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  navWorkspaceRole: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9",
+  navWorkspaceFolder: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u7528\u30D5\u30A9\u30EB\u30C0\u30FC",
+  navSessionFolder: "\u30BB\u30C3\u30B7\u30E7\u30F3\u7528\u30D5\u30A9\u30EB\u30C0\u30FC",
+  navTotal: "\u30BB\u30C3\u30B7\u30E7\u30F3\u306E\u7DCF\u6570",
+  navWaiting: "\u3042\u306A\u305F\u306E\u5FDC\u7B54\u5F85\u3061",
+  navEmptyFolder: "\u7A7A\u306E\u30D5\u30A9\u30EB\u30C0\u30FC",
+  navNoWorkspaces: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u304C\u3042\u308A\u307E\u305B\u3093",
+  navNoSessions: "\u30BB\u30C3\u30B7\u30E7\u30F3\u306F\u307E\u3060\u3042\u308A\u307E\u305B\u3093",
+  navMoveTop: "\u6700\u4E0A\u4F4D\u306B\u79FB\u52D5",
+  navTopIn: "\u300C{name}\u300D\u306E\u6700\u4E0A\u4F4D",
+  navNewFailed: "\u65B0\u3057\u3044\u30BB\u30C3\u30B7\u30E7\u30F3\u3092\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  navReorderFailed: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u306E\u4E26\u3073\u9806\u3092\u5909\u66F4\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  navBackupHint: "Tinker\u306E\u8A2D\u5B9A\u3001\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u306E\u30A2\u30A4\u30B3\u30F3\u3001\u30D7\u30ED\u30D5\u30A3\u30FC\u30EB\u306E\u8868\u793A\u8A2D\u5B9A\u3001\u30BB\u30C3\u30B7\u30E7\u30F3\u306E\u30D5\u30E9\u30B0\u30921\u3064\u306EJSON\u30D5\u30A1\u30A4\u30EB\u306B\u4FDD\u5B58\u3057\u307E\u3059\u3002\u30D5\u30A9\u30EB\u30C0\u30FC\u306F\u542B\u307E\u308C\u307E\u305B\u3093\u3002"
+};
+
+// src/folders/es.js
+var es = {
+  navFolderNameInvalid: "Escribe un nombre de carpeta de hasta 72 caracteres.",
+  navFolderDuplicate: "Ya hay una carpeta con ese nombre aqu\xED.",
+  navFolderConflict: "Ya hay una carpeta con el mismo nombre en el nivel superior. Cambia primero el nombre de una de las dos.",
+  navFolderDestination: "Elige otro destino.",
+  navFolderChanged: "La organizaci\xF3n de las carpetas ha cambiado. Vuelve a intentarlo.",
+  navFolderWrite: "No se pudo guardar la organizaci\xF3n de las carpetas.",
+  navFolderRead: "No se pudo leer la organizaci\xF3n de las carpetas.",
+  navFolderVersion: "Esta versi\xF3n del formato de las carpetas no es compatible.",
+  navFolderLocks: "Para guardar las carpetas, el navegador debe admitir Web Locks en un contexto seguro.",
+  navFolderDepth: "Puedes anidar carpetas hasta un m\xE1ximo de 64 niveles.",
+  navSessionView: "Vista de sesiones",
+  navView: "Vista",
+  navSort: "Orden",
+  navArchive: "Archivo",
+  navOrderBy: "Ordenar por",
+  navFilterSessions: "Filtrar sesiones",
+  navWorkspace: "Espacio de trabajo",
+  navWorkspaceTree: "\xC1rbol de espacios de trabajo",
+  navFlat: "En una sola lista",
+  navManual: "Manual",
+  navLastUpdated: "\xDAltima actualizaci\xF3n",
+  navHideArchived: "Ocultar archivadas",
+  navAllConversations: "Todas las conversaciones",
+  navArchivedOnly: "Solo archivadas",
+  navSearchSessions: "Buscar sesiones",
+  navClearSearch: "Borrar b\xFAsqueda",
+  navSearchMore: "Mostrar m\xE1s",
+  navSearchError: "No se pudo buscar en los mensajes.",
+  navFolders: "Carpetas",
+  navCollapseAll: "Contraer todo",
+  navNewWorkspaceFolder: "Nueva carpeta de espacios de trabajo",
+  navAddWorkspace: "Agregar espacio de trabajo",
+  navViewError: "No se pudo guardar la configuraci\xF3n de la vista.",
+  navRenameWorkspaceFolder: "Cambiar nombre de la carpeta de espacios de trabajo",
+  navRenameSessionFolder: "Cambiar nombre de la carpeta de sesiones",
+  navDissolveWorkspaceFolder: "\xBFDesagrupar la carpeta de espacios de trabajo?",
+  navDissolveSessionFolder: "\xBFDesagrupar la carpeta de sesiones?",
+  navDissolveNote: "Solo se eliminar\xE1 la carpeta \xAB{name}\xBB. Su contenido pasar\xE1 al nivel superior.",
+  navFolderIn: "En {name}",
+  navFolderPreview: "Vista previa en Carpetas",
+  navTopLevel: "Nivel principal",
+  navNoFolder: "Sin carpeta",
+  navToggleFolder: "Expandir o contraer {name}",
+  navName: "Nombre",
+  navFolderName: "Nombre de la carpeta",
+  navNewFolder: "Nueva carpeta",
+  navCancelNewFolder: "Cancelar la creaci\xF3n de la carpeta",
+  navCreate: "Crear",
+  navMove: "Mover",
+  navCreateAndMove: "Crear y mover",
+  navRename: "Cambiar nombre",
+  navEditIcon: "Cambiar icono",
+  navMoveWorkspaceFolder: "Mover a una carpeta de espacios de trabajo",
+  navMoveSessionFolder: "Mover a una carpeta de sesiones",
+  navNewSessionFolder: "Nueva carpeta de sesiones",
+  navDissolve: "Desagrupar",
+  navFolderActions: "Acciones de la carpeta \xAB{name}\xBB",
+  navNavigation: "Navegaci\xF3n en la barra lateral",
+  navFeature: "Carpetas para espacios de trabajo y chats",
+  navFeatureDescription: "Sustituye la lista de espacios de trabajo por el panel Carpetas. La organizaci\xF3n de las carpetas y el estado de este interruptor se guardan en este dispositivo y no se incluyen en las copias de seguridad",
+  navUnavailable: "Esta versi\xF3n de Harness no ofrece los controles que necesita el panel Carpetas. La lista habitual sigue disponible.",
+  navConflict: "Otro complemento modifica la lista de espacios de trabajo. El panel Carpetas est\xE1 inactivo.",
+  navFailed: "Harness ha restaurado la lista habitual. Desactiva y vuelve a activar Carpetas para intentarlo de nuevo.",
+  navWorkspaceRole: "Espacio de trabajo",
+  navWorkspaceFolder: "Carpeta de espacios de trabajo",
+  navSessionFolder: "Carpeta de sesiones",
+  navTotal: "Total de sesiones",
+  navWaiting: "En espera de tu respuesta",
+  navEmptyFolder: "Carpeta vac\xEDa",
+  navNoWorkspaces: "No hay espacios de trabajo",
+  navNoSessions: "A\xFAn no hay sesiones",
+  navMoveTop: "Mover al nivel principal",
+  navTopIn: "Nivel principal de {name}",
+  navNewFailed: "No se pudo abrir una nueva sesi\xF3n.",
+  navReorderFailed: "No se pudo cambiar el orden de los espacios de trabajo.",
+  navBackupHint: "Guarda la configuraci\xF3n de Tinker, los iconos de los espacios de trabajo, el aspecto del perfil y las banderas de los chats en un solo archivo JSON. No se incluyen las carpetas."
+};
+
+// src/folders/fr.js
+var fr = {
+  navFolderNameInvalid: "Saisissez un nom de dossier de 72 caract\xE8res maximum.",
+  navFolderDuplicate: "Un dossier de ce nom existe d\xE9j\xE0 ici.",
+  navFolderConflict: "Un dossier de ce nom existe d\xE9j\xE0 au niveau sup\xE9rieur. Renommez d\u2019abord l\u2019un des deux dossiers.",
+  navFolderDestination: "Choisissez une autre destination.",
+  navFolderChanged: "L\u2019organisation des dossiers a chang\xE9. R\xE9essayez.",
+  navFolderWrite: "Impossible d\u2019enregistrer l\u2019organisation des dossiers.",
+  navFolderRead: "Impossible de lire l\u2019organisation des dossiers.",
+  navFolderVersion: "Cette version du format des dossiers n\u2019est pas prise en charge.",
+  navFolderLocks: "Pour enregistrer les dossiers, ouvrez Harness dans un contexte s\xE9curis\xE9 avec un navigateur compatible avec Web Locks.",
+  navFolderDepth: "Vous pouvez imbriquer les dossiers sur 64 niveaux maximum.",
+  navSessionView: "Affichage des conversations",
+  navView: "Vue",
+  navSort: "Tri",
+  navArchive: "Archives",
+  navOrderBy: "Trier par",
+  navFilterSessions: "Filtrer les conversations",
+  navWorkspace: "Par espace de travail",
+  navWorkspaceTree: "Arborescence des espaces de travail",
+  navFlat: "Liste unique",
+  navManual: "Manuel",
+  navLastUpdated: "Derni\xE8re mise \xE0 jour",
+  navHideArchived: "Masquer les conversations archiv\xE9es",
+  navAllConversations: "Toutes les conversations",
+  navArchivedOnly: "Conversations archiv\xE9es uniquement",
+  navSearchSessions: "Rechercher des conversations",
+  navClearSearch: "Effacer la recherche",
+  navSearchMore: "Afficher plus",
+  navSearchError: "Impossible de rechercher dans les messages.",
+  navFolders: "Dossiers",
+  navCollapseAll: "Tout r\xE9duire",
+  navNewWorkspaceFolder: "Nouveau dossier d\u2019espaces de travail",
+  navAddWorkspace: "Ajouter un espace de travail",
+  navViewError: "Impossible d\u2019enregistrer les param\xE8tres d\u2019affichage.",
+  navRenameWorkspaceFolder: "Renommer le dossier d\u2019espaces de travail",
+  navRenameSessionFolder: "Renommer le dossier de conversations",
+  navDissolveWorkspaceFolder: "Dissoudre le dossier d\u2019espaces de travail ?",
+  navDissolveSessionFolder: "Dissoudre le dossier de conversations ?",
+  navDissolveNote: "Seul le dossier \xAB {name} \xBB sera supprim\xE9. Son contenu remontera d\u2019un niveau.",
+  navFolderIn: "Dans {name}",
+  navFolderPreview: "Aper\xE7u dans la vue Dossiers",
+  navTopLevel: "Racine",
+  navNoFolder: "Aucun dossier",
+  navToggleFolder: "D\xE9velopper ou r\xE9duire {name}",
+  navName: "Nom",
+  navFolderName: "Nom du dossier",
+  navNewFolder: "Nouveau dossier",
+  navCancelNewFolder: "Annuler la cr\xE9ation du dossier",
+  navCreate: "Cr\xE9er",
+  navMove: "D\xE9placer",
+  navCreateAndMove: "Cr\xE9er et d\xE9placer",
+  navRename: "Renommer",
+  navEditIcon: "Changer l\u2019ic\xF4ne",
+  navMoveWorkspaceFolder: "D\xE9placer vers un dossier d\u2019espaces de travail",
+  navMoveSessionFolder: "D\xE9placer vers un dossier de conversations",
+  navNewSessionFolder: "Nouveau dossier de conversations",
+  navDissolve: "Dissoudre",
+  navFolderActions: "Actions sur le dossier {name}",
+  navNavigation: "Navigation dans la barre lat\xE9rale",
+  navFeature: "Dossiers pour les espaces de travail et les conversations",
+  navFeatureDescription: "Remplace la liste des espaces de travail par la vue Dossiers. L\u2019organisation des dossiers et l\u2019\xE9tat de cet interrupteur restent sur cet appareil et ne sont pas inclus dans les sauvegardes",
+  navUnavailable: "Cette version de Harness ne propose pas les commandes n\xE9cessaires \xE0 la vue Dossiers. La liste habituelle reste disponible.",
+  navConflict: "Un autre plugin modifie la liste des espaces de travail. La vue Dossiers est inactive.",
+  navFailed: "Harness a r\xE9tabli la liste habituelle. Pour r\xE9essayer, d\xE9sactivez puis r\xE9activez la vue Dossiers.",
+  navWorkspaceRole: "Espace de travail",
+  navWorkspaceFolder: "Dossier d\u2019espaces de travail",
+  navSessionFolder: "Dossier de conversations",
+  navTotal: "Nombre total de conversations",
+  navWaiting: "En attente de votre r\xE9ponse",
+  navEmptyFolder: "Dossier vide",
+  navNoWorkspaces: "Aucun espace de travail",
+  navNoSessions: "Aucune conversation pour le moment",
+  navMoveTop: "D\xE9placer \xE0 la racine",
+  navTopIn: "Racine de {name}",
+  navNewFailed: "Impossible d\u2019ouvrir une nouvelle conversation.",
+  navReorderFailed: "Impossible de modifier l\u2019ordre des espaces de travail.",
+  navBackupHint: "Enregistrez les param\xE8tres de Tinker, les ic\xF4nes des espaces de travail, l\u2019apparence du profil et les drapeaux des conversations dans un seul fichier JSON. Les dossiers ne sont pas inclus."
+};
+
+// src/folders/de.js
+var de = {
+  navFolderNameInvalid: "Geben Sie einen Ordnernamen mit h\xF6chstens 72 Zeichen ein.",
+  navFolderDuplicate: "Hier gibt es bereits einen Ordner mit diesem Namen.",
+  navFolderConflict: "Eine Ebene h\xF6her gibt es bereits einen gleichnamigen Ordner. Benennen Sie zuerst einen der beiden Ordner um.",
+  navFolderDestination: "W\xE4hlen Sie ein anderes Ziel.",
+  navFolderChanged: "Die Ordnerstruktur hat sich ge\xE4ndert. Versuchen Sie es erneut.",
+  navFolderWrite: "Die Ordnerstruktur konnte nicht gespeichert werden.",
+  navFolderRead: "Die Ordnerstruktur konnte nicht gelesen werden.",
+  navFolderVersion: "Diese Version der Ordnerstruktur wird nicht unterst\xFCtzt.",
+  navFolderLocks: "Zum Speichern der Ordner sind Web Locks in einem sicheren Browserkontext erforderlich.",
+  navFolderDepth: "Sie k\xF6nnen Ordner bis zu 64 Ebenen tief verschachteln.",
+  navSessionView: "Sitzungsansicht",
+  navView: "Ansicht",
+  navSort: "Ordnen",
+  navArchive: "Archiv",
+  navOrderBy: "Sortieren nach",
+  navFilterSessions: "Sitzungen filtern",
+  navWorkspace: "Arbeitsbereich",
+  navWorkspaceTree: "Arbeitsbereiche als Baum",
+  navFlat: "In einer Liste",
+  navManual: "Manuell",
+  navLastUpdated: "Zuletzt aktualisiert",
+  navHideArchived: "Archivierte ausblenden",
+  navAllConversations: "Alle Unterhaltungen",
+  navArchivedOnly: "Nur archivierte",
+  navSearchSessions: "Sitzungen suchen",
+  navClearSearch: "Suche l\xF6schen",
+  navSearchMore: "Mehr anzeigen",
+  navSearchError: "Die Nachrichten konnten nicht durchsucht werden.",
+  navFolders: "Ordner",
+  navCollapseAll: "Alle zuklappen",
+  navNewWorkspaceFolder: "Neuer Ordner f\xFCr Arbeitsbereiche",
+  navAddWorkspace: "Arbeitsbereich hinzuf\xFCgen",
+  navViewError: "Die Ansichtseinstellungen konnten nicht gespeichert werden.",
+  navRenameWorkspaceFolder: "Ordner f\xFCr Arbeitsbereiche umbenennen",
+  navRenameSessionFolder: "Sitzungsordner umbenennen",
+  navDissolveWorkspaceFolder: "Ordner f\xFCr Arbeitsbereiche aufl\xF6sen?",
+  navDissolveSessionFolder: "Sitzungsordner aufl\xF6sen?",
+  navDissolveNote: "Nur der Ordner \u201E{name}\u201C wird entfernt. Sein Inhalt wird eine Ebene nach oben verschoben.",
+  navFolderIn: "In \u201E{name}\u201C",
+  navFolderPreview: "Vorschau in der Ordneransicht",
+  navTopLevel: "Oberste Ebene",
+  navNoFolder: "Kein Ordner",
+  navToggleFolder: "\u201E{name}\u201C auf- oder zuklappen",
+  navName: "Name",
+  navFolderName: "Ordnername",
+  navNewFolder: "Neuer Ordner",
+  navCancelNewFolder: "Ordnererstellung abbrechen",
+  navCreate: "Erstellen",
+  navMove: "Verschieben",
+  navCreateAndMove: "Erstellen und verschieben",
+  navRename: "Umbenennen",
+  navEditIcon: "Symbol \xE4ndern",
+  navMoveWorkspaceFolder: "In Ordner f\xFCr Arbeitsbereiche verschieben",
+  navMoveSessionFolder: "In Sitzungsordner verschieben",
+  navNewSessionFolder: "Neuer Sitzungsordner",
+  navDissolve: "Aufl\xF6sen",
+  navFolderActions: "Aktionen f\xFCr den Ordner \u201E{name}\u201C",
+  navNavigation: "Navigation in der Seitenleiste",
+  navFeature: "Ordner f\xFCr Arbeitsbereiche und Chats",
+  navFeatureDescription: "Ersetzt die Liste der Arbeitsbereiche durch die Ordneransicht. Die Ordnerstruktur und die Schalterstellung bleiben auf diesem Ger\xE4t und sind nicht in der Sicherung enthalten",
+  navUnavailable: "Diese Version von Harness bietet nicht alle Funktionen f\xFCr die Ordneransicht. Die Standardliste bleibt verf\xFCgbar.",
+  navConflict: "Ein anderes Plugin ver\xE4ndert die Liste der Arbeitsbereiche. Die Ordneransicht ist nicht aktiv.",
+  navFailed: "Harness hat die Standardliste wiederhergestellt. Schalten Sie die Ordneransicht aus und wieder ein, um es erneut zu versuchen.",
+  navWorkspaceRole: "Arbeitsbereich",
+  navWorkspaceFolder: "Ordner f\xFCr Arbeitsbereiche",
+  navSessionFolder: "Sitzungsordner",
+  navTotal: "Sitzungen insgesamt",
+  navWaiting: "Warten auf Ihre Eingabe",
+  navEmptyFolder: "Leerer Ordner",
+  navNoWorkspaces: "Keine Arbeitsbereiche",
+  navNoSessions: "Noch keine Sitzungen",
+  navMoveTop: "Auf die oberste Ebene verschieben",
+  navTopIn: "Oberste Ebene in \u201E{name}\u201C",
+  navNewFailed: "Es konnte keine neue Sitzung ge\xF6ffnet werden.",
+  navReorderFailed: "Die Reihenfolge der Arbeitsbereiche konnte nicht ge\xE4ndert werden.",
+  navBackupHint: "Speichern Sie die Tinker-Einstellungen, die Symbole der Arbeitsbereiche, die Profildarstellung und die Chatf\xE4hnchen in einer JSON-Datei. Ordner sind nicht enthalten."
+};
+
+// src/folders/ru.js
+var ru = {
+  navFolderNameInvalid: "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u043F\u0430\u043F\u043A\u0438 \u0434\u043B\u0438\u043D\u043E\u0439 \u0434\u043E 72 \u0441\u0438\u043C\u0432\u043E\u043B\u043E\u0432.",
+  navFolderDuplicate: "\u0417\u0434\u0435\u0441\u044C \u0443\u0436\u0435 \u0435\u0441\u0442\u044C \u043F\u0430\u043F\u043A\u0430 \u0441 \u0442\u0430\u043A\u0438\u043C \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435\u043C.",
+  navFolderConflict: "\u041D\u0430 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u0432\u044B\u0448\u0435 \u0443\u0436\u0435 \u0435\u0441\u0442\u044C \u043F\u0430\u043F\u043A\u0430 \u0441 \u0442\u0430\u043A\u0438\u043C \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435\u043C. \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u0443\u0439\u0442\u0435 \u043E\u0434\u043D\u0443 \u0438\u0437 \u043D\u0438\u0445.",
+  navFolderDestination: "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0434\u0440\u0443\u0433\u043E\u0435 \u043C\u0435\u0441\u0442\u043E \u0434\u043B\u044F \u043F\u0435\u0440\u0435\u043C\u0435\u0449\u0435\u043D\u0438\u044F.",
+  navFolderChanged: "\u0421\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0430 \u043F\u0430\u043F\u043E\u043A \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0430\u0441\u044C. \u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
+  navFolderWrite: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0443 \u043F\u0430\u043F\u043E\u043A.",
+  navFolderRead: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0443 \u043F\u0430\u043F\u043E\u043A.",
+  navFolderVersion: "\u042D\u0442\u0430 \u0432\u0435\u0440\u0441\u0438\u044F \u0444\u043E\u0440\u043C\u0430\u0442\u0430 \u043F\u0430\u043F\u043E\u043A \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F.",
+  navFolderLocks: "\u0414\u043B\u044F \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u043F\u0430\u043F\u043E\u043A \u043D\u0443\u0436\u0435\u043D \u0434\u043E\u0441\u0442\u0443\u043F \u043A Web Locks \u0432 \u0437\u0430\u0449\u0438\u0449\u0451\u043D\u043D\u043E\u043C \u043A\u043E\u043D\u0442\u0435\u043A\u0441\u0442\u0435 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430.",
+  navFolderDepth: "\u0414\u043E\u043F\u0443\u0441\u043A\u0430\u0435\u0442\u0441\u044F \u0434\u043E 64 \u0443\u0440\u043E\u0432\u043D\u0435\u0439 \u0432\u043B\u043E\u0436\u0435\u043D\u043D\u043E\u0441\u0442\u0438 \u043F\u0430\u043F\u043E\u043A.",
+  navSessionView: "\u0412\u0438\u0434 \u0441\u043F\u0438\u0441\u043A\u0430 \u0441\u0435\u0441\u0441\u0438\u0439",
+  navView: "\u0412\u0438\u0434",
+  navSort: "\u041F\u043E\u0440\u044F\u0434\u043E\u043A",
+  navArchive: "\u0410\u0440\u0445\u0438\u0432",
+  navOrderBy: "\u0421\u043E\u0440\u0442\u0438\u0440\u043E\u0432\u043A\u0430",
+  navFilterSessions: "\u0424\u0438\u043B\u044C\u0442\u0440 \u0441\u0435\u0441\u0441\u0438\u0439",
+  navWorkspace: "\u041F\u043E \u0440\u0430\u0431\u043E\u0447\u0438\u043C \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432\u0430\u043C",
+  navWorkspaceTree: "\u0414\u0435\u0440\u0435\u0432\u043E \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432",
+  navFlat: "\u041E\u0434\u043D\u0438\u043C \u0441\u043F\u0438\u0441\u043A\u043E\u043C",
+  navManual: "\u0412\u0440\u0443\u0447\u043D\u0443\u044E",
+  navLastUpdated: "\u041F\u043E \u0432\u0440\u0435\u043C\u0435\u043D\u0438 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F",
+  navHideArchived: "\u0421\u043A\u0440\u044B\u0442\u044C \u0430\u0440\u0445\u0438\u0432\u043D\u044B\u0435",
+  navAllConversations: "\u0412\u0441\u0435 \u0447\u0430\u0442\u044B",
+  navArchivedOnly: "\u0422\u043E\u043B\u044C\u043A\u043E \u0430\u0440\u0445\u0438\u0432\u043D\u044B\u0435",
+  navSearchSessions: "\u041F\u043E\u0438\u0441\u043A \u043F\u043E \u0441\u0435\u0441\u0441\u0438\u044F\u043C",
+  navClearSearch: "\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u043F\u043E\u0438\u0441\u043A",
+  navSearchMore: "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0435\u0449\u0451",
+  navSearchError: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u0442\u044C \u043F\u043E\u0438\u0441\u043A \u043F\u043E \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F\u043C.",
+  navFolders: "\u041F\u0430\u043F\u043A\u0438",
+  navCollapseAll: "\u0421\u0432\u0435\u0440\u043D\u0443\u0442\u044C \u0432\u0441\u0451",
+  navNewWorkspaceFolder: "\u041D\u043E\u0432\u0430\u044F \u043F\u0430\u043F\u043A\u0430 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432",
+  navAddWorkspace: "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0440\u0430\u0431\u043E\u0447\u0435\u0435 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432\u043E",
+  navViewError: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043E\u0442\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u044F.",
+  navRenameWorkspaceFolder: "\u041F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u0442\u044C \u043F\u0430\u043F\u043A\u0443 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432",
+  navRenameSessionFolder: "\u041F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u0442\u044C \u043F\u0430\u043F\u043A\u0443 \u0441\u0435\u0441\u0441\u0438\u0439",
+  navDissolveWorkspaceFolder: "\u0420\u0430\u0441\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u043F\u0430\u043F\u043A\u0443 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432?",
+  navDissolveSessionFolder: "\u0420\u0430\u0441\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u043F\u0430\u043F\u043A\u0443 \u0441\u0435\u0441\u0441\u0438\u0439?",
+  navDissolveNote: "\u0423\u0434\u0430\u043B\u0438\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u0430\u043F\u043A\u0430 \xAB{name}\xBB. \u0415\u0451 \u0441\u043E\u0434\u0435\u0440\u0436\u0438\u043C\u043E\u0435 \u043F\u0435\u0440\u0435\u043C\u0435\u0441\u0442\u0438\u0442\u0441\u044F \u043D\u0430 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u0432\u044B\u0448\u0435.",
+  navFolderIn: "\u0412 \xAB{name}\xBB",
+  navFolderPreview: "\u041F\u0440\u0435\u0434\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440 \u043D\u0430 \u043F\u0430\u043D\u0435\u043B\u0438 \xAB\u041F\u0430\u043F\u043A\u0438\xBB",
+  navTopLevel: "\u0412\u0435\u0440\u0445\u043D\u0438\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C",
+  navNoFolder: "\u0411\u0435\u0437 \u043F\u0430\u043F\u043A\u0438",
+  navToggleFolder: "\u0420\u0430\u0437\u0432\u0435\u0440\u043D\u0443\u0442\u044C \u0438\u043B\u0438 \u0441\u0432\u0435\u0440\u043D\u0443\u0442\u044C \xAB{name}\xBB",
+  navName: "\u041D\u0430\u0437\u0432\u0430\u043D\u0438\u0435",
+  navFolderName: "\u041D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u043F\u0430\u043F\u043A\u0438",
+  navNewFolder: "\u041D\u043E\u0432\u0430\u044F \u043F\u0430\u043F\u043A\u0430",
+  navCancelNewFolder: "\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0441\u043E\u0437\u0434\u0430\u043D\u0438\u0435 \u043F\u0430\u043F\u043A\u0438",
+  navCreate: "\u0421\u043E\u0437\u0434\u0430\u0442\u044C",
+  navMove: "\u041F\u0435\u0440\u0435\u043C\u0435\u0441\u0442\u0438\u0442\u044C",
+  navCreateAndMove: "\u0421\u043E\u0437\u0434\u0430\u0442\u044C \u0438 \u043F\u0435\u0440\u0435\u043C\u0435\u0441\u0442\u0438\u0442\u044C",
+  navRename: "\u041F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u0442\u044C",
+  navEditIcon: "\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0437\u043D\u0430\u0447\u043E\u043A",
+  navMoveWorkspaceFolder: "\u041F\u0435\u0440\u0435\u043C\u0435\u0441\u0442\u0438\u0442\u044C \u0432 \u043F\u0430\u043F\u043A\u0443 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432",
+  navMoveSessionFolder: "\u041F\u0435\u0440\u0435\u043C\u0435\u0441\u0442\u0438\u0442\u044C \u0432 \u043F\u0430\u043F\u043A\u0443 \u0441\u0435\u0441\u0441\u0438\u0439",
+  navNewSessionFolder: "\u041D\u043E\u0432\u0430\u044F \u043F\u0430\u043F\u043A\u0430 \u0441\u0435\u0441\u0441\u0438\u0439",
+  navDissolve: "\u0420\u0430\u0441\u043F\u0443\u0441\u0442\u0438\u0442\u044C",
+  navFolderActions: "\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u044F \u0441 \u043F\u0430\u043F\u043A\u043E\u0439 \xAB{name}\xBB",
+  navNavigation: "\u041D\u0430\u0432\u0438\u0433\u0430\u0446\u0438\u044F \u043D\u0430 \u0431\u043E\u043A\u043E\u0432\u043E\u0439 \u043F\u0430\u043D\u0435\u043B\u0438",
+  navFeature: "\u041F\u0430\u043F\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432 \u0438 \u0447\u0430\u0442\u043E\u0432",
+  navFeatureDescription: "\u0417\u0430\u043C\u0435\u043D\u0438\u0442\u044C \u0441\u043F\u0438\u0441\u043E\u043A \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432 \u043F\u0430\u043D\u0435\u043B\u044C\u044E \xAB\u041F\u0430\u043F\u043A\u0438\xBB. \u0421\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0430 \u043F\u0430\u043F\u043E\u043A \u0438 \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435 \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u0442\u0435\u043B\u044F \u0445\u0440\u0430\u043D\u044F\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435 \u0438 \u043D\u0435 \u0432\u0445\u043E\u0434\u044F\u0442 \u0432 \u0440\u0435\u0437\u0435\u0440\u0432\u043D\u0443\u044E \u043A\u043E\u043F\u0438\u044E",
+  navUnavailable: "\u042D\u0442\u0430 \u0432\u0435\u0440\u0441\u0438\u044F Harness \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442 \u0432\u0441\u0435 \u043D\u0443\u0436\u043D\u044B\u0435 \u0434\u043B\u044F \u043F\u0430\u043F\u043E\u043A \u043A\u043E\u043C\u0430\u043D\u0434\u044B. \u0421\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u044B\u0439 \u0441\u043F\u0438\u0441\u043E\u043A \u043F\u043E-\u043F\u0440\u0435\u0436\u043D\u0435\u043C\u0443 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D.",
+  navConflict: "\u0414\u0440\u0443\u0433\u043E\u0439 \u043F\u043B\u0430\u0433\u0438\u043D \u043C\u0435\u043D\u044F\u0435\u0442 \u0441\u043F\u0438\u0441\u043E\u043A \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432. \u041F\u0430\u043D\u0435\u043B\u044C \xAB\u041F\u0430\u043F\u043A\u0438\xBB \u043D\u0435\u0430\u043A\u0442\u0438\u0432\u043D\u0430.",
+  navFailed: "Harness \u0432\u0435\u0440\u043D\u0443\u043B \u0441\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u044B\u0439 \u0441\u043F\u0438\u0441\u043E\u043A. \u0427\u0442\u043E\u0431\u044B \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C \u043F\u043E\u043F\u044B\u0442\u043A\u0443, \u0432\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0438 \u0441\u043D\u043E\u0432\u0430 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u043F\u0430\u043F\u043A\u0438.",
+  navWorkspaceRole: "\u0420\u0430\u0431\u043E\u0447\u0435\u0435 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432\u043E",
+  navWorkspaceFolder: "\u041F\u0430\u043F\u043A\u0430 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432",
+  navSessionFolder: "\u041F\u0430\u043F\u043A\u0430 \u0441\u0435\u0441\u0441\u0438\u0439",
+  navTotal: "\u0412\u0441\u0435\u0433\u043E \u0441\u0435\u0441\u0441\u0438\u0439",
+  navWaiting: "\u0416\u0434\u0443\u0442 \u0432\u0430\u0448\u0435\u0433\u043E \u043E\u0442\u0432\u0435\u0442\u0430",
+  navEmptyFolder: "\u041F\u0443\u0441\u0442\u0430\u044F \u043F\u0430\u043F\u043A\u0430",
+  navNoWorkspaces: "\u041D\u0435\u0442 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432",
+  navNoSessions: "\u041F\u043E\u043A\u0430 \u043D\u0435\u0442 \u0441\u0435\u0441\u0441\u0438\u0439",
+  navMoveTop: "\u041F\u0435\u0440\u0435\u043C\u0435\u0441\u0442\u0438\u0442\u044C \u043D\u0430 \u0432\u0435\u0440\u0445\u043D\u0438\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C",
+  navTopIn: "\u0412\u0435\u0440\u0445\u043D\u0438\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u0432 \xAB{name}\xBB",
+  navNewFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u043D\u043E\u0432\u0443\u044E \u0441\u0435\u0441\u0441\u0438\u044E.",
+  navReorderFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u043F\u043E\u0440\u044F\u0434\u043E\u043A \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432.",
+  navBackupHint: "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker, \u0437\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432, \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0438 \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432 \u0432 \u043E\u0434\u043D\u043E\u043C \u0444\u0430\u0439\u043B\u0435 JSON. \u041F\u0430\u043F\u043A\u0438 \u043D\u0435 \u0432\u0445\u043E\u0434\u044F\u0442 \u0432 \u0440\u0435\u0437\u0435\u0440\u0432\u043D\u0443\u044E \u043A\u043E\u043F\u0438\u044E."
+};
+
+// src/folders/pt.js
+var pt = {
+  navFolderNameInvalid: "Digite um nome de at\xE9 72 caracteres para a pasta.",
+  navFolderDuplicate: "J\xE1 existe uma pasta com esse nome aqui.",
+  navFolderConflict: "J\xE1 existe uma pasta com o mesmo nome no n\xEDvel acima. Renomeie uma delas primeiro.",
+  navFolderDestination: "Escolha outro destino.",
+  navFolderChanged: "A organiza\xE7\xE3o das pastas mudou. Tente novamente.",
+  navFolderWrite: "N\xE3o foi poss\xEDvel salvar a organiza\xE7\xE3o das pastas.",
+  navFolderRead: "N\xE3o foi poss\xEDvel ler a organiza\xE7\xE3o das pastas.",
+  navFolderVersion: "Esta vers\xE3o da estrutura de pastas n\xE3o \xE9 compat\xEDvel.",
+  navFolderLocks: "Para salvar as pastas, o navegador precisa oferecer suporte a Web Locks em um contexto seguro.",
+  navFolderDepth: "Voc\xEA pode criar at\xE9 64 n\xEDveis de pastas.",
+  navSessionView: "Exibi\xE7\xE3o das sess\xF5es",
+  navView: "Exibir",
+  navSort: "Ordem",
+  navArchive: "Arquivo",
+  navOrderBy: "Ordenar por",
+  navFilterSessions: "Filtrar sess\xF5es",
+  navWorkspace: "Espa\xE7o de trabalho",
+  navWorkspaceTree: "\xC1rvore de espa\xE7os de trabalho",
+  navFlat: "Lista \xFAnica",
+  navManual: "Manual",
+  navLastUpdated: "\xDAltima atualiza\xE7\xE3o",
+  navHideArchived: "Ocultar arquivadas",
+  navAllConversations: "Todas as conversas",
+  navArchivedOnly: "Somente arquivadas",
+  navSearchSessions: "Pesquisar sess\xF5es",
+  navClearSearch: "Limpar pesquisa",
+  navSearchMore: "Mostrar mais",
+  navSearchError: "N\xE3o foi poss\xEDvel pesquisar as mensagens.",
+  navFolders: "Pastas",
+  navCollapseAll: "Recolher tudo",
+  navNewWorkspaceFolder: "Nova pasta de espa\xE7os de trabalho",
+  navAddWorkspace: "Adicionar espa\xE7o de trabalho",
+  navViewError: "N\xE3o foi poss\xEDvel salvar as configura\xE7\xF5es de exibi\xE7\xE3o.",
+  navRenameWorkspaceFolder: "Renomear pasta de espa\xE7os de trabalho",
+  navRenameSessionFolder: "Renomear pasta de sess\xF5es",
+  navDissolveWorkspaceFolder: "Desagrupar a pasta de espa\xE7os de trabalho?",
+  navDissolveSessionFolder: "Desagrupar a pasta de sess\xF5es?",
+  navDissolveNote: "Apenas a pasta {name} ser\xE1 removida. O conte\xFAdo passar\xE1 para o n\xEDvel acima.",
+  navFolderIn: "Em {name}",
+  navFolderPreview: "Pr\xE9via em Pastas",
+  navTopLevel: "N\xEDvel superior",
+  navNoFolder: "Sem pasta",
+  navToggleFolder: "Expandir ou recolher {name}",
+  navName: "Nome",
+  navFolderName: "Nome da pasta",
+  navNewFolder: "Nova pasta",
+  navCancelNewFolder: "Cancelar cria\xE7\xE3o da pasta",
+  navCreate: "Criar",
+  navMove: "Mover",
+  navCreateAndMove: "Criar e mover",
+  navRename: "Renomear",
+  navEditIcon: "Editar \xEDcone",
+  navMoveWorkspaceFolder: "Mover para uma pasta de espa\xE7os de trabalho",
+  navMoveSessionFolder: "Mover para uma pasta de sess\xF5es",
+  navNewSessionFolder: "Nova pasta de sess\xF5es",
+  navDissolve: "Desagrupar",
+  navFolderActions: "A\xE7\xF5es da pasta {name}",
+  navNavigation: "Navega\xE7\xE3o na barra lateral",
+  navFeature: "Pastas para espa\xE7os de trabalho e conversas",
+  navFeatureDescription: "Substitui a lista de espa\xE7os de trabalho pelo painel Pastas. A organiza\xE7\xE3o das pastas e o estado desta op\xE7\xE3o ficam neste dispositivo e n\xE3o s\xE3o inclu\xEDdos nos backups",
+  navUnavailable: "Esta vers\xE3o do Harness n\xE3o oferece os controles necess\xE1rios para usar o painel Pastas. A lista padr\xE3o continua dispon\xEDvel.",
+  navConflict: "Outro plug-in modifica a lista de espa\xE7os de trabalho. O painel Pastas est\xE1 inativo.",
+  navFailed: "O Harness restaurou a lista padr\xE3o. Desative e reative o painel Pastas para tentar novamente.",
+  navWorkspaceRole: "Espa\xE7o de trabalho",
+  navWorkspaceFolder: "Pasta de espa\xE7os de trabalho",
+  navSessionFolder: "Pasta de sess\xF5es",
+  navTotal: "Total de sess\xF5es",
+  navWaiting: "Aguardando voc\xEA",
+  navEmptyFolder: "Pasta vazia",
+  navNoWorkspaces: "Nenhum espa\xE7o de trabalho",
+  navNoSessions: "Ainda n\xE3o h\xE1 sess\xF5es",
+  navMoveTop: "Mover para o n\xEDvel superior",
+  navTopIn: "N\xEDvel superior de {name}",
+  navNewFailed: "N\xE3o foi poss\xEDvel abrir uma nova sess\xE3o.",
+  navReorderFailed: "N\xE3o foi poss\xEDvel reordenar os espa\xE7os de trabalho.",
+  navBackupHint: "Salve as configura\xE7\xF5es do Tinker, os \xEDcones dos espa\xE7os de trabalho, a apar\xEAncia do perfil e as bandeiras das conversas em um \xFAnico arquivo JSON. As pastas n\xE3o s\xE3o inclu\xEDdas."
+};
+
+// src/locales.js
+var en2 = {
   language: "en",
   settingsDescription: en_default.meta.description,
   featuresTab: "Features",
   recoveryTab: "Backup",
   settingsTabsLabel: "Tinker settings",
   backupCreate: "Create a backup",
-  backupCreateHint: "Save all Tinker settings in one JSON file, including workspace icons, profile appearance and chat flags.",
+  ...en,
+  backupCreateHint: en.navBackupHint,
   backupDownload: "Download file",
   backupOpen: "Restore from a backup",
   backupOpenHint: "Review the changes first. The backup will replace your current settings only after you confirm.",
@@ -6917,9 +7580,10 @@ var en = {
   sessions: "Beside chats",
   sessionsDescription: "Show the selected model logo beside each chat in left sidebar",
   unread: "Flag for later",
-  unreadDescription: "A local flag stays across restarts until you reopen the chat. It does not change read status in DSH",
-  markUnread: "Flag for later",
-  unreadLabel: "Flagged for later",
+  unreadDescription: "Flags stay on this device until you remove them. They do not change read status in DSH",
+  markUnread: "Flag",
+  removeFlag: "Remove flag",
+  unreadLabel: "Flagged",
   unreadFailed: "Could not save the flag.",
   unreadRecoveryTitle: "Chat flags",
   unreadRecovery: "Chat flags could not be read.",
@@ -6966,14 +7630,15 @@ var en = {
   migrationConflict: "The saved settings differ from the copy kept before the upgrade. Your original settings are unchanged.",
   migrationFull: "Not enough space to upgrade saved workspace icons. Free up space and try again."
 };
-var ru = {
+var ru2 = {
   language: "ru",
   settingsDescription: ru_default.meta.description,
   featuresTab: "\u0424\u0443\u043D\u043A\u0446\u0438\u0438",
   recoveryTab: "\u0420\u0435\u0437\u0435\u0440\u0432\u043D\u0430\u044F \u043A\u043E\u043F\u0438\u044F",
   settingsTabsLabel: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker",
   backupCreate: "\u0421\u043E\u0437\u0434\u0430\u0442\u044C \u0440\u0435\u0437\u0435\u0440\u0432\u043D\u0443\u044E \u043A\u043E\u043F\u0438\u044E",
-  backupCreateHint: "\u0412 \u0444\u0430\u0439\u043B JSON \u0432\u043E\u0439\u0434\u0443\u0442 \u0432\u0441\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker, \u0432\u043A\u043B\u044E\u0447\u0430\u044F \u0437\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432, \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0438 \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432.",
+  ...ru,
+  backupCreateHint: ru.navBackupHint,
   backupDownload: "\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u0444\u0430\u0439\u043B",
   backupOpen: "\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0438\u0437 \u043A\u043E\u043F\u0438\u0438",
   backupOpenHint: "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B \u0443\u0432\u0438\u0434\u0438\u0442\u0435, \u0447\u0442\u043E \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u0441\u044F. \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0438\u0437 \u0444\u0430\u0439\u043B\u0430 \u0437\u0430\u043C\u0435\u043D\u044F\u0442 \u0442\u0435\u043A\u0443\u0449\u0438\u0435 \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u0441\u043B\u0435 \u0432\u0430\u0448\u0435\u0433\u043E \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F.",
@@ -7116,9 +7781,10 @@ var ru = {
   sessions: "\u0412 \u0441\u043F\u0438\u0441\u043A\u0435 \u0447\u0430\u0442\u043E\u0432",
   sessionsDescription: "\u041F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0442\u044C \u043B\u043E\u0433\u043E\u0442\u0438\u043F \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0439 \u043C\u043E\u0434\u0435\u043B\u0438 \u0440\u044F\u0434\u043E\u043C \u0441 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435\u043C \u0447\u0430\u0442\u0430",
   unread: "\u041E\u0442\u043C\u0435\u0442\u0438\u0442\u044C \u043D\u0430 \u043F\u043E\u0442\u043E\u043C",
-  unreadDescription: "\u0424\u043B\u0430\u0436\u043E\u043A \u0445\u0440\u0430\u043D\u0438\u0442\u0441\u044F \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435 \u0434\u0430\u0436\u0435 \u043F\u043E\u0441\u043B\u0435 \u043F\u0435\u0440\u0435\u0437\u0430\u043F\u0443\u0441\u043A\u0430 \u0438 \u0438\u0441\u0447\u0435\u0437\u0430\u0435\u0442 \u043F\u0440\u0438 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u043C \u043E\u0442\u043A\u0440\u044B\u0442\u0438\u0438 \u0447\u0430\u0442\u0430. \u0421\u0442\u0430\u0442\u0443\u0441 \u043F\u0440\u043E\u0447\u0442\u0435\u043D\u0438\u044F \u043D\u0435 \u043C\u0435\u043D\u044F\u0435\u0442\u0441\u044F",
-  markUnread: "\u041E\u0442\u043C\u0435\u0442\u0438\u0442\u044C \u043D\u0430 \u043F\u043E\u0442\u043E\u043C",
-  unreadLabel: "\u041E\u0442\u043C\u0435\u0447\u0435\u043D\u043E \u043D\u0430 \u043F\u043E\u0442\u043E\u043C",
+  unreadDescription: "\u0424\u043B\u0430\u0436\u043A\u0438 \u0445\u0440\u0430\u043D\u044F\u0442\u0441\u044F \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435, \u043F\u043E\u043A\u0430 \u0432\u044B \u0438\u0445 \u043D\u0435 \u0441\u043D\u0438\u043C\u0435\u0442\u0435. \u0421\u0442\u0430\u0442\u0443\u0441 \u043F\u0440\u043E\u0447\u0442\u0435\u043D\u0438\u044F \u043D\u0435 \u043C\u0435\u043D\u044F\u0435\u0442\u0441\u044F",
+  markUnread: "\u041F\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u0444\u043B\u0430\u0436\u043E\u043A",
+  removeFlag: "\u0421\u043D\u044F\u0442\u044C \u0444\u043B\u0430\u0436\u043E\u043A",
+  unreadLabel: "\u0421 \u0444\u043B\u0430\u0436\u043A\u043E\u043C",
   unreadFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0444\u043B\u0430\u0436\u043E\u043A.",
   unreadRecoveryTitle: "\u0424\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432",
   unreadRecovery: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0444\u043B\u0430\u0436\u043A\u0438 \u0447\u0430\u0442\u043E\u0432.",
@@ -7165,14 +7831,15 @@ var ru = {
   migrationConflict: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043E\u0442\u043B\u0438\u0447\u0430\u044E\u0442\u0441\u044F \u043E\u0442 \u043A\u043E\u043F\u0438\u0438, \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u043E\u0439 \u0434\u043E \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F. \u0418\u0441\u0445\u043E\u0434\u043D\u044B\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u044B.",
   migrationFull: "\u041D\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043C\u0435\u0441\u0442\u0430 \u0434\u043B\u044F \u043F\u0435\u0440\u0435\u043D\u043E\u0441\u0430 \u0437\u043D\u0430\u0447\u043A\u043E\u0432 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432. \u041E\u0441\u0432\u043E\u0431\u043E\u0434\u0438\u0442\u0435 \u043C\u0435\u0441\u0442\u043E \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443."
 };
-var zh = {
+var zh2 = {
   language: "zh",
   settingsDescription: zh_default.meta.description,
   featuresTab: "\u529F\u80FD",
   recoveryTab: "\u5907\u4EFD",
   settingsTabsLabel: "Tinker \u8BBE\u7F6E",
   backupCreate: "\u521B\u5EFA\u5907\u4EFD",
-  backupCreateHint: "\u6240\u6709 Tinker \u8BBE\u7F6E\u90FD\u5C06\u4FDD\u5B58\u4E3A\u4E00\u4E2A JSON \u6587\u4EF6\uFF0C\u5305\u62EC\u5DE5\u4F5C\u533A\u56FE\u6807\u3001\u4E2A\u4EBA\u8D44\u6599\u5916\u89C2\u548C\u4F1A\u8BDD\u65D7\u6807\u3002",
+  ...zh,
+  backupCreateHint: zh.navBackupHint,
   backupDownload: "\u4E0B\u8F7D\u6587\u4EF6",
   backupOpen: "\u4ECE\u5907\u4EFD\u6062\u590D",
   backupOpenHint: "\u60A8\u53EF\u4EE5\u5148\u67E5\u770B\u66F4\u6539\u3002\u53EA\u6709\u5728\u60A8\u786E\u8BA4\u540E\uFF0C\u5907\u4EFD\u4E2D\u7684\u8BBE\u7F6E\u624D\u4F1A\u66FF\u6362\u5F53\u524D\u8BBE\u7F6E\u3002",
@@ -7315,9 +7982,10 @@ var zh = {
   sessions: "\u4F1A\u8BDD\u5217\u8868",
   sessionsDescription: "\u5728\u4FA7\u8FB9\u680F\u7684\u4F1A\u8BDD\u6807\u9898\u65C1\u663E\u793A\u6240\u9009\u6A21\u578B\u7684\u6807\u5FD7",
   unread: "\u7A0D\u540E\u67E5\u770B",
-  unreadDescription: "\u65D7\u6807\u4FDD\u5B58\u5728\u672C\u5730\uFF0C\u91CD\u542F\u540E\u4ECD\u4F1A\u4FDD\u7559\uFF0C\u518D\u6B21\u6253\u5F00\u4F1A\u8BDD\u65F6\u81EA\u52A8\u79FB\u9664\u3002\u4E0D\u4F1A\u6539\u53D8\u4F1A\u8BDD\u7684\u5DF2\u8BFB\u72B6\u6001",
-  markUnread: "\u7A0D\u540E\u67E5\u770B",
-  unreadLabel: "\u5DF2\u6807\u8BB0\u4E3A\u7A0D\u540E\u67E5\u770B",
+  unreadDescription: "\u65D7\u6807\u4FDD\u5B58\u5728\u6B64\u8BBE\u5907\u4E0A\uFF0C\u76F4\u5230\u4F60\u624B\u52A8\u79FB\u9664\u3002\u4E0D\u4F1A\u6539\u53D8\u4F1A\u8BDD\u7684\u5DF2\u8BFB\u72B6\u6001",
+  markUnread: "\u6DFB\u52A0\u65D7\u6807",
+  removeFlag: "\u79FB\u9664\u65D7\u6807",
+  unreadLabel: "\u5DF2\u6DFB\u52A0\u65D7\u6807",
   unreadFailed: "\u65E0\u6CD5\u4FDD\u5B58\u4F1A\u8BDD\u65D7\u6807\u3002",
   unreadRecoveryTitle: "\u4F1A\u8BDD\u65D7\u6807",
   unreadRecovery: "\u65E0\u6CD5\u8BFB\u53D6\u4F1A\u8BDD\u65D7\u6807\u3002",
@@ -7364,14 +8032,15 @@ var zh = {
   migrationConflict: "\u5F53\u524D\u8BBE\u7F6E\u4E0E\u5347\u7EA7\u524D\u4FDD\u5B58\u7684\u526F\u672C\u4E0D\u4E00\u81F4\u3002\u539F\u6709\u8BBE\u7F6E\u672A\u66F4\u6539\u3002",
   migrationFull: "\u6CA1\u6709\u8DB3\u591F\u7684\u7A7A\u95F4\u8FC1\u79FB\u5DE5\u4F5C\u533A\u56FE\u6807\uFF0C\u8BF7\u91CA\u653E\u7A7A\u95F4\u540E\u91CD\u8BD5\u3002"
 };
-var ja = {
+var ja2 = {
   language: "ja",
   settingsDescription: ja_default.meta.description,
   featuresTab: "\u6A5F\u80FD",
   recoveryTab: "\u30D0\u30C3\u30AF\u30A2\u30C3\u30D7",
   settingsTabsLabel: "Tinker\u306E\u8A2D\u5B9A",
   backupCreate: "\u30D0\u30C3\u30AF\u30A2\u30C3\u30D7\u3092\u4F5C\u6210",
-  backupCreateHint: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u306E\u30A2\u30A4\u30B3\u30F3\u3001\u30D7\u30ED\u30D5\u30A3\u30FC\u30EB\u306E\u8868\u793A\u8A2D\u5B9A\u3001\u30BB\u30C3\u30B7\u30E7\u30F3\u306E\u30D5\u30E9\u30B0\u306A\u3069\u3001Tinker\u306E\u3059\u3079\u3066\u306E\u8A2D\u5B9A\u30921\u3064\u306EJSON\u30D5\u30A1\u30A4\u30EB\u306B\u4FDD\u5B58\u3057\u307E\u3059\u3002",
+  ...ja,
+  backupCreateHint: ja.navBackupHint,
   backupDownload: "\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9",
   backupOpen: "\u30D0\u30C3\u30AF\u30A2\u30C3\u30D7\u304B\u3089\u5FA9\u5143",
   backupOpenHint: "\u307E\u305A\u5909\u66F4\u5185\u5BB9\u3092\u78BA\u8A8D\u3067\u304D\u307E\u3059\u3002\u5FA9\u5143\u3092\u78BA\u5B9A\u3059\u308B\u307E\u3067\u3001\u73FE\u5728\u306E\u8A2D\u5B9A\u306F\u5909\u308F\u308A\u307E\u305B\u3093\u3002",
@@ -7514,9 +8183,10 @@ var ja = {
   sessions: "\u30BB\u30C3\u30B7\u30E7\u30F3\u540D\u306E\u6A2A",
   sessionsDescription: "\u5DE6\u30B5\u30A4\u30C9\u30D0\u30FC\u306E\u5404\u30BB\u30C3\u30B7\u30E7\u30F3\u540D\u306E\u6A2A\u306B\u3001\u9078\u629E\u4E2D\u306E\u30E2\u30C7\u30EB\u306E\u30ED\u30B4\u3092\u8868\u793A\u3057\u307E\u3059",
   unread: "\u5F8C\u3067\u898B\u308B",
-  unreadDescription: "\u3053\u306E\u7AEF\u672B\u3067\u6B21\u306B\u30BB\u30C3\u30B7\u30E7\u30F3\u3092\u958B\u304F\u307E\u3067\u3001\u518D\u8D77\u52D5\u3057\u3066\u3082\u30D5\u30E9\u30B0\u306F\u6B8B\u308A\u307E\u3059\u3002DSH\u306E\u65E2\u8AAD\u72B6\u614B\u306F\u5909\u308F\u308A\u307E\u305B\u3093",
-  markUnread: "\u5F8C\u3067\u898B\u308B",
-  unreadLabel: "\u300C\u5F8C\u3067\u898B\u308B\u300D\u306E\u30D5\u30E9\u30B0\u4ED8\u304D",
+  unreadDescription: "\u30D5\u30E9\u30B0\u306F\u624B\u52D5\u3067\u5916\u3059\u307E\u3067\u3053\u306E\u7AEF\u672B\u306B\u6B8B\u308A\u307E\u3059\u3002DSH\u306E\u65E2\u8AAD\u72B6\u614B\u306F\u5909\u308F\u308A\u307E\u305B\u3093",
+  markUnread: "\u30D5\u30E9\u30B0\u3092\u4ED8\u3051\u308B",
+  removeFlag: "\u30D5\u30E9\u30B0\u3092\u5916\u3059",
+  unreadLabel: "\u30D5\u30E9\u30B0\u4ED8\u304D",
   unreadFailed: "\u30D5\u30E9\u30B0\u3092\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
   unreadRecoveryTitle: "\u30BB\u30C3\u30B7\u30E7\u30F3\u306E\u30D5\u30E9\u30B0",
   unreadRecovery: "\u30BB\u30C3\u30B7\u30E7\u30F3\u306E\u30D5\u30E9\u30B0\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
@@ -7563,14 +8233,15 @@ var ja = {
   migrationConflict: "\u4FDD\u5B58\u6E08\u307F\u306E\u8A2D\u5B9A\u304C\u66F4\u65B0\u524D\u306E\u30B3\u30D4\u30FC\u3068\u7570\u306A\u308A\u307E\u3059\u3002\u5143\u306E\u8A2D\u5B9A\u306F\u5909\u66F4\u3057\u3066\u3044\u307E\u305B\u3093\u3002",
   migrationFull: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u306E\u30A2\u30A4\u30B3\u30F3\u3092\u66F4\u65B0\u3059\u308B\u305F\u3081\u306E\u7A7A\u304D\u5BB9\u91CF\u304C\u8DB3\u308A\u307E\u305B\u3093\u3002\u7A7A\u304D\u5BB9\u91CF\u3092\u5897\u3084\u3057\u3066\u304B\u3089\u3001\u3082\u3046\u4E00\u5EA6\u304A\u8A66\u3057\u304F\u3060\u3055\u3044\u3002"
 };
-var es = {
+var es2 = {
   language: "es",
   settingsDescription: es_default.meta.description,
   featuresTab: "Funciones",
   recoveryTab: "Copia de seguridad",
   settingsTabsLabel: "Configuraci\xF3n de Tinker",
   backupCreate: "Crear una copia de seguridad",
-  backupCreateHint: "Guarda toda la configuraci\xF3n de Tinker en un archivo JSON, incluidos los iconos de los espacios de trabajo, el aspecto del perfil y las banderas de los chats.",
+  ...es,
+  backupCreateHint: es.navBackupHint,
   backupDownload: "Descargar archivo",
   backupOpen: "Restaurar desde una copia",
   backupOpenHint: "Primero ver\xE1s qu\xE9 va a cambiar. La copia solo sustituir\xE1 tu configuraci\xF3n actual cuando lo confirmes.",
@@ -7713,9 +8384,10 @@ var es = {
   sessions: "Junto a los chats",
   sessionsDescription: "Muestra el logotipo del modelo elegido junto a cada chat en la barra lateral izquierda",
   unread: "Marcar para despu\xE9s",
-  unreadDescription: "La bandera se guarda en este dispositivo incluso despu\xE9s de reiniciar la aplicaci\xF3n. Desaparece al volver a abrir el chat y no cambia su estado de lectura en DSH",
-  markUnread: "Marcar para despu\xE9s",
-  unreadLabel: "Marcado para despu\xE9s",
+  unreadDescription: "Las banderas se guardan en este dispositivo hasta que las quites. No cambian el estado de lectura en DSH",
+  markUnread: "Poner bandera",
+  removeFlag: "Quitar bandera",
+  unreadLabel: "Con bandera",
   unreadFailed: "No se pudo guardar la bandera.",
   unreadRecoveryTitle: "Banderas de los chats",
   unreadRecovery: "No se pudieron leer las banderas de los chats.",
@@ -7762,14 +8434,15 @@ var es = {
   migrationConflict: "La configuraci\xF3n guardada no coincide con la copia que se hizo antes de la actualizaci\xF3n. Tu configuraci\xF3n original no ha cambiado.",
   migrationFull: "No hay espacio suficiente para actualizar los iconos guardados de los espacios de trabajo. Libera espacio y vuelve a intentarlo."
 };
-var fr = {
+var fr2 = {
   language: "fr",
   settingsDescription: fr_default.meta.description,
   featuresTab: "Fonctionnalit\xE9s",
   recoveryTab: "Sauvegarde",
   settingsTabsLabel: "Param\xE8tres de Tinker",
   backupCreate: "Cr\xE9er une sauvegarde",
-  backupCreateHint: "Enregistrez tous les param\xE8tres de Tinker dans un seul fichier JSON, y compris les ic\xF4nes des espaces de travail, l\u2019apparence du profil et les drapeaux des conversations.",
+  ...fr,
+  backupCreateHint: fr.navBackupHint,
   backupDownload: "T\xE9l\xE9charger",
   backupOpen: "Restaurer une sauvegarde",
   backupOpenHint: "V\xE9rifiez d\u2019abord les changements. Les param\xE8tres de la sauvegarde ne remplaceront les param\xE8tres actuels qu\u2019apr\xE8s votre confirmation.",
@@ -7912,9 +8585,10 @@ var fr = {
   sessions: "Dans la liste des conversations",
   sessionsDescription: "Afficher le logo du mod\xE8le choisi \xE0 c\xF4t\xE9 de chaque conversation dans la barre lat\xE9rale gauche",
   unread: "Marquer pour plus tard",
-  unreadDescription: "Le drapeau reste sur cet appareil, m\xEAme apr\xE8s un red\xE9marrage, jusqu\u2019\xE0 la r\xE9ouverture de la conversation. Il ne modifie pas le statut de lecture dans DSH",
-  markUnread: "Marquer pour plus tard",
-  unreadLabel: "Conversation marqu\xE9e pour plus tard",
+  unreadDescription: "Les drapeaux restent sur cet appareil jusqu\u2019\xE0 ce que vous les retiriez. Ils ne modifient pas le statut de lecture dans DSH",
+  markUnread: "Ajouter un drapeau",
+  removeFlag: "Retirer le drapeau",
+  unreadLabel: "Avec drapeau",
   unreadFailed: "Impossible d\u2019enregistrer le drapeau.",
   unreadRecoveryTitle: "Drapeaux des conversations",
   unreadRecovery: "Impossible de lire les drapeaux des conversations.",
@@ -7961,14 +8635,15 @@ var fr = {
   migrationConflict: "Les param\xE8tres enregistr\xE9s diff\xE8rent de la copie conserv\xE9e avant la mise \xE0 jour. Vos param\xE8tres d\u2019origine restent inchang\xE9s.",
   migrationFull: "Espace insuffisant pour mettre \xE0 jour les ic\xF4nes des espaces de travail. Lib\xE9rez de l\u2019espace et r\xE9essayez."
 };
-var de = {
+var de2 = {
   language: "de",
   settingsDescription: de_default.meta.description,
   featuresTab: "Funktionen",
   recoveryTab: "Sicherung",
   settingsTabsLabel: "Tinker-Einstellungen",
   backupCreate: "Sicherung erstellen",
-  backupCreateHint: "Speichern Sie alle Tinker-Einstellungen in einer JSON-Datei. Dazu geh\xF6ren die Symbole der Arbeitsbereiche, die Profildarstellung und die Chatf\xE4hnchen.",
+  ...de,
+  backupCreateHint: de.navBackupHint,
   backupDownload: "Herunterladen",
   backupOpen: "Aus Sicherung wiederherstellen",
   backupOpenHint: "Pr\xFCfen Sie zuerst die \xC4nderungen. Erst wenn Sie best\xE4tigen, ersetzt die Sicherung Ihre aktuellen Einstellungen.",
@@ -8111,9 +8786,10 @@ var de = {
   sessions: "Neben den Chats",
   sessionsDescription: "Zeigt in der linken Seitenleiste neben jedem Chat das Logo des gew\xE4hlten Modells an",
   unread: "F\xFCr sp\xE4ter vormerken",
-  unreadDescription: "Das lokale F\xE4hnchen bleibt auch nach einem Neustart erhalten, bis Sie den Chat erneut \xF6ffnen. Der Lesestatus in DSH bleibt unver\xE4ndert.",
-  markUnread: "F\xFCr sp\xE4ter vormerken",
-  unreadLabel: "F\xFCr sp\xE4ter vorgemerkt",
+  unreadDescription: "F\xE4hnchen bleiben auf diesem Ger\xE4t, bis Sie sie entfernen. Der Lesestatus in DSH bleibt unver\xE4ndert.",
+  markUnread: "F\xE4hnchen setzen",
+  removeFlag: "F\xE4hnchen entfernen",
+  unreadLabel: "Mit F\xE4hnchen",
   unreadFailed: "Das F\xE4hnchen konnte nicht gespeichert werden.",
   unreadRecoveryTitle: "Chatf\xE4hnchen",
   unreadRecovery: "Die Chatf\xE4hnchen konnten nicht gelesen werden.",
@@ -8160,14 +8836,15 @@ var de = {
   migrationConflict: "Die gespeicherten Einstellungen weichen von der Kopie ab, die vor dem Update erstellt wurde. Die urspr\xFCnglichen Einstellungen bleiben unver\xE4ndert.",
   migrationFull: "F\xFCr die Aktualisierung der gespeicherten Symbole der Arbeitsbereiche ist zu wenig lokaler Speicherplatz frei. Geben Sie Speicherplatz frei und versuchen Sie es erneut."
 };
-var pt = {
+var pt2 = {
   language: "pt",
   settingsDescription: pt_default.meta.description,
   featuresTab: "Recursos",
   recoveryTab: "Backup",
   settingsTabsLabel: "Configura\xE7\xF5es do Tinker",
   backupCreate: "Criar backup",
-  backupCreateHint: "Salve todas as configura\xE7\xF5es do Tinker em um \xFAnico arquivo JSON, incluindo os \xEDcones dos espa\xE7os de trabalho, a apar\xEAncia do perfil e as bandeiras das conversas.",
+  ...pt,
+  backupCreateHint: pt.navBackupHint,
   backupDownload: "Baixar arquivo",
   backupOpen: "Restaurar a partir de um backup",
   backupOpenHint: "Confira primeiro o que vai mudar. O backup s\xF3 substituir\xE1 as configura\xE7\xF5es atuais depois que voc\xEA confirmar.",
@@ -8310,9 +8987,10 @@ var pt = {
   sessions: "Ao lado das conversas",
   sessionsDescription: "Mostrar o logotipo do modelo escolhido ao lado de cada conversa na barra lateral esquerda",
   unread: "Marcar para depois",
-  unreadDescription: "A bandeira fica neste dispositivo at\xE9 voc\xEA reabrir a conversa, mesmo que reinicie o aplicativo. O status de leitura no DSH n\xE3o muda",
-  markUnread: "Marcar para depois",
-  unreadLabel: "Marcada para depois",
+  unreadDescription: "As bandeiras ficam neste dispositivo at\xE9 voc\xEA remov\xEA-las. O status de leitura no DSH n\xE3o muda",
+  markUnread: "Adicionar bandeira",
+  removeFlag: "Remover bandeira",
+  unreadLabel: "Com bandeira",
   unreadFailed: "N\xE3o foi poss\xEDvel salvar a bandeira.",
   unreadRecoveryTitle: "Bandeiras das conversas",
   unreadRecovery: "N\xE3o foi poss\xEDvel ler as bandeiras das conversas.",
@@ -8359,7 +9037,7 @@ var pt = {
   migrationConflict: "As configura\xE7\xF5es salvas diferem da c\xF3pia feita antes da atualiza\xE7\xE3o. As configura\xE7\xF5es originais foram mantidas.",
   migrationFull: "N\xE3o h\xE1 espa\xE7o suficiente para atualizar os \xEDcones salvos dos espa\xE7os de trabalho. Libere espa\xE7o e tente novamente."
 };
-var dictionaries = { en, zh, ja, es, fr, de, ru, pt };
+var dictionaries = { en: en2, zh: zh2, ja: ja2, es: es2, fr: fr2, de: de2, ru: ru2, pt: pt2 };
 
 // src/appearance-dialog.jsx
 var import_react4 = __toESM(require("react"), 1);
@@ -8430,24 +9108,22 @@ function createUnreadStore(storage, { locks = globalThis.navigator?.locks } = {}
         readFailed(reason);
         throw reason;
       }
-      const changed = operation(next.unread);
-      if (changed) {
-        next = validateFlags(next);
-        const raw = JSON.stringify(next);
-        if (new TextEncoder().encode(raw).length > MAX_FLAGS_BYTES) throw storageError("flagsLimit", "Chat flags exceed 1 MB");
-        storage.setItem(UNREAD_STORAGE_KEY, raw);
-      }
+      operation(next.unread);
+      next = validateFlags(next);
+      const raw = JSON.stringify(next);
+      if (new TextEncoder().encode(raw).length > MAX_FLAGS_BYTES) throw storageError("flagsLimit", "Chat flags exceed 1 MB");
+      storage.setItem(UNREAD_STORAGE_KEY, raw);
       store.set({ ...next, error: null, lastError: null });
-      if (changed) signal();
+      signal();
     });
   }
   return {
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
     refresh,
-    publishRestored(next, pending) {
-      store.set({ ...next, error: null, lastError: null }, pending);
-      pending.push(signal);
+    publishRestored(next, pending2) {
+      store.set({ ...next, error: null, lastError: null }, pending2);
+      pending2.push(signal);
     },
     isUnread(id) {
       return Object.hasOwn(store.getSnapshot().unread, id);
@@ -8456,14 +9132,13 @@ function createUnreadStore(storage, { locks = globalThis.navigator?.locks } = {}
       if (!validId(id)) throw new Error("Invalid session ID");
       return mutate((unread) => {
         unread[id] = true;
-        return true;
       });
     },
-    acknowledge(id) {
+    async toggle(id) {
+      if (!validId(id)) throw new Error("Invalid session ID");
       return mutate((unread) => {
-        if (!Object.hasOwn(unread, id)) return false;
-        delete unread[id];
-        return true;
+        if (Object.hasOwn(unread, id)) delete unread[id];
+        else unread[id] = true;
       });
     },
     reportError,
@@ -8484,21 +9159,6 @@ function createUnreadStore(storage, { locks = globalThis.navigator?.locks } = {}
       });
     }
   };
-}
-function observeSessionOpenings(sessions, reminders) {
-  function counts() {
-    return new Map(Object.entries(sessions.list.getSnapshot()?.byId ?? {}).map(([id, row]) => [id, row.retainedBy?.mainView ?? 0]).filter(([, count]) => count > 0));
-  }
-  let previous = counts();
-  function scan() {
-    const next = counts();
-    const opened = [...next].filter(([id, count]) => count > (previous.get(id) ?? 0)).map(([id]) => id);
-    previous = next;
-    for (const id of opened) void reminders.acknowledge(id).catch((reason) => reminders.reportError(reason));
-  }
-  const unsubscribe = sessions.list.subscribe(scan);
-  scan();
-  return unsubscribe;
 }
 
 // src/use-store.js
@@ -8554,35 +9214,35 @@ function Glyph({ name: name2, weight = "regular" }) {
 function useCatalog(emoji, query, weight) {
   return (0, import_react2.useMemo)(() => {
     const matches = emoji ? searchEmoji(query) : searchIcons(query, weight);
-    const groups = new Map((emoji ? EMOJI_GROUPS : iconGroups).map((group) => [group.id, { ...group, items: [] }]));
+    const groups2 = new Map((emoji ? EMOJI_GROUPS : iconGroups).map((group) => [group.id, { ...group, items: [] }]));
     for (const item of matches) {
-      if (emoji) groups.get(item.group).items.push(item);
-      else for (const id of item.categories) groups.get(id).items.push(item);
+      if (emoji) groups2.get(item.group).items.push(item);
+      else for (const id of item.categories) groups2.get(id).items.push(item);
     }
-    return { matches, sections: [...groups.values()].filter((group) => group.items.length) };
+    return { matches, sections: [...groups2.values()].filter((group) => group.items.length) };
   }, [emoji, query, weight]);
 }
-function useCatalogMenu(kind, language, target, available) {
+function useCatalogMenu(kind, language, target, available2) {
   const generation = (0, import_react2.useRef)(null);
   const [request, setRequest] = (0, import_react2.useState)(null), [focus, setFocus] = (0, import_react2.useState)(null);
   function show(trigger) {
-    if (!available) return;
+    if (!available2) return;
     generation.current = { trigger, name: trigger.dataset.wspCatalogMenu };
     setRequest(generation.current);
   }
   function close(restoreFocus = false) {
-    const current = generation.current;
-    if (!current) return;
+    const current2 = generation.current;
+    if (!current2) return;
     generation.current = null;
     setRequest(null);
     setFocus(null);
-    if (restoreFocus && current.trigger.isConnected && document.activeElement?.closest(".wsp-" + current.name + "-menu")) {
-      current.trigger.focus({ preventScroll: true });
+    if (restoreFocus && current2.trigger.isConnected && document.activeElement?.closest(".wsp-" + current2.name + "-menu")) {
+      current2.trigger.focus({ preventScroll: true });
     }
   }
   (0, import_react2.useLayoutEffect)(() => {
     close(true);
-  }, [kind, language, target, available]);
+  }, [kind, language, target, available2]);
   (0, import_react2.useEffect)(() => {
     if (!request || generation.current !== request) return;
     const { trigger } = request;
@@ -8599,7 +9259,7 @@ function useCatalogMenu(kind, language, target, available) {
 }
 function CatalogMenu({ menu, name: name2, items, selectedId, onSelect, t }) {
   const style = name2 === "style", open = menu.open === name2;
-  const current = style && items.find((item) => item.id === selectedId);
+  const current2 = style && items.find((item) => item.id === selectedId);
   return /* @__PURE__ */ import_react2.default.createElement(
     import_dsh_client_ui_primitives.Menu,
     {
@@ -8632,8 +9292,8 @@ function CatalogMenu({ menu, name: name2, items, selectedId, onSelect, t }) {
           "aria-expanded": open,
           onClick: (event) => open ? menu.close() : menu.show(event.currentTarget)
         },
-        style && current.icon,
-        /* @__PURE__ */ import_react2.default.createElement("span", { className: "wsp-category-value", id: style ? "wsp-style-value" : "wsp-category-value" }, style ? current.label : t("goTo")),
+        style && current2.icon,
+        /* @__PURE__ */ import_react2.default.createElement("span", { className: "wsp-category-value", id: style ? "wsp-style-value" : "wsp-category-value" }, style ? current2.label : t("goTo")),
         /* @__PURE__ */ import_react2.default.createElement(import_dsh_client_ui_primitives.IconChevronDownOutlineRegular, { size: style ? 16 : 14 })
       )
     }
@@ -8712,7 +9372,7 @@ function AppearanceCatalog({ appearance, restoring, autoReveal, lastIconCategory
   const selected = emoji ? emojiByKey.get(emojiKey(appearance.emoji)) : iconById(appearance.icon);
   const { matches, sections } = useCatalog(emoji, query, weight);
   const input = (0, import_react2.useRef)(null), list = (0, import_react2.useRef)(null), anchor = (0, import_react2.useRef)({ initial: true });
-  const [current, setCurrent] = (0, import_react2.useState)(null), [visible, setVisible] = (0, import_react2.useState)(true);
+  const [current2, setCurrent] = (0, import_react2.useState)(null), [visible, setVisible] = (0, import_react2.useState)(true);
   const drawRows = useEmojiRows(list, emoji, matches);
   const categories = (0, import_react2.useMemo)(() => sections.map((group) => ({
     id: group.id,
@@ -8858,7 +9518,7 @@ function AppearanceCatalog({ appearance, restoring, autoReveal, lastIconCategory
       name: emoji ? "emoji-category" : "icon-category",
       t,
       items: categories,
-      selectedId: current,
+      selectedId: current2,
       onSelect: confirmJump
     }
   )), sections.length ? /* @__PURE__ */ import_react2.default.createElement(
@@ -9058,8 +9718,8 @@ function ColorPickerSurface({ anchorRef, dialogRef, color, onChange, onApply, on
     if (!next) onDismiss();
   }, dialogRef);
   (0, import_react3.useEffect)(() => () => {
-    const current = drag.current;
-    if (current?.element.hasPointerCapture(current.id)) current.element.releasePointerCapture(current.id);
+    const current2 = drag.current;
+    if (current2?.element.hasPointerCapture(current2.id)) current2.element.releasePointerCapture(current2.id);
     drag.current = null;
   }, []);
   function update(next) {
@@ -9087,10 +9747,10 @@ function ColorPickerSurface({ anchorRef, dialogRef, color, onChange, onApply, on
     update({ ...hsv, s: clamp2((event.clientX - rect.left) / rect.width * 100, 0, 100), v: clamp2((1 - (event.clientY - rect.top) / rect.height) * 100, 0, 100) });
   }
   function endDrag(event) {
-    const current = drag.current;
-    if (current?.id !== event.pointerId) return;
+    const current2 = drag.current;
+    if (current2?.id !== event.pointerId) return;
     drag.current = null;
-    if (current.element.hasPointerCapture(current.id)) current.element.releasePointerCapture(current.id);
+    if (current2.element.hasPointerCapture(current2.id)) current2.element.releasePointerCapture(current2.id);
   }
   const saturationStart = hsvToHex({ ...hsv, s: 0 }), saturationEnd = hsvToHex({ ...hsv, s: 100 });
   const brightnessEnd = hsvToHex({ ...hsv, v: 100 });
@@ -9216,15 +9876,17 @@ function Preview({ appearance }) {
 function KindGlyph({ kind }) {
   return /* @__PURE__ */ import_react4.default.createElement("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", focusable: "false" }, kind === "icon" ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("path", { d: "m7 3 4 7H3Z" }), /* @__PURE__ */ import_react4.default.createElement("rect", { x: "3", y: "14", width: "7", height: "7", rx: "1" }), /* @__PURE__ */ import_react4.default.createElement("circle", { cx: "17", cy: "17", r: "4" })) : kind === "emoji" ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("circle", { cx: "12", cy: "12", r: "9" }), /* @__PURE__ */ import_react4.default.createElement("path", { d: "M8 14a4.5 4.5 0 0 0 8 0" }), /* @__PURE__ */ import_react4.default.createElement("circle", { cx: "9", cy: "9", r: ".5" }), /* @__PURE__ */ import_react4.default.createElement("circle", { cx: "15", cy: "9", r: ".5" })) : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("rect", { x: "3", y: "3", width: "18", height: "18", rx: "3" }), /* @__PURE__ */ import_react4.default.createElement("circle", { cx: "8", cy: "8", r: "1.5" }), /* @__PURE__ */ import_react4.default.createElement("path", { d: "m3 17 5-5 4 4 4-6 5 7" })));
 }
-function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
-  const list = useStore(workspaces.list);
-  const workspace = list.items.find((item) => item.workspaceId === target.id);
-  const saved = (0, import_react4.useRef)(prefs.appearance(target.id)).current;
-  const initial = saved ?? DEFAULT_ICON;
+function AppearanceDialog({ target, prefs, ui, workspaces, t, lang, folder }) {
+  const list = useStore(folder ? folder.store : workspaces.list);
+  const item = folder ? list.folders.find((row) => row.id === target.row.id) : list.items.find((row) => row.workspaceId === target.id);
+  const title = folder ? item?.name : item?.title;
+  const saved = (0, import_react4.useRef)(folder ? target.row.appearance : prefs.appearance(target.id)).current;
+  const defaultIcon = folder?.defaultAppearance ?? DEFAULT_ICON;
+  const initial = saved ?? defaultIcon;
   const [restoring, setRestoring] = (0, import_react4.useState)(!saved);
   const [kind, setKind] = (0, import_react4.useState)(initial.kind);
   const [drafts, setDrafts] = (0, import_react4.useState)(() => ({
-    icon: DEFAULT_ICON,
+    icon: defaultIcon,
     emoji: { kind: "emoji", emoji: "\u{1F4BB}" },
     image: { kind: "image", data: "" },
     [initial.kind]: initial
@@ -9238,7 +9900,7 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
   const lastIconCategory = (0, import_react4.useRef)(null), pickedEmoji = (0, import_react4.useRef)(initial.kind === "emoji");
   const selectedColor = drafts.icon.color.toLowerCase();
   const language = String(lang ?? t("language"));
-  const menu = useCatalogMenu(kind, language, target, Boolean(workspace));
+  const menu = useCatalogMenu(kind, language, target, Boolean(item));
   const [colorPickerOpen, setColorPickerOpen] = (0, import_react4.useState)(false);
   const colorTrigger = (0, import_react4.useRef)(null), colorDialog = (0, import_react4.useRef)(null), colorBaseline = (0, import_react4.useRef)(null);
   const [dragging, setDragging] = (0, import_react4.useState)(false);
@@ -9261,7 +9923,8 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
     closeColorPicker();
     menu.close();
     uploadGeneration.current++;
-    ui.set({ target: null });
+    if (folder) folder.onClose();
+    else ui.set({ target: null });
   };
   const setAppearance = (0, import_react4.useCallback)((next) => {
     if (next.kind === "emoji") pickedEmoji.current = true;
@@ -9318,8 +9981,8 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
     };
   }, []);
   (0, import_react4.useEffect)(() => {
-    if (list.phase === "ready" && !workspace) close();
-  }, [workspace, list.phase]);
+    if ((folder || list.phase === "ready") && !item) close();
+  }, [item, list.phase]);
   (0, import_react4.useEffect)(() => {
     closeColorPicker();
   }, [language]);
@@ -9329,13 +9992,18 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
   } catch {
     valid = false;
   }
-  const canSave = !loading && !saving && valid;
+  const canSave = !loading && !saving && valid && !folder?.changed;
   async function save() {
     if (!canSave) return;
     closeColorPicker();
     menu.close();
     setSaving(true);
     try {
+      if (folder) {
+        await folder.store.setAppearance(item.id, restoring ? null : appearance, folder.opened);
+        if (editor.current) close();
+        return;
+      }
       await withSettingsLock(() => {
         if (!editor.current || ui.getSnapshot().target !== target) return;
         if (restoring) prefs.resetWorkspace(target.id);
@@ -9373,9 +10041,10 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
     import_dsh_client_ui_primitives3.Modal,
     {
       open: true,
-      title: t("changeAppearance"),
+      title: folder ? t("navEditIcon") : t("changeAppearance"),
       closeLabel: t("close"),
-      onClose: close,
+      onClose: folder && saving ? () => {
+      } : close,
       className: "wsp-appearance-dialog",
       contentClassName: "wsp-appearance-content",
       onKeyDownCapture: (event) => {
@@ -9396,7 +10065,7 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
           menu.show(event.target);
         }
       },
-      footer: /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.Button, { className: "wsp-reset-action", variant: "ghost", disabled: saving, onClick: restoreDefault }, t("reset")), /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.Button, { variant: "outline", onClick: close }, t("cancel")), /* @__PURE__ */ import_react4.default.createElement(
+      footer: /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.Button, { className: "wsp-reset-action", variant: "ghost", disabled: saving, onClick: restoreDefault }, t("reset")), /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.Button, { variant: "outline", disabled: Boolean(folder && saving), onClick: close }, t("cancel")), /* @__PURE__ */ import_react4.default.createElement(
         import_dsh_client_ui_primitives3.Button,
         {
           ref: saveButton,
@@ -9410,7 +10079,7 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
         loading ? t("loading") : t("save")
       ))
     },
-    /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-appearance-body", ref: editor, inert: saving }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-appearance-context" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-preview-section" }, /* @__PURE__ */ import_react4.default.createElement("span", { id: "wsp-preview-label", className: "wsp-field-label" }, t("previewLabel")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-list-preview", role: "group", "aria-labelledby": "wsp-preview-label" }, /* @__PURE__ */ import_react4.default.createElement(Preview, { appearance: restoring ? null : appearance }), /* @__PURE__ */ import_react4.default.createElement("span", { title: workspace?.title }, workspace?.title))), /* @__PURE__ */ import_react4.default.createElement("hr", { className: "wsp-preview-divider" }), /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-kind-section" }, /* @__PURE__ */ import_react4.default.createElement("span", { id: "wsp-kind-label", className: "wsp-field-label" }, t("selectIconType")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-kind-tabs", role: "group", "aria-labelledby": "wsp-kind-label" }, ["icon", "emoji", "image"].map((value) => /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.Button, { key: value, className: "wsp-kind-choice", size: "sm", "aria-pressed": kind === value, onClick: () => selectKind(value) }, /* @__PURE__ */ import_react4.default.createElement(KindGlyph, { kind: value }), /* @__PURE__ */ import_react4.default.createElement("span", null, t(value))))))), /* @__PURE__ */ import_react4.default.createElement("div", { key: kind, className: "wsp-appearance-editor", onScrollCapture: (event) => {
+    /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-appearance-body", ref: editor, inert: saving }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-appearance-context" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-preview-section" }, /* @__PURE__ */ import_react4.default.createElement("span", { id: "wsp-preview-label", className: "wsp-field-label" }, folder ? t("navFolderPreview") : t("previewLabel")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-list-preview", role: "group", "aria-labelledby": "wsp-preview-label" }, /* @__PURE__ */ import_react4.default.createElement(Preview, { appearance: restoring ? folder?.defaultAppearance : appearance }), /* @__PURE__ */ import_react4.default.createElement("span", { title: folder ? void 0 : title }, title))), /* @__PURE__ */ import_react4.default.createElement("hr", { className: "wsp-preview-divider" }), /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-kind-section" }, /* @__PURE__ */ import_react4.default.createElement("span", { id: "wsp-kind-label", className: "wsp-field-label" }, t("selectIconType")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-kind-tabs", role: "group", "aria-labelledby": "wsp-kind-label" }, ["icon", "emoji", "image"].map((value) => /* @__PURE__ */ import_react4.default.createElement(import_dsh_client_ui_primitives3.Button, { key: value, className: "wsp-kind-choice", size: "sm", "aria-pressed": kind === value, onClick: () => selectKind(value) }, /* @__PURE__ */ import_react4.default.createElement(KindGlyph, { kind: value }), /* @__PURE__ */ import_react4.default.createElement("span", null, t(value))))))), /* @__PURE__ */ import_react4.default.createElement("div", { key: kind, className: "wsp-appearance-editor", onScrollCapture: (event) => {
       if (menu.open && event.currentTarget.contains(event.target)) menu.close(true);
     } }, kind !== "image" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-mode-panel" }, kind === "icon" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-color-section" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "wsp-field-label" }, t("selectIconColor")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "wsp-appearance-palette", role: "group", "aria-label": t("selectIconColor") }, PALETTE.map((color) => /* @__PURE__ */ import_react4.default.createElement(
       import_dsh_client_ui_primitives3.Button,
@@ -9517,7 +10186,7 @@ function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
           }
         }
       )
-    )), error && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "wsp-error" }, t(error))))
+    )), (folder?.changed || error) && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "wsp-error" }, t(folder?.changed ? "navFolderChanged" : error))))
   );
 }
 
@@ -9624,12 +10293,12 @@ function createUnreadShortcut(ctx, { prefs, reminders, t }) {
     modals: ["sidebar"],
     resolve(context) {
       const settings = prefs.getSnapshot(), state = reminders.getSnapshot();
-      const current = Object.values(ctx.sessions.list.getSnapshot().byId ?? {}).find((row) => (row.retainedBy?.mainView ?? 0) > 0);
-      if (!settings.features.unread || settings.error || state.error || ctx.shortcuts.config.getSnapshot().status !== "ready" || !current || current.blank || typeof current.id !== "string" || !current.id || !["page", "editable"].includes(context.region) || context.modal !== null && context.modal !== "sidebar" || ctx.layout.panelInfo.getSnapshot().activePanelId !== null) return { status: "blocked", reason: "unavailable" };
-      const sessionId = current.id;
+      const current2 = Object.values(ctx.sessions.list.getSnapshot().byId ?? {}).find((row) => (row.retainedBy?.mainView ?? 0) > 0);
+      if (!settings.features.unread || settings.error || state.error || ctx.shortcuts.config.getSnapshot().status !== "ready" || !current2 || current2.blank || typeof current2.id !== "string" || !current2.id || !["page", "editable"].includes(context.region) || context.modal !== null && context.modal !== "sidebar" || ctx.layout.panelInfo.getSnapshot().activePanelId !== null) return { status: "blocked", reason: "unavailable" };
+      const sessionId = current2.id;
       return { status: "handled", run() {
         try {
-          void Promise.resolve(reminders.markUnread(sessionId)).catch((reason) => reminders.reportError(reason));
+          void Promise.resolve(reminders.toggle(sessionId)).catch((reason) => reminders.reportError(reason));
         } catch (reason) {
           reminders.reportError(reason);
         }
@@ -9640,9 +10309,9 @@ function createUnreadShortcut(ctx, { prefs, reminders, t }) {
 function registerUnreadShortcuts(ctx, options) {
   const hint = createStore(void 0);
   if (typeof ctx.inject !== "function") return hint;
-  ctx.inject(["shortcuts", "layout"], function unreadShortcuts(scope) {
-    scope.effect(() => {
-      const api = scope.shortcuts;
+  ctx.inject(["shortcuts", "layout"], function unreadShortcuts(scope2) {
+    scope2.effect(() => {
+      const api = scope2.shortcuts;
       let remove;
       const publish = () => {
         const row = api.catalog.getSnapshot().find((entry) => entry.id === UNREAD_COMMAND_ID);
@@ -9653,7 +10322,7 @@ function registerUnreadShortcuts(ctx, options) {
         if (options.prefs.getSnapshot().features.unread) {
           if (!remove) {
             try {
-              remove = api.register(createUnreadShortcut(scope, options));
+              remove = api.register(createUnreadShortcut(scope2, options));
             } catch (reason) {
               hint.set(void 0);
               console.warn("Unread shortcut registration unavailable:", reason);
@@ -9691,7 +10360,8 @@ var SESSION_ACTION_CSS = `
 .wsp-session-action:hover{color:var(--dsw-alias-label-primary)}
 .wsp-session-action:focus-visible{outline:2px solid var(--dsw-focus-ring-color);outline-offset:-2px;border-radius:3px}
 .wsp-session-action:disabled{opacity:.5;cursor:default}
-.wsp-manual-unread{display:inline-flex;align-items:center;justify-content:center;line-height:1;color:var(--dsw-alias-state-business-primary)}
+.wsp-manual-unread,.wsp-session-action[aria-pressed=true]{color:var(--dsw-alias-state-business-primary)}
+.wsp-manual-unread{display:inline-flex;align-items:center;justify-content:center;line-height:1}
 .wsp-unread-error{display:block;color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px;max-width:260px}
 `;
 function FlagIcon({ size = 16, filled = false }) {
@@ -9713,33 +10383,69 @@ function FlagIcon({ size = 16, filled = false }) {
 }
 function registerSidebarFeatures(ctx, { prefs, reminders, namespace }) {
   const unreadShortcut = registerUnreadShortcuts(ctx, { prefs, reminders, t: (key) => ctx.locale.bind(namespace)(key) });
+  const structured = createStore(false), trailing = createStore(false);
+  function toggle(sessionId) {
+    if (prefs.getSnapshot().features.unread) void reminders.toggle(sessionId).catch((reason) => reminders.reportError(reason));
+  }
+  ctx.inject?.(["contextMenus"], (scope2) => {
+    if (typeof scope2.contextMenus?.register !== "function") return;
+    const t = ctx.locale.bind(namespace);
+    scope2.effect(() => {
+      const remove = scope2.contextMenus.register({
+        id: "workspace-plus.flag",
+        target: "session",
+        order: 275,
+        observe: () => [prefs, reminders, ctx.locale],
+        resolve: ({ sessionId }) => prefs.getSnapshot().features.unread ? [{
+          id: "toggle",
+          label: t(reminders.isUnread(sessionId) ? "removeFlag" : "markUnread"),
+          icon: { key: "workspace-plus.flag" },
+          commandId: UNREAD_COMMAND_ID,
+          run: () => toggle(sessionId)
+        }] : []
+      });
+      structured.set(true);
+      return () => {
+        remove();
+        structured.set(false);
+      };
+    });
+  });
+  ctx.slots.inject("contextMenu.icon", () => ctx.slots.register({
+    name: "contextMenu.icon",
+    key: "workspace-plus.flag"
+  }, FlagIcon));
   function MenuItem({ sessionId, useMenuOpenState, t }) {
     const settings = useStore(prefs), state = useStore(reminders), shortcut = useStore(unreadShortcut);
     const [, setOpen] = useMenuOpenState();
-    if (!settings.features.unread) return null;
+    if (useStore(structured) || !settings.features.unread) return null;
     return /* @__PURE__ */ import_react5.default.createElement("div", { "data-wsp-owned": "" }, /* @__PURE__ */ import_react5.default.createElement(import_dsh_client_ui_primitives4.MenuItemButton, { icon: /* @__PURE__ */ import_react5.default.createElement(FlagIcon, null), shortcut, onSelect: () => {
       setOpen(false);
-      void reminders.markUnread(sessionId).catch((reason) => reminders.reportError(reason));
-    } }, t("markUnread")), state.error && /* @__PURE__ */ import_react5.default.createElement("span", { role: "alert", className: "wsp-unread-error" }, flagFailure(t, state)));
+      toggle(sessionId);
+    } }, t(Object.hasOwn(state.unread, sessionId) ? "removeFlag" : "markUnread")), state.error && /* @__PURE__ */ import_react5.default.createElement("span", { role: "alert", className: "wsp-unread-error" }, flagFailure(t, state)));
   }
   function RowAction({ sessionId, t }) {
     const settings = useStore(prefs), state = useStore(reminders), [error, setError] = (0, import_react5.useState)("");
     if (!settings.features.unread) return null;
-    return /* @__PURE__ */ import_react5.default.createElement("span", { "data-wsp-owned": "", className: "wsp-session-action-root" }, /* @__PURE__ */ import_react5.default.createElement(import_dsh_client_ui_primitives4.Tooltip, { label: t("markUnread"), side: "bottom", align: "end", delayMs: 500 }, /* @__PURE__ */ import_react5.default.createElement("button", { type: "button", className: "wsp-session-action", "aria-label": t("markUnread"), onClick: async (event) => {
+    const flagged = Object.hasOwn(state.unread, sessionId), label = t(flagged ? "removeFlag" : "markUnread");
+    return /* @__PURE__ */ import_react5.default.createElement("span", { "data-wsp-owned": "", className: "wsp-session-action-root" }, /* @__PURE__ */ import_react5.default.createElement(import_dsh_client_ui_primitives4.Tooltip, { label, side: "bottom", align: "end", delayMs: 500 }, /* @__PURE__ */ import_react5.default.createElement("button", { type: "button", className: "wsp-session-action", "aria-label": label, "aria-pressed": flagged, onClick: async (event) => {
       event.stopPropagation();
       try {
-        await reminders.markUnread(sessionId);
+        await reminders.toggle(sessionId);
         setError("");
       } catch (reason) {
         setError(storageErrorKey(reason, "unreadFailed"));
         reminders.reportError(reason);
       }
-    } }, /* @__PURE__ */ import_react5.default.createElement(FlagIcon, { size: 14 }))), (error || state.error) && /* @__PURE__ */ import_react5.default.createElement("span", { role: "alert", className: "wsp-unread-error" }, flagFailure(t, state, error)));
+    } }, /* @__PURE__ */ import_react5.default.createElement(FlagIcon, { size: 14, filled: flagged }))), (error || state.error) && /* @__PURE__ */ import_react5.default.createElement("span", { role: "alert", className: "wsp-unread-error" }, flagFailure(t, state, error)));
   }
-  function Leading({ sessionId, t }) {
+  function Marker({ sessionId, t }) {
     const settings = useStore(prefs), state = useStore(reminders);
     if (!settings.features.unread || !Object.hasOwn(state.unread, sessionId)) return null;
     return /* @__PURE__ */ import_react5.default.createElement("span", { className: "wsp-manual-unread", "data-wsp-owned": "", role: "img", "aria-label": t("unreadLabel"), title: t("unreadLabel") }, /* @__PURE__ */ import_react5.default.createElement(FlagIcon, { size: 14, filled: true }));
+  }
+  function Leading(props) {
+    return useStore(trailing) ? null : /* @__PURE__ */ import_react5.default.createElement(Marker, { ...props });
   }
   function FailureNotice({ t }) {
     const state = useStore(reminders), [dismissed, setDismissed] = (0, import_react5.useState)(0);
@@ -9769,6 +10475,14 @@ function registerSidebarFeatures(ctx, { prefs, reminders, namespace }) {
     order: 50,
     locale: namespace
   }, RowAction));
+  ctx.slots.inject("sidebar.session.row.trailing", () => {
+    const remove = ctx.slots.register({ name: "sidebar.session.row.trailing", id: "workspace-plus-unread", order: 0, locale: namespace }, Marker);
+    trailing.set(true);
+    return () => {
+      remove();
+      trailing.set(false);
+    };
+  });
   ctx.slots.inject("sidebar.session.row.leading", () => ctx.slots.register({
     name: "sidebar.session.row.leading",
     id: "workspace-plus-unread",
@@ -9795,6 +10509,7 @@ function registerSidebarFeatures(ctx, { prefs, reminders, namespace }) {
       remove?.();
     };
   });
+  return RowAction;
 }
 
 // src/profile-store.js
@@ -9870,19 +10585,19 @@ function parseProfile(raw) {
 }
 function createProfilePreferences(storage) {
   const listeners = /* @__PURE__ */ new Set();
-  let snapshot = Object.freeze({ ...EMPTY, error: null });
-  function publish(next, error = null, pending) {
+  let snapshot2 = Object.freeze({ ...EMPTY, error: null });
+  function publish(next, error = null, pending2) {
     const value = { version: next.version, enabled: next.enabled, name: next.name, image: next.image, error };
-    if (Object.keys(value).every((key) => value[key] === snapshot[key])) return snapshot;
-    snapshot = Object.freeze(value);
-    if (pending) pending.push(...listeners);
+    if (Object.keys(value).every((key) => value[key] === snapshot2[key])) return snapshot2;
+    snapshot2 = Object.freeze(value);
+    if (pending2) pending2.push(...listeners);
     else for (const listener of [...listeners]) {
       try {
         listener();
       } catch {
       }
     }
-    return snapshot;
+    return snapshot2;
   }
   function readLatest() {
     let raw;
@@ -9897,7 +10612,7 @@ function createProfilePreferences(storage) {
     try {
       return publish(readLatest());
     } catch (reason) {
-      return publish(snapshot, codeOf(reason));
+      return publish(snapshot2, codeOf(reason));
     }
   }
   function mutate(change) {
@@ -9911,14 +10626,14 @@ function createProfilePreferences(storage) {
       }
     } catch (reason) {
       const code = codeOf(reason);
-      publish(snapshot, code);
+      publish(snapshot2, code);
       fail(code);
     }
     return publish(next);
   }
   refresh();
   return {
-    getSnapshot: () => snapshot,
+    getSnapshot: () => snapshot2,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -9936,8 +10651,8 @@ function createProfilePreferences(storage) {
       });
     },
     refresh,
-    publishRestored(next, pending) {
-      publish(next, null, pending);
+    publishRestored(next, pending2) {
+      publish(next, null, pending2);
     },
     retry: refresh
   };
@@ -10033,7 +10748,7 @@ function ProfileDialog({ prefs, baseline = { name: null, image: null }, t, ancho
   }
   async function upload(files) {
     if (!active.current || savingNow.current || !files?.length) return;
-    const current = ++generation.current;
+    const current2 = ++generation.current;
     dragDepth.current = 0;
     setDragging(false);
     setError("");
@@ -10047,7 +10762,7 @@ function ProfileDialog({ prefs, baseline = { name: null, image: null }, t, ancho
     setLoading(true);
     try {
       const image = await imageData(files[0]);
-      if (!active.current || current !== generation.current) return;
+      if (!active.current || current2 !== generation.current) return;
       if (!image.startsWith("data:image/png;base64,") || image.length > MAX_IMAGE_LENGTH) {
         setError("profileImageInvalid");
         return;
@@ -10055,9 +10770,9 @@ function ProfileDialog({ prefs, baseline = { name: null, image: null }, t, ancho
       dirty.current.image = true;
       setDraftImage(image);
     } catch (reason) {
-      if (active.current && current === generation.current) setError(UPLOAD_ERRORS[reason?.message] ?? "profileImageDecode");
+      if (active.current && current2 === generation.current) setError(UPLOAD_ERRORS[reason?.message] ?? "profileImageDecode");
     } finally {
-      if (active.current && current === generation.current) {
+      if (active.current && current2 === generation.current) {
         uploadingNow.current = false;
         setLoading(false);
       }
@@ -10242,9 +10957,9 @@ function createProfileAdapter({ document: doc, preferences, translate, onEdit, o
 } }) {
   const win = doc.defaultView, owner = String(++nextOwner), ownedSelector = `[data-wsp-profile-owned="${owner}"]`;
   let disposed = false, frame = 0, timer = 0, generation = 0;
-  let current = null, opening = null, menuRecord = null, blocked = null, pendingEdit = null, closing = false;
+  let current2 = null, opening = null, menuRecord = null, blocked = null, pendingEdit = null, closing = false;
   let nameNode = null, imageNode = null, failedImage = null, unavailableNotified = false;
-  const hidden = /* @__PURE__ */ new Map();
+  const hidden2 = /* @__PURE__ */ new Map();
   const ours = (node) => node instanceof win.Element && node.getAttribute("data-wsp-profile-owned") === owner;
   const nativeChildren = (element) => [...element.children].filter((node) => !ours(node));
   const mark = (element) => {
@@ -10294,8 +11009,8 @@ function createProfileAdapter({ document: doc, preferences, translate, onEdit, o
     nameNode?.remove();
     imageNode?.remove();
     nameNode = imageNode = null;
-    for (const [element, previous] of hidden) restoreHidden(element, previous);
-    hidden.clear();
+    for (const [element, previous] of hidden2) restoreHidden(element, previous);
+    hidden2.clear();
   }
   function project(target, state) {
     if (failedImage !== state.image) failedImage = null;
@@ -10303,12 +11018,12 @@ function createProfileAdapter({ document: doc, preferences, translate, onEdit, o
     const wanted = /* @__PURE__ */ new Set();
     if (state.name !== null && !target.collapsed) wanted.add(target.label);
     if (showImage) wanted.add(target.picture);
-    for (const [element, previous] of hidden) if (!wanted.has(element)) {
+    for (const [element, previous] of hidden2) if (!wanted.has(element)) {
       restoreHidden(element, previous);
-      hidden.delete(element);
+      hidden2.delete(element);
     }
     for (const element of wanted) {
-      if (!hidden.has(element)) hidden.set(element, element.getAttribute("data-wsp-profile-native-hidden"));
+      if (!hidden2.has(element)) hidden2.set(element, element.getAttribute("data-wsp-profile-native-hidden"));
       element.setAttribute("data-wsp-profile-native-hidden", owner);
     }
     if (state.name !== null && !target.collapsed) {
@@ -10338,9 +11053,9 @@ function createProfileAdapter({ document: doc, preferences, translate, onEdit, o
           failedImage = node.getAttribute("src");
           node.remove();
           imageNode = null;
-          if (picture && hidden.has(picture)) {
-            restoreHidden(picture, hidden.get(picture));
-            hidden.delete(picture);
+          if (picture && hidden2.has(picture)) {
+            restoreHidden(picture, hidden2.get(picture));
+            hidden2.delete(picture);
           }
           schedule();
         });
@@ -10368,7 +11083,7 @@ function createProfileAdapter({ document: doc, preferences, translate, onEdit, o
     clearTimer();
     removeMenu();
     restoreProjection();
-    current = null;
+    current2 = null;
     if (!unavailableNotified) {
       unavailableNotified = true;
       onUnavailable();
@@ -10400,12 +11115,12 @@ function createProfileAdapter({ document: doc, preferences, translate, onEdit, o
   }
   function finishEdit(token) {
     if (disposed || pendingEdit?.token !== token) return;
-    const state = readPreferences(), target = discover(), pending = pendingEdit;
-    if (!state?.enabled || !target?.signedIn || target.trigger !== pending.trigger || blocked === target.trigger) {
+    const state = readPreferences(), target = discover(), pending2 = pendingEdit;
+    if (!state?.enabled || !target?.signedIn || target.trigger !== pending2.trigger || blocked === target.trigger) {
       unavailable();
       return;
     }
-    if (target.trigger.getAttribute("aria-expanded") !== "false" || pending.menu.isConnected) return;
+    if (target.trigger.getAttribute("aria-expanded") !== "false" || pending2.menu.isConnected) return;
     pendingEdit = null;
     clearTimer();
     opening = null;
@@ -10434,13 +11149,13 @@ function createProfileAdapter({ document: doc, preferences, translate, onEdit, o
     button.append(icon, label);
     wrapper.append(button);
     feedback.parentElement.before(wrapper);
-    const record2 = { menu, wrapper, button, label, trigger: target.trigger };
-    menuRecord = record2;
+    const record3 = { menu, wrapper, button, label, trigger: target.trigger };
+    menuRecord = record3;
     button.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
       const state = readPreferences(), fresh = discover(), freshShape = fresh?.signedIn ? menuShape(menu, fresh) : null;
-      if (disposed || menuRecord !== record2 || !state?.enabled || !fresh?.signedIn || fresh.trigger !== target.trigger || !freshShape || freshShape.buttons[2].disabled || fresh.trigger.getAttribute("aria-expanded") !== "true") return;
+      if (disposed || menuRecord !== record3 || !state?.enabled || !fresh?.signedIn || fresh.trigger !== target.trigger || !freshShape || freshShape.buttons[2].disabled || fresh.trigger.getAttribute("aria-expanded") !== "true") return;
       const candidates = [...doc.querySelectorAll('[role="menu"]')].filter(visible);
       if (candidates.length !== 1 || candidates[0] !== menu) {
         denyPopup(fresh.trigger);
@@ -10510,8 +11225,8 @@ function createProfileAdapter({ document: doc, preferences, translate, onEdit, o
       unavailable();
       return;
     }
-    if (current && current.trigger !== target.trigger) unavailable();
-    current = target;
+    if (current2 && current2.trigger !== target.trigger) unavailable();
+    current2 = target;
     unavailableNotified = false;
     project(target, state);
     scanMenu(target);
@@ -10542,11 +11257,11 @@ function createProfileAdapter({ document: doc, preferences, translate, onEdit, o
     schedule();
   }
   const observer = new win.MutationObserver((records) => {
-    if (records.some((record2) => {
-      const element = record2.target.nodeType === 1 ? record2.target : record2.target.parentElement;
+    if (records.some((record3) => {
+      const element = record3.target.nodeType === 1 ? record3.target : record3.target.parentElement;
       if (element?.closest(ownedSelector)) return false;
-      if (record2.type !== "childList") return true;
-      return [...record2.addedNodes, ...record2.removedNodes].some((node) => !ours(node));
+      if (record3.type !== "childList") return true;
+      return [...record3.addedNodes, ...record3.removedNodes].some((node) => !ours(node));
     })) schedule();
   });
   observer.observe(doc.body, {
@@ -10706,7 +11421,7 @@ function pngSize(data) {
 function imagesOf(settings, profile) {
   const images = /* @__PURE__ */ new Map();
   let pixels = 0;
-  function add(data, section) {
+  function add2(data, section) {
     if (images.has(data)) return;
     try {
       const { width, height } = pngSize(data);
@@ -10718,9 +11433,9 @@ function imagesOf(settings, profile) {
     }
   }
   if (settings) {
-    for (const item of Object.values(settings.appearances)) if (item.kind === "image") add(item.data, "settings");
+    for (const item of Object.values(settings.appearances)) if (item.kind === "image") add2(item.data, "settings");
   }
-  if (profile && profile.image !== null) add(profile.image, "profile");
+  if (profile && profile.image !== null) add2(profile.image, "profile");
   return images;
 }
 function validateBackupSettings(value, iconIds) {
@@ -10792,12 +11507,12 @@ async function parseBackup(file, iconIds) {
     throw new BackupError();
   }
 }
-async function createBackup(snapshot, iconIds, tinkerVersion, date = /* @__PURE__ */ new Date()) {
+async function createBackup(snapshot2, iconIds, tinkerVersion, date = /* @__PURE__ */ new Date()) {
   try {
     const two = (n) => String(n).padStart(2, "0");
     const day = `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
     const time = `${two(date.getHours())}-${two(date.getMinutes())}-${two(date.getSeconds())}`;
-    const data = await backupOf(snapshot, iconIds, tinkerVersion, date.toISOString());
+    const data = await backupOf(snapshot2, iconIds, tinkerVersion, date.toISOString());
     let text = JSON.stringify(data, null, 2) + "\n";
     if (byteLength(text) > MAX_FILE_BYTES) text = JSON.stringify(data) + "\n";
     check(byteLength(text) <= MAX_FILE_BYTES);
@@ -10872,16 +11587,16 @@ function createBackupStorage({ storage, prefs, profilePrefs, reminders, iconIds,
     const raw = {};
     for (const [name2, key] of Object.entries(keys)) raw[name2] = storage.getItem(key);
     for (const [name2, key] of Object.entries(keys)) if (storage.getItem(key) !== raw[name2]) throw stale();
-    const snapshot = {
+    const snapshot2 = {
       settings: readSection(() => readSettings(raw.settings, iconIds)),
       profile: readSection(() => validateBackupProfile(raw.profile === null ? parseProfile(null) : parseUniqueJSON(raw.profile, parseProfile))),
       flags: readSection(() => readFlags(raw.flags))
     };
-    originals.set(snapshot, raw);
-    return snapshot;
+    originals.set(snapshot2, raw);
+    return snapshot2;
   }
-  async function restore(snapshot, data, isActive = () => true) {
-    const raw = originals.get(snapshot);
+  async function restore(snapshot2, data, isActive = () => true) {
+    const raw = originals.get(snapshot2);
     if (!raw) throw stale();
     let next;
     try {
@@ -10900,11 +11615,11 @@ function createBackupStorage({ storage, prefs, profilePrefs, reminders, iconIds,
         acquired = true;
         if (!isActive()) throw stale();
         replace(storage, entries);
-        const pending = [];
-        prefs.publishRestored(next.settings, pending);
-        profilePrefs.publishRestored(next.profile, pending);
-        reminders.publishRestored(next.flags, pending);
-        for (const notify of pending) {
+        const pending2 = [];
+        prefs.publishRestored(next.settings, pending2);
+        profilePrefs.publishRestored(next.profile, pending2);
+        reminders.publishRestored(next.flags, pending2);
+        for (const notify of pending2) {
           try {
             notify();
           } catch {
@@ -10924,16 +11639,16 @@ var import_react9 = __toESM(require("react"), 1);
 var import_dsh_client_ui_primitives7 = require("@deepseek-ai/dsh-client-ui-primitives");
 
 // src/backup-changes.js
-function backupChanges(current, next, workspaces, sessions) {
-  const groups = { settings: [], icons: [], profile: [], flags: [] };
+function backupChanges(current2, next, workspaces, sessions) {
+  const groups2 = { settings: [], icons: [], profile: [], flags: [] };
   const features = (data) => ({ ...data.settings?.features, profileFeature: data.profile?.enabled });
-  const from = features(current), to = features(next);
+  const from = features(current2), to = features(next);
   for (const key of ["workspaces", "profileFeature", "branding", "composer", "sessions", "unread"]) {
-    if (from[key] !== to[key]) groups.settings.push({ key, before: from[key], after: to[key] });
+    if (from[key] !== to[key]) groups2.settings.push({ key, before: from[key], after: to[key] });
   }
   for (const key of ["name", "image"]) {
-    const before = current.profile?.[key], after = next.profile[key];
-    if (before !== after) groups.profile.push({ key, before, after });
+    const before = current2.profile?.[key], after = next.profile[key];
+    if (before !== after) groups2.profile.push({ key, before, after });
   }
   const titles = new Map(workspaces.map((item) => [item.workspaceId, item.title]));
   function compareEntries(group, previous, incoming) {
@@ -10943,18 +11658,18 @@ function backupChanges(current, next, workspaces, sessions) {
       if (before === after || before && after && group === "icons" && sameIcon(before, after)) continue;
       const missing = group === "icons" ? !titles.has(key) : !Object.hasOwn(sessions, key);
       const title = missing ? null : group === "icons" ? titles.get(key) : sessions[key]?.title;
-      groups[group].push({ key, before, after, missing, title: title?.trim() || null });
+      groups2[group].push({ key, before, after, missing, title: title?.trim() || null });
     }
   }
-  compareEntries("icons", current.settings?.appearances, next.settings.appearances);
-  compareEntries("flags", current.flags?.unread, next.flags.unread);
-  const damaged = { icons: !current.settings, profile: !current.profile, flags: !current.flags };
-  const hasMissing = (group) => groups[group].some((row) => row.missing);
-  const savesMissing = (group) => groups[group].some((row) => row.missing && row.after);
+  compareEntries("icons", current2.settings?.appearances, next.settings.appearances);
+  compareEntries("flags", current2.flags?.unread, next.flags.unread);
+  const damaged = { icons: !current2.settings, profile: !current2.profile, flags: !current2.flags };
+  const hasMissing = (group) => groups2[group].some((row) => row.missing);
+  const savesMissing = (group) => groups2[group].some((row) => row.missing && row.after);
   return {
-    groups,
+    groups: groups2,
     damaged,
-    same: !Object.values(damaged).some(Boolean) && Object.values(groups).every((rows2) => !rows2.length),
+    same: !Object.values(damaged).some(Boolean) && Object.values(groups2).every((rows2) => !rows2.length),
     missing: hasMissing("icons") || hasMissing("flags"),
     savesMissing: savesMissing("icons") || savesMissing("flags")
   };
@@ -11074,7 +11789,7 @@ function StorageErrors({ prefs, profilePrefs, reminders, state, profileState, un
 }
 function BackupTab({ backups, directories, t, onRestored, ...stores }) {
   const picker = (0, import_react9.useRef)(null), choose = (0, import_react9.useRef)(null), save = (0, import_react9.useRef)(null), anchor = (0, import_react9.useRef)(null);
-  const active = (0, import_react9.useRef)(false), pending = (0, import_react9.useRef)(false);
+  const active = (0, import_react9.useRef)(false), pending2 = (0, import_react9.useRef)(false);
   const [busy, setBusy] = (0, import_react9.useState)(false), [dialog, setDialog] = (0, import_react9.useState)(null);
   const [damaged, setDamaged] = (0, import_react9.useState)({});
   (0, import_react9.useLayoutEffect)(() => {
@@ -11084,15 +11799,15 @@ function BackupTab({ backups, directories, t, onRestored, ...stores }) {
     };
   }, []);
   function close() {
-    if (pending.current) return;
+    if (pending2.current) return;
     setDialog(null);
     queueMicrotask(() => {
       if (active.current) anchor.current?.focus({ preventScroll: true });
     });
   }
   async function run(operation, fallbackTitle, fallbackBody) {
-    if (pending.current) return;
-    pending.current = true;
+    if (pending2.current) return;
+    pending2.current = true;
     setBusy(true);
     try {
       await operation();
@@ -11102,44 +11817,44 @@ function BackupTab({ backups, directories, t, onRestored, ...stores }) {
       const title = ["backupVersion", "backupLegacy", "backupStale"].includes(body) ? body + "Title" : fallbackTitle;
       setDialog({ title, body });
     } finally {
-      pending.current = false;
+      pending2.current = false;
       if (active.current) setBusy(false);
     }
   }
-  async function currentValues(snapshot) {
-    const current = { settings: snapshot.settings, profile: snapshot.profile, flags: snapshot.flags };
+  async function currentValues(snapshot2) {
+    const current2 = { settings: snapshot2.settings, profile: snapshot2.profile, flags: snapshot2.flags };
     try {
-      await validateBackupImages(current.settings, null);
+      await validateBackupImages(current2.settings, null);
     } catch {
-      current.settings = null;
+      current2.settings = null;
     }
     try {
-      await validateBackupImages(null, current.profile);
+      await validateBackupImages(null, current2.profile);
     } catch {
-      current.profile = null;
+      current2.profile = null;
     }
     if (active.current) setDamaged({
-      settings: !current.settings && stores.state,
-      profile: !current.profile && stores.profileState,
-      flags: !current.flags && stores.unreadState
+      settings: !current2.settings && stores.state,
+      profile: !current2.profile && stores.profileState,
+      flags: !current2.flags && stores.unreadState
     });
-    return current;
+    return current2;
   }
   function exportFile() {
     anchor.current = save.current;
     return run(async () => {
-      let snapshot;
+      let snapshot2;
       try {
-        snapshot = await withSettingsLock(backups.capture);
+        snapshot2 = await withSettingsLock(backups.capture);
       } catch {
         setDialog({ title: "backupExportFailed", body: "backupReadFailed" });
         return;
       }
       let file;
       try {
-        file = await createBackup(snapshot, ICON_IDS, version);
+        file = await createBackup(snapshot2, ICON_IDS, version);
       } catch (error) {
-        await currentValues(snapshot);
+        await currentValues(snapshot2);
         throw error;
       }
       if (active.current) {
@@ -11160,18 +11875,18 @@ function BackupTab({ backups, directories, t, onRestored, ...stores }) {
         setDialog({ title: "backupWriteTitle", body: "backupLocks" });
         return;
       }
-      let snapshot;
+      let snapshot2;
       try {
-        snapshot = await withSettingsLock(backups.capture);
+        snapshot2 = await withSettingsLock(backups.capture);
       } catch (error) {
         if (error?.translationKey === "backupStale") throw error;
         setDialog({ title: "backupWriteTitle", body: error?.name === "SecurityError" ? "backupLocks" : "backupReadFailed" });
         return;
       }
-      const current = await currentValues(snapshot);
+      const current2 = await currentValues(snapshot2);
       if (!active.current) return;
-      const changes = backupChanges(current, data, directories.workspaces.getSnapshot()?.items ?? [], directories.sessions.getSnapshot()?.byId ?? {});
-      setDialog(changes.same ? { title: "backupSameTitle", body: "backupSame" } : { data, name: file.name, snapshot, changes });
+      const changes = backupChanges(current2, data, directories.workspaces.getSnapshot()?.items ?? [], directories.sessions.getSnapshot()?.byId ?? {});
+      setDialog(changes.same ? { title: "backupSameTitle", body: "backupSame" } : { data, name: file.name, snapshot: snapshot2, changes });
     }, "backupInvalidTitle", "backupInvalid");
   }
   function restore() {
@@ -11283,15 +11998,2024 @@ function GitHubButton() {
   );
 }
 
+// src/folders/store.js
+var FOLDER_STORAGE_KEY = "dsh-tinker:folders:v1";
+var MAX_DEPTH = 64;
+var empty2 = () => ({
+  version: 1,
+  enabled: false,
+  folders: [],
+  bindings: {},
+  expanded: {},
+  view: { mode: "tree", order: "manual", archive: "hide" }
+});
+function check2(ok, key = "navFolderWrite") {
+  if (!ok) throw storageError(key, "Invalid folder layout");
+}
+function record2(value, fields2) {
+  check2(value && typeof value === "object" && !Array.isArray(value));
+  if (fields2) check2(Object.keys(value).every((key) => fields2.includes(key)));
+}
+function validId2(id, limit = 200) {
+  return typeof id === "string" && id.length > 0 && id.length <= limit && id.trim() === id && !/[\x00-\x1f\x7f]/.test(id) && !["__proto__", "constructor", "prototype"].includes(id);
+}
+function nameOf2(name2) {
+  check2(typeof name2 === "string" && name2.trim() && name2.trim().length <= 72 && !/[\x00-\x1f\x7f]/.test(name2), "navFolderNameInvalid");
+  return name2.trim();
+}
+var rowKey = (row) => `${row.kind}:${row.id}`;
+var scope = (row) => row.kind === "workspace" ? null : row.workspaceId;
+var lookup = (state, id) => state.folders.find((folder) => folder.id === id);
+function parentOf(state, row) {
+  if (row.kind === "folder") return lookup(state, row.id)?.parentId ?? null;
+  const id = state.bindings[rowKey(row)];
+  return id && lookup(state, id)?.workspaceId === scope(row) ? id : null;
+}
+function validateTree(folders, dissolving) {
+  check2(Array.isArray(folders));
+  const byId2 = /* @__PURE__ */ new Map(), names2 = /* @__PURE__ */ new Set();
+  for (const folder of folders) {
+    record2(folder, ["kind", "id", "workspaceId", "parentId", "name", "appearance"]);
+    const { id, workspaceId, parentId, name: name2 } = folder;
+    check2(folder.kind === "folder" && validId2(id) && !byId2.has(id));
+    check2(workspaceId === null || validId2(workspaceId));
+    check2(parentId === null || validId2(parentId), "navFolderDestination");
+    check2(nameOf2(name2) === name2);
+    const key = JSON.stringify([workspaceId, parentId, name2.toLowerCase()]);
+    check2(!names2.has(key), dissolving ? "navFolderConflict" : "navFolderDuplicate");
+    names2.add(key);
+    if (Object.hasOwn(folder, "appearance")) folder.appearance = validateAppearance(folder.appearance, ICON_IDS);
+    byId2.set(id, folder);
+  }
+  for (const folder of folders) {
+    const path = /* @__PURE__ */ new Set([folder.id]);
+    let parent = folder.parentId;
+    while (parent !== null) {
+      const target = byId2.get(parent);
+      check2(target && target.workspaceId === folder.workspaceId && !path.has(parent), "navFolderDestination");
+      path.add(parent);
+      check2(path.size <= MAX_DEPTH, "navFolderDepth");
+      parent = target.parentId;
+    }
+  }
+  return byId2;
+}
+function validate(state, dissolving = false) {
+  record2(state, Object.keys(empty2()));
+  check2(state.version === 1, "navFolderVersion");
+  check2(typeof state.enabled === "boolean");
+  record2(state.view, ["mode", "order", "archive"]);
+  check2(["tree", "ws", "flat"].includes(state.view.mode) && ["manual", "time"].includes(state.view.order) && ["hide", "all", "only"].includes(state.view.archive));
+  const byId2 = validateTree(state.folders, dissolving);
+  record2(state.bindings);
+  for (const [key, id] of Object.entries(state.bindings)) {
+    const folder = byId2.get(id);
+    check2(folder, "navFolderDestination");
+    const prefix = folder.workspaceId === null ? "workspace:" : "session:";
+    check2(key.startsWith(prefix) && validId2(key.slice(prefix.length)), "navFolderDestination");
+  }
+  record2(state.expanded);
+  for (const [key, value] of Object.entries(state.expanded)) {
+    const index2 = key.indexOf(":");
+    check2(index2 > 0 && typeof value === "boolean" && ["folder", "workspace", "session"].includes(key.slice(0, index2)));
+    check2(key === "workspace:" || validId2(key.slice(index2 + 1)));
+    if (key.startsWith("folder:")) check2(byId2.has(key.slice(index2 + 1)), "navFolderChanged");
+  }
+  return state;
+}
+function snapshot(state, error = null) {
+  for (const folder of state.folders) {
+    if (folder.appearance) Object.freeze(folder.appearance);
+    Object.freeze(folder);
+  }
+  for (const value of Object.values(state)) Object.freeze(value);
+  return Object.freeze({ ...state, error: error?.message ?? null, errorKey: error?.translationKey });
+}
+function current(state, id) {
+  const folder = lookup(state, id);
+  check2(folder, "navFolderChanged");
+  return folder;
+}
+function editChanged(state, { row, snapshot: snapshot2 }, destination) {
+  function changedPath(id) {
+    while (id) {
+      const previous = lookup(snapshot2, id), next = lookup(state, id);
+      if (!previous || !next || previous.workspaceId !== next.workspaceId || previous.parentId !== next.parentId || previous.name !== next.name) return true;
+      id = previous.parentId;
+    }
+    return false;
+  }
+  if (changedPath(destination)) return true;
+  if (row.kind === "folder") {
+    const next = lookup(state, row.id);
+    if (next === row && state === snapshot2) return false;
+    return !next || next.workspaceId !== row.workspaceId || next.parentId !== row.parentId || next.name !== row.name || JSON.stringify(next.appearance) !== JSON.stringify(row.appearance) || changedPath(row.parentId);
+  }
+  const key = rowKey(row);
+  return snapshot2.bindings[key] !== state.bindings[key] || changedPath(snapshot2.bindings[key]);
+}
+function guardEdit(state, opened, row, destination) {
+  if (!opened) return;
+  const source = opened.row;
+  const same = typeof row === "string" ? source.kind === "folder" && source.id === row : rowKey(source) === rowKey(row) && source.workspaceId === row.workspaceId;
+  check2(same && !editChanged(state, opened, destination), "navFolderChanged");
+}
+function add(state, { workspaceId, parentId, name: name2 }) {
+  const folder = { kind: "folder", id: globalThis.crypto.randomUUID(), workspaceId, parentId, name: nameOf2(name2) };
+  state.folders.push(folder);
+  return folder;
+}
+function relocate(state, before, row, parentId) {
+  check2(validId2(row.id) && !row.ungrouped, "navFolderDestination");
+  check2(parentId === null || current(state, parentId).workspaceId === scope(row), "navFolderDestination");
+  if (row.kind === "folder") {
+    const folder = current(state, row.id);
+    check2(folder.workspaceId === row.workspaceId && folder.parentId === row.parentId, "navFolderChanged");
+    folder.parentId = parentId;
+  } else {
+    check2(row.kind === "workspace" && row.workspaceId === row.id || row.kind === "session" && validId2(row.workspaceId), "navFolderDestination");
+    const key = rowKey(row);
+    check2(before.bindings[key] === state.bindings[key], "navFolderChanged");
+    if (parentId === null) delete state.bindings[key];
+    else state.bindings[key] = parentId;
+  }
+}
+function createFolderStore(storage, { locks = globalThis.navigator?.locks } = {}) {
+  const store = createStore(snapshot(empty2()));
+  function read() {
+    try {
+      const raw = storage.getItem(FOLDER_STORAGE_KEY);
+      if (raw === null) return empty2();
+      const state = JSON.parse(raw);
+      check2(state?.version === 1, "navFolderVersion");
+      return validate(state);
+    } catch (reason) {
+      const key = reason?.translationKey === "navFolderVersion" ? "navFolderVersion" : "navFolderRead";
+      const error = storageError(key, "Could not load folder layout");
+      store.set(snapshot(empty2(), error));
+      throw error;
+    }
+  }
+  function refresh() {
+    try {
+      store.set(snapshot(read()));
+    } catch {
+    }
+  }
+  refresh();
+  async function mutate(edit, dissolving = false) {
+    check2(locks?.request, "navFolderLocks");
+    const before = store.getSnapshot();
+    return locks.request(FOLDER_STORAGE_KEY, () => {
+      const state = read();
+      const result = edit(state, before);
+      validate(state, dissolving);
+      storage.setItem(FOLDER_STORAGE_KEY, JSON.stringify(state));
+      store.set(snapshot(state));
+      return result;
+    });
+  }
+  return {
+    getSnapshot: store.getSnapshot,
+    subscribe: store.subscribe,
+    refresh,
+    setEnabled(enabled) {
+      return mutate((state) => {
+        state.enabled = enabled;
+      });
+    },
+    setView(patch) {
+      return mutate((state) => {
+        record2(patch);
+        state.view = { ...state.view, ...patch };
+      });
+    },
+    setExpanded(patch) {
+      return mutate((state) => {
+        record2(patch);
+        state.expanded = { ...state.expanded, ...patch };
+      });
+    },
+    createFolder(input) {
+      return mutate((state) => add(state, input));
+    },
+    renameFolder(id, name2, opened) {
+      return mutate((state, before) => {
+        guardEdit(state, opened, id);
+        const folder = current(state, id);
+        check2(folder.name === current(before, id).name, "navFolderChanged");
+        folder.name = nameOf2(name2);
+      });
+    },
+    setAppearance(id, value, opened) {
+      return mutate((state, before) => {
+        guardEdit(state, opened, id);
+        const folder = current(state, id);
+        check2(JSON.stringify(folder.appearance) === JSON.stringify(current(before, id).appearance), "navFolderChanged");
+        if (value === null) delete folder.appearance;
+        else folder.appearance = validateAppearance(value, ICON_IDS);
+      });
+    },
+    move(row, parentId, opened) {
+      return mutate((state, before) => {
+        guardEdit(state, opened, row, parentId);
+        relocate(state, before, row, parentId);
+      });
+    },
+    moveToNew(row, input, opened) {
+      return mutate((state, before) => {
+        const { name: name2, parentId } = input;
+        guardEdit(state, opened, row, parentId);
+        const folder = add(state, { workspaceId: scope(row), name: name2, parentId });
+        relocate(state, before, row, folder.id);
+        return folder;
+      });
+    },
+    dissolveFolder(id, opened) {
+      return mutate((state, before) => {
+        guardEdit(state, opened, id);
+        const folder = current(state, id);
+        check2(JSON.stringify(folder) === JSON.stringify(current(before, id)), "navFolderChanged");
+        state.folders = state.folders.filter((item) => item !== folder);
+        for (const child of state.folders) if (child.parentId === id) child.parentId = folder.parentId;
+        for (const [key, parent] of Object.entries(state.bindings)) {
+          if (parent !== id) continue;
+          if (folder.parentId === null) delete state.bindings[key];
+          else state.bindings[key] = folder.parentId;
+        }
+        delete state.expanded[rowKey(folder)];
+      }, true);
+    }
+  };
+}
+
+// src/folders/registration.js
+var SLOT3 = "sidebar.workspaces";
+var HEADER = `${SLOT3}.header.action`;
+var ROW_ACTION = `${SLOT3}.session.row.action`;
+var supports = (api, methods) => methods.every((name2) => typeof api?.[name2] === "function");
+function nativeActions(entry) {
+  if (entry?.locale !== "workspace" || (entry.options?.priority ?? 0) !== 0 || !entry.children?.[HEADER] || !entry.store || typeof entry.store !== "object" || typeof entry.store.create !== "function" || !entry.children["sidebar.session.row.trailing"] || typeof entry.inject !== "function") return null;
+  const native = entry.inject();
+  if (!supports(native, [
+    "open",
+    "requestSessionRename",
+    "notifyArchivedNotOpenable",
+    "insertWorkspaceBefore",
+    "searchSessions",
+    "requestSearch",
+    "requestAddWorkspace",
+    "closeAddWorkspace",
+    "startSession"
+  ])) return null;
+  for (const key of ["workspaceActionRequest", "workspaceShortcuts", "shortcuts", "directoryFlow"]) {
+    if (!supports(native.hooks?.[key], ["getSnapshot", "subscribe"])) return null;
+  }
+  return native;
+}
+function watchBrowser({ slots, folders, availability, namespace, component, flagAction }) {
+  let original, native, offRequest, remove, stopped = false, fault = false;
+  const publish = (reason) => availability.set(reason);
+  function withdraw() {
+    const dispose = remove;
+    remove = void 0;
+    dispose?.();
+  }
+  function unbind() {
+    withdraw();
+    offRequest?.();
+    original = native = offRequest = void 0;
+  }
+  function fail2() {
+    fault = true;
+    unbind();
+    publish("navFailed");
+  }
+  function sync() {
+    if (stopped) return;
+    try {
+      const { enabled, error } = folders.getSnapshot();
+      if (!enabled) fault = false;
+      if (fault) return;
+      const entries = slots.entries(SLOT3).filter((entry) => entry.component !== component);
+      const candidate = entries.length === 1 ? entries[0] : null;
+      if (original !== candidate) unbind();
+      const spec = slots.spec(SLOT3);
+      const conflict = entries.length > 1 || slots.entriesOfSlot(HEADER).length || candidate && slots.entriesOfSlot(ROW_ACTION).some((entry) => !(flagAction && entry.component === flagAction) && !(entry.module === candidate.module && entry.registrant === candidate.registrant && entry.locale === candidate.locale && ["archive", "pin"].includes(entry.options.id)));
+      if (!candidate || spec?.kind !== "single" || spec.scope !== "root" || conflict || !remove && slots.entriesOfSlot(SLOT3)[0] !== candidate) {
+        unbind();
+        publish(conflict ? "navConflict" : "navUnavailable");
+        return;
+      }
+      if (!original) {
+        native = nativeActions(candidate);
+        if (!native) {
+          publish("navUnavailable");
+          return;
+        }
+        original = candidate;
+        offRequest = native.hooks.workspaceActionRequest.subscribe(sync);
+      }
+      publish("");
+      if (!enabled || error || native.hooks.workspaceActionRequest.getSnapshot() != null) {
+        withdraw();
+        return;
+      }
+      if (!remove) {
+        const actions = native;
+        remove = slots.register({
+          name: SLOT3,
+          priority: -100,
+          locale: namespace,
+          store: candidate.store,
+          inject: () => ({ native: actions })
+        }, component);
+      }
+      if (slots.entriesOfSlot(SLOT3)[0]?.component !== component) fail2();
+    } catch {
+      fail2();
+    }
+  }
+  const offSlot = slots.subscribe(SLOT3, sync);
+  const offHeader = slots.subscribe(HEADER, sync);
+  const offRow = slots.subscribe(ROW_ACTION, sync);
+  const offFolders = folders.subscribe(sync);
+  const offError = slots.onEntryError((key, entry) => {
+    if (key === SLOT3 && entry.component === component && !stopped && remove && slots.entries(SLOT3).includes(entry)) fail2();
+  });
+  sync();
+  return () => {
+    stopped = true;
+    offSlot();
+    offHeader();
+    offRow();
+    offFolders();
+    offError();
+    unbind();
+    publish("navUnavailable");
+  };
+}
+function registerNavigation(ctx, { folders, namespace, makePanel, flagAction }) {
+  const availability = createStore("navUnavailable");
+  if (typeof ctx.inject !== "function" || !supports(ctx.slots, ["entries", "entriesOfSlot", "spec", "subscribe", "onEntryError"])) return availability;
+  ctx.inject(["uiWorkspace", "contextMenus", "remoteAccess", "uiSession", "uiSession:sessionStatus"], function navigation(scope2) {
+    if (!supports(scope2.uiWorkspace, ["openWorkspace"]) || !supports(scope2.remoteAccess, ["source"]) || !supports(scope2.contextMenus, ["register", "resolve"]) || !supports(scope2.contextMenus.opener, ["getSnapshot", "subscribe"])) return;
+    scope2.slots.inject(SLOT3, () => watchBrowser({ slots: scope2.slots, folders, availability, namespace, flagAction, component: makePanel(scope2) }));
+  });
+  return availability;
+}
+
+// src/folders/menus.jsx
+var import_react12 = __toESM(require("react"), 1);
+
+// src/folders/common.jsx
+var import_react11 = __toESM(require("react"), 1);
+var import_dsh_client_ui_primitives9 = require("@deepseek-ai/dsh-client-ui-primitives");
+function Glyph2({ name: name2, size = 16, filled = false }) {
+  const icon = iconByName(name2, filled ? "fill" : "regular");
+  return /* @__PURE__ */ import_react11.default.createElement(
+    "span",
+    {
+      "aria-hidden": "true",
+      className: "wsp-nav-glyph",
+      style: { width: size, height: size },
+      dangerouslySetInnerHTML: { __html: iconSVG(icon?.id) }
+    }
+  );
+}
+function Artwork2({ appearance }) {
+  const ref = (0, import_react11.useRef)(null);
+  (0, import_react11.useLayoutEffect)(() => {
+    if (ref.current) fillAppearance(ref.current, appearance);
+  }, [appearance]);
+  return /* @__PURE__ */ import_react11.default.createElement("span", { ref, className: "wsp-icon", "aria-hidden": "true" });
+}
+var workspaceFolder = { kind: "icon", icon: iconByName("folder-simple", "fill").id, color: "#e9b55b" };
+var sessionFolder = { kind: "icon", icon: iconByName("folder-simple", "regular").id, color: "#77808c" };
+function folderDefault(row) {
+  return row.workspaceId == null ? workspaceFolder : sessionFolder;
+}
+function RoleIcon({ row, open = false }) {
+  const workspace = row.kind === "workspace";
+  return /* @__PURE__ */ import_react11.default.createElement(
+    Glyph2,
+    {
+      name: workspace ? "cube" : open ? "folder-open" : "folder-simple",
+      filled: workspace || row.workspaceId == null,
+      size: 17
+    }
+  );
+}
+var Tool = (0, import_react11.forwardRef)(function Tool2({ label, shortcut, className = "", children, ...props }, ref) {
+  const keys2 = typeof shortcut === "string" ? shortcut.split("+") : shortcut;
+  return /* @__PURE__ */ import_react11.default.createElement(import_dsh_client_ui_primitives9.Tooltip, { label, shortcutKeys: keys2, delayMs: 500, side: "bottom", portal: true }, /* @__PURE__ */ import_react11.default.createElement("button", { type: "button", className: `wsp-nav-tool ${className}`, "aria-label": label, ...props, ref }, children));
+});
+var COMMON_CSS = `
+.wsp-nav-glyph,.wsp-nav-tool{display:inline-flex;flex:none;align-items:center;justify-content:center;line-height:1}
+.wsp-nav-glyph svg{display:block;width:100%;height:100%}
+.wsp-nav-tool{border:0;background:transparent;font:inherit;width:24px;height:24px;padding:0;border-radius:6px;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.wsp-nav-tool:hover,.wsp-nav-tool[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.wsp-nav-tool:focus-visible{outline:2px solid var(--dsw-focus-ring-color);outline-offset:-2px}
+.wsp-nav-tool:disabled{opacity:.5;cursor:default}
+`;
+
+// src/folders/menu-logic.js
+var FOLDER = "wsp-nav-folder";
+var owners = /* @__PURE__ */ new WeakMap();
+function menuTarget(row, anchor) {
+  const { kind, id, name: displayTitle, workspaceId, path } = row;
+  if (!id || row.ungrouped || row.blank || kind === "workspace" && !path) return;
+  const value = kind === "session" ? { sessionId: id, displayTitle } : kind === "workspace" ? { workspaceId: id, path, displayTitle } : { folderId: id };
+  owners.set(value, { anchor, workspaceId });
+  return { kind: kind === "folder" ? FOLDER : kind, value };
+}
+function available(env, action) {
+  return env.ready !== false || action !== "move" && action !== "create";
+}
+function currentRow(env, target, value) {
+  const owner = owners.get(value);
+  if (!owner) return;
+  const snapshot2 = env.folders.getSnapshot();
+  if (!snapshot2.enabled || snapshot2.error) return;
+  if (target === FOLDER) return snapshot2.folders.find((row) => row.id === value.folderId && row.workspaceId === owner.workspaceId);
+  if (target === "workspace") return env.spaces.find((row) => row.id === value.workspaceId && row.path === value.path);
+  if (owner.workspaceId && env.spaces.some((row) => row.id === owner.workspaceId)) {
+    return env.rows.find((row) => row.id === value.sessionId && !row.blank && row.workspaceId === owner.workspaceId);
+  }
+}
+var menuGlyphs = {
+  icon: "paint-brush",
+  move: "arrow-bend-up-right",
+  create: "folder-plus",
+  dissolve: "folder-minus"
+};
+function registerFolderMenus(getEnv) {
+  const { ctx, folders, prefs } = getEnv();
+  const menus = ctx.contextMenus;
+  const removers = [];
+  function dispose() {
+    if (owners.has(menus.active?.getSnapshot()?.value)) menus.close();
+    for (const remove of removers.splice(0)) remove();
+  }
+  function register(target, order, commands) {
+    removers.push(menus.register({
+      target,
+      order,
+      id: `wsp-nav.${commands[0]}`,
+      observe: (value) => owners.has(value) ? [folders, prefs, ctx.locale] : [],
+      resolve(value) {
+        const env = getEnv();
+        const row = currentRow(env, target, value);
+        if (!row) return [];
+        const group = target === FOLDER && !row.workspaceId;
+        const labels = {
+          rename: "navRename",
+          icon: "navEditIcon",
+          dissolve: "navDissolve",
+          move: group || target === "workspace" ? "navMoveWorkspaceFolder" : "navMoveSessionFolder",
+          create: group ? "navNewWorkspaceFolder" : "navNewSessionFolder"
+        };
+        if (target === "workspace" && commands[0] === "icon" && !prefs.getSnapshot().features.workspaces) return [];
+        return commands.filter((action) => available(env, action)).map((action) => ({
+          id: action,
+          label: env.t(labels[action]),
+          icon: { key: action === "rename" ? "workspace.rename" : `wsp-nav.${action}` },
+          separatorBefore: action === "move" || action === "dissolve",
+          danger: action === "dissolve",
+          run() {
+            const latest = getEnv();
+            const current2 = currentRow(latest, target, value);
+            if (!current2 || !available(latest, action)) return;
+            const anchor = owners.get(value).anchor.current?.closest('[role="treeitem"]');
+            if (action === "icon" && target === "workspace") {
+              if (prefs.getSnapshot().features.workspaces) latest.editWorkspaceIcon(current2.id, anchor);
+            } else latest.openDialog({ action, row: current2, anchor });
+          }
+        }));
+      }
+    }));
+  }
+  try {
+    register(FOLDER, 100, ["rename", "icon", "move", "create", "dissolve"]);
+    register("workspace", 150, ["icon"]);
+    register("workspace", 225, ["move", "create"]);
+    register("session", 550, ["move"]);
+    return dispose;
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+}
+
+// src/folders/menus.jsx
+var MENU_CSS = `
+.wsp-nav-menu-anchor { display: contents; }
+.wsp-nav-tools .wsp-nav-tool[aria-pressed=true] { color: var(--dsw-alias-state-business-primary); }
+`;
+function registerFolderIcons(ctx) {
+  ctx.slots.inject("contextMenu.icon", function* () {
+    for (const [action, name2] of Object.entries(menuGlyphs)) {
+      yield ctx.slots.register(
+        { name: "contextMenu.icon", key: `wsp-nav.${action}` },
+        () => /* @__PURE__ */ import_react12.default.createElement(Glyph2, { name: name2, size: 16 })
+      );
+    }
+  });
+}
+function shortcutProps(shortcuts, commandId) {
+  const shortcut = commandId && shortcuts?.find((row) => row.id === commandId);
+  return { shortcut: shortcut?.keys, "aria-keyshortcuts": shortcut?.aria };
+}
+function NewSession({ env, row }) {
+  if (!env.props.useWorkspaceAccess(row.workspaceId, "session/create")) return null;
+  return /* @__PURE__ */ import_react12.default.createElement(Tool, { label: env.hostT("actions.newSession"), ...shortcutProps(env.shortcuts, "session.new"), onClick: (event) => {
+    event.stopPropagation();
+    env.newSession(row.workspaceId, row.kind === "folder" ? row.id : null);
+  } }, /* @__PURE__ */ import_react12.default.createElement(Glyph2, { name: "plus-circle", size: 16 }));
+}
+function Flag({ env: { t, reminders, prefs, shortcuts }, id }) {
+  if (!prefs.getSnapshot().features.unread) return null;
+  const flagged = reminders.isUnread(id);
+  return /* @__PURE__ */ import_react12.default.createElement(Tool, { label: t(flagged ? "removeFlag" : "markUnread"), "aria-pressed": flagged, ...shortcutProps(shortcuts, UNREAD_COMMAND_ID), onClick: (event) => {
+    event.stopPropagation();
+    if (prefs.getSnapshot().features.unread) void reminders.toggle(id).catch((reason) => reminders.reportError(reason));
+  } }, /* @__PURE__ */ import_react12.default.createElement(FlagIcon, { size: 14, filled: flagged }));
+}
+function SessionTools({ env, target }) {
+  const menus = env.ctx.contextMenus;
+  const [view, setView] = (0, import_react12.useState)(null);
+  const [generation, refresh] = (0, import_react12.useState)(0);
+  (0, import_react12.useLayoutEffect)(() => {
+    const resolution = menus.resolve(target);
+    const update = () => setView({ resolution, actions: resolution.source.getSnapshot() });
+    const detach = resolution.source.subscribe(update);
+    update();
+    return () => {
+      detach();
+      resolution.dispose();
+    };
+  }, [menus, target, generation]);
+  function button(id, glyph, alternate, alternateIcon) {
+    const action = view?.actions.find((item) => item.id === id);
+    if (!action) return null;
+    return /* @__PURE__ */ import_react12.default.createElement(Tool, { label: action.label, disabled: action.disabled, ...shortcutProps(env.shortcuts, action.commandId), onClick: (event) => {
+      event.stopPropagation();
+      view.resolution.select(action.id);
+      refresh((value) => value + 1);
+    } }, /* @__PURE__ */ import_react12.default.createElement(Glyph2, { name: alternate && action.icon?.key === alternateIcon ? alternate : glyph, size: 14 }));
+  }
+  return /* @__PURE__ */ import_react12.default.createElement(import_react12.default.Fragment, null, button("session.archive/archive", "archive", "tray-arrow-up", "workspace.unarchive"), /* @__PURE__ */ import_react12.default.createElement(Flag, { env, id: target.value.sessionId }), button("session.read-state/mark", "envelope", "envelope-open", "workspace.markRead"), button("session.rename/rename", "pencil-simple"));
+}
+function useRowMenu(env, row) {
+  const { props, hostT, t } = env;
+  const { getTriggerProps } = props.useContextMenu();
+  const opener = (0, import_react12.useId)();
+  const source = env.ctx.contextMenus.opener;
+  const open = (0, import_react12.useSyncExternalStore)(
+    (0, import_react12.useCallback)((listener) => source.subscribe(listener), [source]),
+    () => source.getSnapshot() === opener
+  );
+  const anchor = (0, import_react12.useRef)(null);
+  const target = (0, import_react12.useMemo)(
+    () => menuTarget(row, anchor),
+    [row.kind, row.id, row.name, row.workspaceId, row.path, row.ungrouped, row.blank]
+  );
+  const [hover, setHover] = (0, import_react12.useState)(false);
+  const [focus, setFocus] = (0, import_react12.useState)(false);
+  const triggerProps = { ...getTriggerProps(target, void 0, opener) };
+  if (target?.kind === "session") {
+    triggerProps.onMouseEnter = () => setHover(true);
+    triggerProps.onMouseLeave = () => setHover(false);
+    triggerProps.onFocus = () => setFocus(true);
+    triggerProps.onBlur = (event) => {
+      if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setFocus(false);
+    };
+  }
+  const name2 = row.name;
+  const create = row.kind !== "session" && row.workspaceId && !row.ungrouped && (row.kind !== "folder" || env.ready !== false);
+  const tools = !target && !create ? null : /* @__PURE__ */ import_react12.default.createElement("span", { className: "wsp-nav-menu-anchor", ref: anchor }, create && /* @__PURE__ */ import_react12.default.createElement(NewSession, { env, row }), target?.kind === "session" && (hover || focus || open) && /* @__PURE__ */ import_react12.default.createElement(SessionTools, { env, target }), target && props.renderFactorySlot("contextMenu.button", {
+    target,
+    opener,
+    size: "row",
+    label: row.kind === "folder" ? t("navFolderActions", { name: name2 }) : hostT(row.kind === "workspace" ? "actions.workspace.aria" : "actions.session.aria", { name: name2 })
+  }));
+  return { triggerProps, tools, open };
+}
+
+// src/folders/panel.jsx
+var import_react18 = __toESM(require("react"), 1);
+var import_dsh_client_ui_primitives12 = require("@deepseek-ai/dsh-client-ui-primitives");
+
+// src/folders/model.js
+var hidden = (session) => session.origin === "subagent" || session.origin === "side";
+function viewedId(byId2) {
+  let session = Object.values(byId2).find((row) => row?.retainedBy?.mainView > 0);
+  const seen = /* @__PURE__ */ new Set();
+  while (session && hidden(session) && session.parentId && !seen.has(session.id)) {
+    seen.add(session.id);
+    if (!Object.hasOwn(byId2, session.parentId) || !byId2[session.parentId]) break;
+    session = byId2[session.parentId];
+  }
+  return session?.id ?? null;
+}
+function sessionState(session, sessions, statuses, archived) {
+  const live = statuses?.get(session.id);
+  const kind = live?.pendingInteraction?.kind;
+  const pendingInteraction = ["approval", "question", "plan-review"].includes(kind) ? kind : void 0;
+  const running = live?.running ?? session.running ?? false;
+  const children = sessions.projectionsBySession?.[session.id]?.values?.subagentCatalog ?? [];
+  const runningSubagentCount = children.filter(({ id }) => statuses?.get(id)?.running ?? sessions.byId[id]?.running).length;
+  const completed = live?.completionUnread === true, failed = live?.completionFailed === true;
+  let status = "idle";
+  if (!archived) {
+    if (pendingInteraction) status = "waiting";
+    else if (running || runningSubagentCount) status = "running";
+    else if (completed) status = failed ? "error" : "done";
+  }
+  return { status, pendingInteraction, running, runningSubagentCount, completed, failed, unread: !archived && completed };
+}
+function projectRows({ workspaces, sessions, statuses, panelActive, hostT }) {
+  const spaces = [], rows2 = [], owners2 = /* @__PURE__ */ new Map(), seen = /* @__PURE__ */ new Set();
+  const byId2 = sessions?.byId ?? {}, viewed = viewedId(byId2), currentId = panelActive ? null : viewed;
+  const archivedIds = new Set(workspaces?.archivedSessionIds);
+  const pins = new Map(workspaces?.pinnedSessionIds?.map((id, rank) => [id, rank]));
+  for (const { workspaceId: id, title, path, sessionIds } of workspaces?.items ?? []) {
+    const name2 = title === "default-workspace" ? hostT("workspace.defaultName") : title;
+    spaces.push({ kind: "workspace", id, workspaceId: id, name: name2, path });
+    for (const sessionId of sessionIds) if (!owners2.has(sessionId)) owners2.set(sessionId, id);
+  }
+  for (const id of sessions?.ids ?? []) {
+    const session = Object.hasOwn(byId2, id) && byId2[id];
+    if (!session || seen.has(id) || hidden(session) || session.blank && id !== viewed) continue;
+    seen.add(id);
+    const archived = archivedIds.has(id), blank = !!session.blank;
+    const title = blank ? "" : session.title?.trim() ?? "";
+    const name2 = blank ? hostT("session.new") : title || hostT("session.untitled");
+    const projected = session.projectionValues?.workingDirectory;
+    const cwd = (typeof projected === "string" ? projected : session.cwd) || void 0;
+    const time = Number.isFinite(session.updatedAt) ? session.updatedAt : 0;
+    rows2.push({
+      kind: "session",
+      id,
+      workspaceId: owners2.get(id) ?? null,
+      name: name2,
+      title,
+      cwd,
+      blank,
+      archived,
+      selected: id === currentId,
+      pinned: !archived && pins.has(id),
+      pinRank: pins.get(id),
+      time,
+      updatedAt: time,
+      model: selectionOf(sessions, id),
+      ...sessionState(session, sessions, statuses, archived)
+    });
+  }
+  if (rows2.some((row) => row.workspaceId === null)) {
+    spaces.push({ kind: "workspace", id: "", workspaceId: null, name: hostT("group.ungrouped"), ungrouped: true });
+  }
+  return { spaces, rows: rows2, currentId, viewedId: viewed };
+}
+var FLAT = "__flat_session_order__";
+var orderKey = (row, snapshot2) => snapshot2.view.mode === "flat" ? FLAT : row.workspaceId ?? "";
+function displayKey(row, snapshot2) {
+  if (snapshot2.view.mode === "flat") return "flat";
+  const parent = parentOf(snapshot2, row);
+  return parent ? `folder:${parent}` : `workspace:${row.workspaceId ?? ""}`;
+}
+function recent(a, b) {
+  return b.time - a.time || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+function orderedMembers(members, saved) {
+  const remaining = new Map(members.map((row) => [row.id, row]));
+  const blank = members.find((row) => row.blank);
+  const first = [];
+  if (blank) {
+    first.push(blank);
+    remaining.delete(blank.id);
+  }
+  if (saved) {
+    const retained = [];
+    for (const id of saved) {
+      if (remaining.has(id)) retained.push(remaining.get(id));
+      remaining.delete(id);
+    }
+    const pins = [...remaining.values()].filter((row) => row.pinned).sort((a, b) => a.pinRank - b.pinRank);
+    for (const pin of pins) remaining.delete(pin.id);
+    first.push(...pins, ...retained);
+  }
+  const rest = [...remaining.values()].sort((a, b) => saved && Number(a.archived) - Number(b.archived) || recent(a, b));
+  return first.concat(rest);
+}
+function nativeOrder(key, workspaceView) {
+  return workspaceView?.orderBy === "manual" ? workspaceView.sessionOrderByAccount[key] ?? [] : null;
+}
+function panelOrder(key, snapshot2, workspaceView) {
+  return snapshot2.view.order === "manual" ? nativeOrder(key, workspaceView) ?? [] : null;
+}
+function orderAccount(row, { rows: rows2, snapshot: snapshot2, workspaceView, workspaces, sessions }) {
+  const key = orderKey(row, snapshot2);
+  const projected = new Map(rows2.map((member) => [member.id, member]));
+  const archivedIds = new Set(workspaces.archivedSessionIds);
+  const pins = new Map(workspaces.pinnedSessionIds?.map((id, rank) => [id, rank]));
+  function members(ids2, account) {
+    const saved = new Set(nativeOrder(account, workspaceView));
+    const result = [];
+    for (const id of ids2) {
+      if (projected.has(id)) {
+        result.push(projected.get(id));
+        continue;
+      }
+      const summary = sessions.byId[id];
+      if (!summary && !saved.has(id)) continue;
+      const archived = archivedIds.has(id);
+      result.push({ id, time: summary?.updatedAt ?? 0, archived, pinned: !archived && pins.has(id), pinRank: pins.get(id) });
+    }
+    return result;
+  }
+  const accounts = /* @__PURE__ */ new Map(), assigned = /* @__PURE__ */ new Set();
+  for (const { workspaceId, sessionIds } of workspaces.items) {
+    for (const id of sessionIds) assigned.add(id);
+    accounts.set(workspaceId, members(sessionIds, workspaceId));
+  }
+  accounts.set("", members(sessions.ids.filter((id) => sessions.byId[id] && !assigned.has(id)), ""));
+  accounts.set(FLAT, rows2);
+  const order = (group, saved) => orderedMembers(group, saved).map((member) => member.id);
+  const initial = Object.fromEntries([...accounts].map(([account, group]) => [account, order(group, nativeOrder(account, workspaceView))]));
+  const ids = order(accounts.get(key) ?? [], panelOrder(key, snapshot2, workspaceView));
+  return { key, ids, initial };
+}
+function visibleAccounts(rows2, snapshot2, workspaceView) {
+  const accounts = /* @__PURE__ */ new Map(), groups2 = /* @__PURE__ */ new Map();
+  for (const row of rows2) {
+    const key = orderKey(row, snapshot2);
+    if (!groups2.has(key)) groups2.set(key, []);
+    groups2.get(key).push(row);
+  }
+  const { archive } = snapshot2.view;
+  for (const [key, members] of groups2) {
+    const sorted = orderedMembers(members, panelOrder(key, snapshot2, workspaceView));
+    sorted.sort((a, b) => Number(b.blank) - Number(a.blank) || Number(b.pinned) - Number(a.pinned));
+    for (const row of sorted) {
+      if (archive !== "all" && row.archived !== (archive === "only")) continue;
+      const parent = displayKey(row, snapshot2);
+      if (!accounts.has(parent)) accounts.set(parent, []);
+      accounts.get(parent).push(row);
+    }
+  }
+  return accounts;
+}
+function branch(row, children) {
+  const aggregate = { total: 0, running: 0, flagged: 0, done: 0, waiting: 0, error: 0 };
+  for (const child of children) {
+    if (child.kind === "session") {
+      aggregate.total++;
+      if (child.flagged) aggregate.flagged++;
+      if (!child.archived && child.status !== "idle") aggregate[child.status]++;
+    } else {
+      for (const key of Object.keys(aggregate)) aggregate[key] += child.aggregate[key];
+    }
+  }
+  return { ...row, children, aggregate };
+}
+function pathKey(path) {
+  const windows = /^[A-Za-z]:[/\\]/.test(path) || path.startsWith("\\\\");
+  return (windows ? path.replaceAll("\\", "/") : path).replace(/\/+$/, "");
+}
+function nestSpaces(spaces) {
+  const paths2 = /* @__PURE__ */ new Map(), children = /* @__PURE__ */ new Map();
+  for (const space of spaces) if (space.path) paths2.set(pathKey(space.path), space);
+  for (const space of spaces) {
+    let path = pathKey(space.path ?? ""), parent;
+    while (!parent && path.includes("/")) {
+      path = path.slice(0, path.lastIndexOf("/"));
+      parent = paths2.get(path);
+    }
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent).push(space);
+  }
+  function nested(parent) {
+    return (children.get(parent) ?? []).map((space) => {
+      const below = nested(space);
+      return below.length ? branch(space, below.concat(space.children)) : space;
+    });
+  }
+  return nested();
+}
+function buildTree({ spaces, rows: rows2, snapshot: snapshot2, workspaceView }) {
+  const accounts = visibleAccounts(rows2, snapshot2, workspaceView);
+  if (snapshot2.view.mode === "flat") return accounts.get("flat") ?? [];
+  const folders = /* @__PURE__ */ new Map(), groups2 = /* @__PURE__ */ new Map();
+  const keep = (node) => snapshot2.view.archive !== "only" || node.aggregate.total > 0;
+  for (const folder of snapshot2.folders) {
+    const key = folder.parentId ? `folder:${folder.parentId}` : folder.workspaceId ? `workspace:${folder.workspaceId}` : "root";
+    if (!folders.has(key)) folders.set(key, []);
+    folders.get(key).push(folder);
+  }
+  function contents(key) {
+    const subfolders = (folders.get(key) ?? []).map((folder) => branch(folder, contents(`folder:${folder.id}`))).filter(keep);
+    const peers = groups2.get(key) ?? [];
+    return subfolders.concat(snapshot2.view.mode === "tree" && peers.length > 1 ? nestSpaces(peers) : peers, accounts.get(key) ?? []);
+  }
+  for (const space of spaces) {
+    const node = branch(space, contents(`workspace:${space.id}`));
+    if (!keep(node) || space.ungrouped && !node.aggregate.total) continue;
+    const parent = !space.ungrouped && parentOf(snapshot2, space);
+    const key = parent ? `folder:${parent}` : "root";
+    if (!groups2.has(key)) groups2.set(key, []);
+    groups2.get(key).push(node);
+  }
+  return contents("root");
+}
+
+// src/folders/dialogs.jsx
+var import_react13 = __toESM(require("react"), 1);
+var import_dsh_client_ui_primitives10 = require("@deepseek-ai/dsh-client-ui-primitives");
+var named = (label, name2) => label.replace("{name}", () => name2);
+function resolveRow(env, snapshot2, source) {
+  if (!source) return null;
+  const rows2 = source.kind === "folder" ? snapshot2.folders : source.kind === "workspace" ? env.spaces : env.rows;
+  const row = rows2.find((item) => item.kind === source.kind && item.id === source.id && item.workspaceId === source.workspaceId);
+  if (!row || row.blank || row.ungrouped || row.kind === "session" && !row.workspaceId) return null;
+  if (row.workspaceId && !env.spaces.some((space) => space.id === row.workspaceId && !space.ungrouped)) return null;
+  return row;
+}
+function FolderDialogs({ env, request, onClose }) {
+  const snapshot2 = useStore(env.folders);
+  const source = request?.row, action = request?.action;
+  const row = resolveRow(env, snapshot2, source);
+  const missing = request && (action === "create" ? source != null && !["folder", "workspace"].includes(row?.kind) : action === "move" ? !row : row?.kind !== "folder");
+  (0, import_react13.useEffect)(() => {
+    if (missing) onClose();
+  }, [missing]);
+  if (!request || missing) return null;
+  const key = JSON.stringify([action, row?.kind, row?.id, row?.workspaceId]);
+  return /* @__PURE__ */ import_react13.default.createElement(FolderEdit, { key, env, request, row, snapshot: snapshot2, onClose });
+}
+function FolderEdit({ env, request, row, snapshot: snapshot2, onClose }) {
+  const [opened] = (0, import_react13.useState)(() => ({ row: request.row, snapshot: snapshot2 }));
+  if (request.action === "icon") return /* @__PURE__ */ import_react13.default.createElement(
+    AppearanceDialog,
+    {
+      target: request,
+      t: env.t,
+      lang: env.lang,
+      folder: { store: env.folders, onClose, opened, changed: editChanged(snapshot2, opened), defaultAppearance: folderDefault(row) }
+    }
+  );
+  return /* @__PURE__ */ import_react13.default.createElement(FolderForm, { env, action: request.action, row, opened, snapshot: snapshot2, onClose });
+}
+function ancestry(byId2, id) {
+  const path = [];
+  for (let folder = byId2.get(id); folder; folder = byId2.get(folder.parentId)) path.push(folder);
+  return path.reverse();
+}
+function FolderForm({ env, action, row, opened, snapshot: snapshot2, onClose }) {
+  const { t, folders } = env;
+  const move = action === "move", create = action === "create", dissolve = action === "dissolve";
+  const workspaceId = move && row.kind === "workspace" ? null : row?.workspaceId ?? null;
+  const tree = snapshot2.folders.filter((folder) => folder.workspaceId === workspaceId);
+  const byId2 = new Map(tree.map((folder) => [folder.id, folder]));
+  const from = create ? row?.kind === "folder" ? row.id : null : parentOf(opened.snapshot, opened.row);
+  const [destination, select] = (0, import_react13.useState)(from);
+  const [name2, setName] = (0, import_react13.useState)(action === "rename" ? opened.row.name : "");
+  const [draft, setDraft] = (0, import_react13.useState)(false), [error, setError] = (0, import_react13.useState)("");
+  const [saving, setSaving] = (0, import_react13.useState)(false);
+  const input = (0, import_react13.useRef)(null), observer = (0, import_react13.useRef)(null), body = (0, import_react13.useRef)(null);
+  const path = ancestry(byId2, move ? destination : from);
+  const unavailable = move && destination !== null && (!path.length || row.kind === "folder" && path.includes(row));
+  const changed = !create && editChanged(snapshot2, opened, move ? destination : null);
+  const disabled = saving || changed || unavailable || move && !draft && destination === from;
+  const title = move ? t(workspaceId ? "navMoveSessionFolder" : "navMoveWorkspaceFolder") : dissolve ? t(workspaceId ? "navDissolveSessionFolder" : "navDissolveWorkspaceFolder") : create ? t(workspaceId ? "navNewSessionFolder" : "navNewWorkspaceFolder") : t(workspaceId ? "navRenameSessionFolder" : "navRenameWorkspaceFolder");
+  const location = path.length ? path.map((folder) => folder.name).join(" / ") : env.spaces.find((space) => space.id === workspaceId)?.name;
+  const note = move ? row.name : dissolve ? named(t("navDissolveNote"), row.name) : location ? named(t("navFolderIn"), location) : t("navTopLevel");
+  const submit = move ? t(draft ? "navCreateAndMove" : "navMove") : dissolve ? t("navDissolve") : create ? t("navCreate") : t("save");
+  (0, import_react13.useLayoutEffect)(() => {
+    const composition = (0, import_dsh_client_ui_primitives10.observeComposition)(document);
+    observer.current = composition;
+    return () => composition.dispose();
+  }, []);
+  (0, import_react13.useEffect)(() => {
+    input.current?.focus();
+    input.current?.select();
+  }, [draft]);
+  async function save() {
+    if (disabled) return;
+    if (row && !resolveRow(env, folders.getSnapshot(), row)) return onClose();
+    const value = name2.trim();
+    if ((create || action === "rename" || draft) && !value) {
+      setError("navFolderNameInvalid");
+      input.current?.focus();
+      return;
+    }
+    let target = row;
+    setSaving(true);
+    try {
+      if (create) target = await folders.createFolder({ name: value, workspaceId, parentId: from });
+      else if (action === "rename") await folders.renameFolder(row.id, value, opened);
+      else if (dissolve) await folders.dissolveFolder(row.id, opened);
+      else if (draft) await folders.moveToNew(row, { name: value, parentId: destination }, opened);
+      else await folders.move(row, destination, opened);
+    } catch (reason) {
+      setError(storageErrorKey(reason, "navFolderWrite"));
+      setSaving(false);
+      return;
+    }
+    if (!body.current) return;
+    onClose();
+    if (!dissolve) env.reveal(target);
+  }
+  function changeDraft(next) {
+    setDraft(next);
+    setName("");
+    setError("");
+  }
+  const label = draft ? t("navFolderName") : t("navName");
+  const field = /* @__PURE__ */ import_react13.default.createElement(
+    "input",
+    {
+      ref: input,
+      className: "wsp-appearance-input",
+      "aria-label": label,
+      placeholder: label,
+      "data-modal-autofocus": true,
+      maxLength: 72,
+      autoComplete: "off",
+      value: name2,
+      onChange: (event) => {
+        setName(event.target.value);
+        setError("");
+      },
+      onKeyDown: (event) => {
+        if (event.key !== "Enter" || observer.current.guards(event.nativeEvent)) return;
+        event.preventDefault();
+        if (!event.repeat) save();
+      }
+    }
+  );
+  return /* @__PURE__ */ import_react13.default.createElement(
+    import_dsh_client_ui_primitives10.Modal,
+    {
+      open: true,
+      className: "wsp-nav-dialog",
+      contentClassName: "wsp-nav-dialog-content",
+      title,
+      description: note,
+      closeLabel: t("close"),
+      onClose: () => {
+        if (!saving) onClose();
+      },
+      footer: /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, /* @__PURE__ */ import_react13.default.createElement(import_dsh_client_ui_primitives10.Button, { variant: "outline", disabled: saving, "data-modal-autofocus": dissolve || void 0, onClick: onClose }, t("cancel")), /* @__PURE__ */ import_react13.default.createElement(import_dsh_client_ui_primitives10.Button, { variant: "primary", disabled, onClick: save }, submit))
+    },
+    /* @__PURE__ */ import_react13.default.createElement("div", { ref: body, inert: saving }, move ? /* @__PURE__ */ import_react13.default.createElement(
+      DestinationTree,
+      {
+        t,
+        row,
+        folders: tree,
+        path,
+        selected: destination,
+        unavailable,
+        onSelect: (id) => {
+          select(id);
+          changeDraft(false);
+        },
+        onDraft: changeDraft,
+        draft: draft && field
+      }
+    ) : !dissolve && field, (changed || unavailable || error) && /* @__PURE__ */ import_react13.default.createElement("div", { role: "alert", className: "wsp-error" }, t(changed ? "navFolderChanged" : unavailable ? "navFolderDestination" : error)))
+  );
+}
+function DestinationTree({ t, row, folders, path, selected, unavailable, onSelect, onDraft, draft }) {
+  const [collapsed, setCollapsed] = (0, import_react13.useState)(/* @__PURE__ */ new Set());
+  const current2 = (0, import_react13.useRef)(null);
+  (0, import_react13.useLayoutEffect)(() => {
+    current2.current?.closest("label").scrollIntoView({ block: "nearest" });
+  }, []);
+  const children = /* @__PURE__ */ new Map();
+  for (const folder of folders) {
+    if (row.kind === "folder" && folder.id === row.id) continue;
+    if (!children.has(folder.parentId)) children.set(folder.parentId, []);
+    children.get(folder.parentId).push(folder);
+  }
+  function toggle(folder) {
+    const next = new Set(collapsed);
+    if (!next.delete(folder.id)) next.add(folder.id);
+    setCollapsed(next);
+  }
+  function startDraft() {
+    const next = new Set(collapsed);
+    for (const folder of path) next.delete(folder.id);
+    setCollapsed(next);
+    onDraft(true);
+  }
+  const editor = draft && !unavailable && /* @__PURE__ */ import_react13.default.createElement("li", { className: "wsp-nav-draft" }, /* @__PURE__ */ import_react13.default.createElement(Glyph2, { name: "folder-simple" }), draft, /* @__PURE__ */ import_react13.default.createElement(Tool, { label: t("navCancelNewFolder"), onClick: () => {
+    onDraft(false);
+    current2.current?.focus();
+  } }, /* @__PURE__ */ import_react13.default.createElement(Glyph2, { name: "x" })));
+  function line(folder) {
+    const id = folder?.id ?? null, checked = selected === id;
+    const name2 = folder?.name ?? t(row.kind === "folder" ? "navTopLevel" : "navNoFolder");
+    const branch2 = children.get(id), open = !collapsed.has(id);
+    const editing = checked && editor;
+    return /* @__PURE__ */ import_react13.default.createElement("li", { key: id, className: folder ? void 0 : "wsp-nav-pick-root" }, /* @__PURE__ */ import_react13.default.createElement("div", { className: "wsp-nav-pick-line" }, folder && branch2 ? /* @__PURE__ */ import_react13.default.createElement(
+      Tool,
+      {
+        className: "wsp-nav-toggle",
+        label: named(t("navToggleFolder"), name2),
+        "aria-expanded": open,
+        disabled: Boolean(editor && path.includes(folder)),
+        onClick: () => toggle(folder)
+      },
+      /* @__PURE__ */ import_react13.default.createElement(Glyph2, { name: open ? "caret-down" : "caret-right", size: 14 })
+    ) : /* @__PURE__ */ import_react13.default.createElement("span", { className: "wsp-nav-toggle" }), /* @__PURE__ */ import_react13.default.createElement("label", null, /* @__PURE__ */ import_react13.default.createElement(
+      "input",
+      {
+        ref: checked ? current2 : null,
+        type: "radio",
+        name: "wsp-nav-destination",
+        checked,
+        "data-modal-autofocus": checked || void 0,
+        onChange: () => onSelect(id)
+      }
+    ), folder ? /* @__PURE__ */ import_react13.default.createElement(Artwork2, { appearance: folder.appearance ?? folderDefault(folder) }) : /* @__PURE__ */ import_react13.default.createElement(Glyph2, { name: "stack" }), /* @__PURE__ */ import_react13.default.createElement("span", { className: "wsp-nav-pick-name" }, name2), checked && !editor && /* @__PURE__ */ import_react13.default.createElement(Glyph2, { name: "check" }))), folder && open && (branch2 || editing) && /* @__PURE__ */ import_react13.default.createElement("ul", null, editing, branch2?.map(line)));
+  }
+  return /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, /* @__PURE__ */ import_react13.default.createElement("div", { className: "wsp-nav-picker" }, /* @__PURE__ */ import_react13.default.createElement("ul", null, line(null), selected === null && editor, children.get(null)?.map(line))), !editor && /* @__PURE__ */ import_react13.default.createElement(import_dsh_client_ui_primitives10.Button, { variant: "ghost", className: "wsp-nav-add", disabled: unavailable, onClick: startDraft }, /* @__PURE__ */ import_react13.default.createElement(Glyph2, { name: "folder-simple-plus" }), t("navNewFolder")));
+}
+var DIALOG_CSS = `
+.wsp-nav-dialog[role=dialog]{width:min(440px,100%);max-height:100%;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
+.wsp-nav-dialog-content{overflow:auto;overscroll-behavior:contain}
+.wsp-nav-dialog .wsp-appearance-input{box-sizing:border-box}
+.wsp-nav-dialog>div:last-child{flex-wrap:wrap}
+.wsp-nav-picker{max-height:min(42vh,380px);overflow:auto;font-size:14px;overscroll-behavior:contain}
+.wsp-nav-picker ul{list-style:none;padding:0;margin:0}
+.wsp-nav-picker li>ul{margin-left:11px;padding-left:4px;border-left:1px solid var(--dsw-alias-border-l3)}
+.wsp-nav-pick-root{margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid var(--dsw-alias-border-l3)}
+.wsp-nav-pick-line,.wsp-nav-pick-line label,.wsp-nav-draft{display:flex;align-items:center;min-width:0;gap:7px}
+.wsp-nav-pick-line{gap:0;border-radius:8px;min-height:34px}
+.wsp-nav-pick-line:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.wsp-nav-pick-line .wsp-nav-toggle{display:flex;justify-content:center;align-items:center;flex:none;width:23px;height:28px;padding:0;color:var(--dsw-alias-label-secondary)}
+.wsp-nav-pick-line label{position:relative;cursor:pointer;flex:1;padding:6px 8px 6px 0}
+.wsp-nav-pick-name{flex:1;min-width:80px}
+.wsp-nav-pick-line input{position:absolute;width:1px;height:1px;opacity:0}
+.wsp-nav-pick-line:has(:focus-visible){outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-2px}
+.wsp-nav-picker:not(:has(.wsp-nav-draft)) .wsp-nav-pick-line:has(:checked){background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 10%,transparent)}
+.wsp-nav-dialog .wsp-nav-add,.wsp-nav-draft{color:var(--dsw-alias-state-business-primary);gap:7px;padding-left:23px;margin-top:5px}
+.wsp-nav-draft{padding-block:4px;min-width:190px}
+.wsp-nav-draft .wsp-appearance-input{min-width:0;height:32px}
+`;
+
+// src/folders/toolbar.jsx
+var import_react15 = __toESM(require("react"), 1);
+var primitives = __toESM(require("@deepseek-ai/dsh-client-ui-primitives"), 1);
+
+// src/folders/search.js
+var import_react14 = require("react");
+var archiveMode = { hide: "exclude", all: "include", only: "only" };
+function sanitizeQuery(value) {
+  return value.replaceAll("\0", "").slice(0, 500).replace(/[\uD800-\uDBFF]$/, "");
+}
+function searchableRows(rows2, archive) {
+  return rows2.filter((row) => !row.blank && (archive === "all" || !!row.archived === (archive === "only")));
+}
+var baseLetters = { \u00F8: "o", \u0142: "l", \u0111: "d", \u00F0: "d", \u0131: "i", \u0127: "h", \u0167: "t" };
+function fold(text) {
+  return text.normalize("NFKD").replace(/[\u0300-\u036f]/gu, "").normalize("NFKC").toLowerCase().replace(/[øłđðıħŧ]/gu, (char) => baseLetters[char]);
+}
+function fuzzy(label, term) {
+  let at = 0;
+  for (const word of label.split(new RegExp("[^\\p{L}\\p{N}]+|(?<=\\p{Ll})(?=\\p{Lu})|(?=[\\p{scx=Han}\\p{scx=Hira}\\p{scx=Kana}\\p{scx=Hang}])", "u"))) {
+    const text = fold(word);
+    if (!at && !text.startsWith(term[0])) continue;
+    for (const char of text) {
+      if (term.startsWith(char, at)) at += char.length;
+      if (at === term.length) return true;
+    }
+  }
+  return false;
+}
+function locations(spaces, snapshot2) {
+  const folders = new Map(snapshot2?.folders?.map((folder) => [folder.id, folder]));
+  function path(key, owner) {
+    const names2 = [];
+    let id = snapshot2?.bindings?.[key];
+    while (id) {
+      const folder = folders.get(id);
+      if (!folder || folder.workspaceId !== owner || names2.length >= folders.size) return [];
+      names2.push(folder.name);
+      id = folder.parentId;
+    }
+    return names2.reverse();
+  }
+  const workspaces = new Map(spaces.map((space) => {
+    const parents = space.id ? path(`workspace:${space.id}`, null) : [];
+    return [space.id, { path: space.path, names: [...parents, space.name] }];
+  }));
+  return (row) => {
+    const space = workspaces.get(row.workspaceId ?? "");
+    if (!space) return { row, path: row.cwd };
+    const parents = row.workspaceId ? path(`session:${row.id}`, row.workspaceId) : [];
+    const breadcrumb = [...space.names, ...parents].join(" / ");
+    return { row: { ...row, breadcrumb }, path: space.path ?? row.cwd };
+  };
+}
+function localMatches(rows2, query, spaces, snapshot2) {
+  const terms = query.trim().split(/\s+/u).map(fold).filter(Boolean);
+  const tiers = [[], [], [], []];
+  const visible = /* @__PURE__ */ new Map();
+  if (!rows2.length) return { visible, tiers };
+  const locate = locations(spaces, snapshot2);
+  for (const source of rows2) {
+    const { row, path } = locate(source);
+    visible.set(row.id, row);
+    if (!terms.length) continue;
+    const labels = [row.name, row.breadcrumb].filter(Boolean);
+    const keys2 = [...labels, row.id, path].filter(Boolean).map(fold);
+    const missing = terms.filter((term) => !keys2.some((key) => key.includes(term)));
+    if (missing.length) {
+      if (missing.every((term) => labels.some((label) => fuzzy(label, term)))) tiers[3].push(row);
+    } else if (terms.length > 1 && keys2.some((key) => key.replace(/[^\p{L}\p{N}_]{1,3}/gu, " ").includes(terms.join(" ")))) {
+      tiers[0].push(row);
+    } else {
+      const words = keys2.flatMap((key) => key.split(/[^\p{L}\p{N}_]+/u));
+      tiers[terms.every((term) => words.includes(term)) ? 1 : 2].push(row);
+    }
+  }
+  return { visible, tiers };
+}
+function combine({ visible, tiers: [phrases, words, partial, fuzzyRows] }, hits) {
+  const ordered = new Map([...phrases, ...words].map((row) => [row.id, row]));
+  for (const [id, snippet] of hits ?? []) {
+    const row = visible.get(id);
+    if (row) ordered.set(id, snippet ? { ...row, snippet } : row);
+  }
+  for (const row of [...partial, ...fuzzyRows]) if (!ordered.has(row.id)) ordered.set(row.id, row);
+  return [...ordered.values()];
+}
+function startSearch({ query, archive, search, allowed }, publish, before) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const request = { query, archived: archiveMode[archive] };
+  if (before) Object.assign(request, { expanded: true, continuation: true, seen: [...before.seen] });
+  let retries = 0;
+  let retained = before?.hits;
+  async function run() {
+    const hits = new Map(before?.hits);
+    const seen = new Set(before?.seen);
+    try {
+      for await (const frame of search(retries ? { ...request, continuation: true } : request, signal)) {
+        if (signal.aborted) return;
+        if (frame.type === "done") {
+          if (frame.available !== false && frame.complete === false && retries < 3 && (!frame.progress || frame.progress.state === "indexing")) {
+            retained = hits;
+            publish({ hits, pending: true, error: false });
+            timer = setTimeout(run, 2e3 * 2 ** retries);
+            retries++;
+            return;
+          }
+          const error = frame.available === false || frame.complete === false;
+          const hasMore = frame.available !== false && frame.hasMore && seen.size > (before?.seen.size ?? 0);
+          publish({ hits, seen, pending: false, error, hasMore });
+          return;
+        }
+        for (const item of frame.items) {
+          seen.add(item.sessionId);
+          if (!allowed.has(item.sessionId)) continue;
+          const snippet = item.field !== "title" && typeof item.snippet === "string" ? item.snippet.replace(/\s+/g, " ").trim() : "";
+          hits.set(item.sessionId, snippet);
+        }
+        if (!retries) publish({ hits: new Map(hits), pending: true, error: false });
+      }
+      if (!signal.aborted) publish({ hits, pending: false, error: true });
+    } catch {
+      if (!signal.aborted) publish({ hits: retries ? retained : hits, pending: false, error: true });
+    }
+  }
+  let timer = setTimeout(run, before ? 0 : 150);
+  return () => {
+    clearTimeout(timer);
+    controller.abort();
+  };
+}
+function useFolderSearch(env) {
+  const query = sanitizeQuery(env.query).trim();
+  const { archive } = env.snapshot.view;
+  const active = query !== "";
+  const rows2 = (0, import_react14.useMemo)(() => active ? searchableRows(env.rows, archive) : [], [active, env.rows, archive]);
+  const ids = (0, import_react14.useMemo)(() => JSON.stringify(rows2.map((row) => row.id).sort()), [rows2]);
+  const nativeSearch = env.native?.searchSessions;
+  const sessions = nativeSearch ? null : env.ctx?.sessions;
+  const scope2 = (0, import_react14.useMemo)(() => ({
+    query,
+    archive,
+    allowed: new Set(JSON.parse(ids)),
+    search: nativeSearch ?? sessions?.searchStream?.bind(sessions)
+  }), [query, archive, ids, nativeSearch, sessions]);
+  const [remote, setRemote] = (0, import_react14.useState)(null);
+  const [page, setPage] = (0, import_react14.useState)(null);
+  const before = page?.scope === scope2 ? page : void 0;
+  const enabled = !!(query && scope2.search && rows2.length);
+  (0, import_react14.useEffect)(() => {
+    if (!before) setPage(null);
+    setRemote(null);
+    if (enabled) return startSearch(scope2, (state) => setRemote({ scope: scope2, before, ...state }), before);
+  }, [scope2, before, enabled]);
+  const current2 = remote?.scope === scope2 && remote.before === before ? remote : null;
+  const local = (0, import_react14.useMemo)(() => localMatches(rows2, query, env.spaces ?? [], env.snapshot), [rows2, query, env.spaces, env.snapshot]);
+  return {
+    results: combine(local, current2?.hits ?? before?.hits),
+    pending: current2?.pending ?? enabled,
+    error: current2?.error ?? (active && rows2.length > 0 && !scope2.search),
+    hasMore: current2?.hasMore ?? false,
+    loadMore: () => {
+      if (current2?.hasMore) setPage({ scope: scope2, hits: current2.hits, seen: current2.seen });
+    }
+  };
+}
+
+// src/folders/toolbar.jsx
+var groups = [
+  ["mode", "navView", "navView", [
+    ["ws", "navWorkspace", "IconFolderCloseRegular", "folder"],
+    ["tree", "navWorkspaceTree", "IconWorkspaceTreeOutlineRegular", "tree-view"],
+    ["flat", "navFlat", "IconFlatListOutlineRegular", "list"]
+  ]],
+  ["order", "navSort", "navOrderBy", [
+    ["manual", "navManual", "IconChevronsUpDownOutlineRegular", "caret-up-down"],
+    ["time", "navLastUpdated", "IconClockOutlineRegular", "clock"]
+  ]],
+  ["archive", "navArchive", "navFilterSessions", [
+    ["hide", "navHideArchived", "IconArchiveOffOutlineRegular", "funnel"],
+    ["all", "navAllConversations", "IconQueueOutlineRegular", "queue"],
+    ["only", "navArchivedOnly", "IconArchiveCheckOutlineRegular", "archive"]
+  ]]
+];
+function QuickControls({ env }) {
+  const { t, snapshot: snapshot2, folders } = env;
+  async function select(group, value) {
+    try {
+      await folders.setView({ [group]: value });
+    } catch {
+      env.notify(t("navViewError"));
+    }
+  }
+  return /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-quick", role: "group", "aria-label": t("navSessionView") }, groups.map(([group, heading, title, choices]) => /* @__PURE__ */ import_react15.default.createElement("div", { key: group, role: "group", "aria-label": t(title) }, /* @__PURE__ */ import_react15.default.createElement("span", null, t(heading)), /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-keys" }, choices.map(([value, label, icon, fallback]) => {
+    const Icon = primitives[icon];
+    return /* @__PURE__ */ import_react15.default.createElement(
+      Tool,
+      {
+        key: value,
+        label: t(label),
+        "aria-pressed": snapshot2.view[group] === value,
+        onClick: () => select(group, value)
+      },
+      Icon ? /* @__PURE__ */ import_react15.default.createElement(Icon, { size: 15 }) : /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: fallback, size: 15 })
+    );
+  })))));
+}
+function Toolbar({ env, onCollapse, onAddWorkspace, searchRef, onEnter }) {
+  const { t, query, setQuery, snapshot: snapshot2 } = env;
+  const id = (0, import_react15.useId)();
+  const searchShortcut = env.shortcuts?.find((row) => row.id === "session.search");
+  const addShortcut = env.shortcuts?.find((row) => row.id === "workspace.add");
+  function clear() {
+    setQuery("");
+    searchRef.current?.focus();
+  }
+  function handleKey(event) {
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+    if (event.key !== "Escape" && event.key !== "Enter") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Escape") clear();
+    else if (query.trim()) onEnter();
+  }
+  return /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-toolbar" }, /* @__PURE__ */ import_react15.default.createElement(QuickControls, { env }), /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-query" }, /* @__PURE__ */ import_react15.default.createElement("label", { htmlFor: id }, /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "magnifying-glass", size: 14 })), /* @__PURE__ */ import_react15.default.createElement(
+    primitives.Tooltip,
+    {
+      label: t("navSearchSessions"),
+      shortcutKeys: searchShortcut?.keys,
+      side: "bottom",
+      portal: true,
+      delayMs: 500,
+      focusDelayMs: 500
+    },
+    /* @__PURE__ */ import_react15.default.createElement(
+      "input",
+      {
+        ref: searchRef,
+        id,
+        maxLength: 500,
+        "aria-label": t("navSearchSessions"),
+        "aria-keyshortcuts": searchShortcut?.aria,
+        placeholder: t("navSearchSessions"),
+        value: query,
+        onChange: (event) => setQuery(sanitizeQuery(event.target.value)),
+        onKeyDown: handleKey
+      }
+    )
+  ), query && /* @__PURE__ */ import_react15.default.createElement(Tool, { label: t("navClearSearch"), onClick: clear }, /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "x", size: 17 }))), /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-heading" }, /* @__PURE__ */ import_react15.default.createElement("span", null, t("navFolders")), snapshot2.view.mode !== "flat" && /* @__PURE__ */ import_react15.default.createElement(Tool, { label: t("navCollapseAll"), onClick: onCollapse }, /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "arrows-in-simple" })), /* @__PURE__ */ import_react15.default.createElement(
+    Tool,
+    {
+      label: t("navNewWorkspaceFolder"),
+      onClick: (event) => env.openDialog({ action: "create", row: null, anchor: event.currentTarget })
+    },
+    /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "folder-simple-plus" })
+  ), env.canAddWorkspace !== false && /* @__PURE__ */ import_react15.default.createElement(
+    Tool,
+    {
+      ref: env.addWorkspaceRef,
+      label: t("navAddWorkspace"),
+      shortcut: addShortcut?.keys,
+      "aria-keyshortcuts": addShortcut?.aria,
+      onClick: onAddWorkspace
+    },
+    /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "cube" })
+  )));
+}
+var TOOLBAR_CSS = `
+.wsp-nav-toolbar{--toolbar-text:var(--dsw-alias-label-primary);--toolbar-muted:var(--dsw-alias-label-secondary);display:flex;flex-direction:column;flex:none;gap:6px;padding:3px 4px 3px 6px;font-size:14px;font-weight:400;color:var(--toolbar-muted)}
+.wsp-nav-toolbar button{display:flex;justify-content:center;align-items:center;color:inherit;background:transparent;border:none;border-radius:7px;cursor:pointer;padding:0;width:28px;height:28px;min-width:0}
+.wsp-nav-toolbar button:hover{background:color-mix(in srgb,var(--toolbar-text) 7%,transparent);color:var(--toolbar-text)}
+.wsp-nav-quick{display:flex;gap:clamp(8px,calc(10% - 18px),16px);padding-right:2px}
+.wsp-nav-quick>div{flex:3;min-width:0;display:flex;flex-direction:column;gap:3px;font-size:11.5px;font-weight:500;line-height:15px}
+.wsp-nav-quick>div:nth-child(2){flex:2}
+.wsp-nav-quick>div>span{padding-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.wsp-nav-keys{display:flex;padding:2px;border-radius:9px;background:color-mix(in srgb,var(--toolbar-text) 6%,transparent)}
+.wsp-nav-keys button{flex:1;height:25px}
+.wsp-nav-keys button[aria-pressed=true]{color:var(--toolbar-text);background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 3px #0002,inset 0 0 0 1px #8882}
+.wsp-nav-query{display:flex;align-items:center;gap:5px;height:30px;box-sizing:border-box;margin:2px 2px 0 0;padding:0 4px 0 9px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--toolbar-text)}
+.wsp-nav-query:focus-within{border-color:var(--dsw-alias-state-business-primary)}
+.wsp-nav-query label{display:flex;color:var(--toolbar-muted);cursor:text}
+.wsp-nav-query input{flex:1;min-width:0;font:inherit;font-size:13px;color:inherit;background:none;border:none;outline:none;padding:0 2px;height:100%}
+.wsp-nav-query input::placeholder{color:var(--toolbar-muted)}
+.wsp-nav-query button{width:22px;height:22px}
+.wsp-nav-heading{display:flex;align-items:center;gap:3px}
+.wsp-nav-heading>span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+`;
+
+// src/folders/drag.js
+function indexTree(tree) {
+  const index2 = /* @__PURE__ */ new Map();
+  function visit(siblings, parent) {
+    for (const row of siblings) {
+      const key = rowKey(row);
+      index2.set(key, { row, parent, siblings });
+      if (row.children) visit(row.children, key);
+    }
+  }
+  visit(tree, null);
+  return index2;
+}
+function ancestors(index2, key) {
+  const result = [];
+  for (let parent = index2.get(key)?.parent; parent; parent = index2.get(parent)?.parent) result.push(parent);
+  return result;
+}
+function canLift(row, snapshot2) {
+  return snapshot2.view.mode !== "flat" && row.kind !== "session" && !!parentOf(snapshot2, row);
+}
+function planDrop({ index: index2, snapshot: snapshot2 }, source, targetKey, half) {
+  const from = index2.get(source.key), to = index2.get(targetKey);
+  const row = from?.row, dest = to?.row;
+  if (!row || row.ungrouped || row.blank || row.archived || row.pinned !== source.pinned || source.key === targetKey || dest?.ungrouped || dest?.blank || row.workspaceId !== source.workspaceId || parentOf(snapshot2, row) !== source.parentId) return;
+  if (targetKey === null) return canLift(row, snapshot2) ? { row, position: "inside", parentId: null } : void 0;
+  if (!dest) return;
+  if (row.kind === dest.kind && row.kind !== "folder") {
+    if (from.parent !== to.parent || row.kind === "session" && row.pinned !== dest.pinned) return;
+    const peers = from.siblings.filter((item) => item.kind === row.kind && !item.ungrouped && !item.blank && item.pinned === row.pinned);
+    const after = half === "after";
+    const at = peers.indexOf(dest) + Number(after), previous = peers.indexOf(row);
+    if (at === previous || at === previous + 1) return;
+    return { row, dest, peers, position: half, before: peers[at]?.id };
+  }
+  if (snapshot2.view.mode === "flat") return;
+  const workspaceId = row.kind === "workspace" ? null : row.workspaceId;
+  if (row.kind === "session" && !workspaceId) return;
+  if (dest.kind === "workspace" && dest.id === workspaceId && source.parentId) {
+    return { row, position: "inside", parentId: null };
+  }
+  if (dest.kind === "folder" && dest.workspaceId === workspaceId && dest.id !== source.parentId && !ancestors(index2, targetKey).includes(source.key)) return { row, position: "inside", parentId: dest.id };
+}
+async function commitDrop(env, plan) {
+  const { row, dest, position } = plan;
+  if (position === "inside") {
+    await env.folders.move(row, plan.parentId);
+    env.reveal(row);
+  } else if (row.kind === "workspace") {
+    if (!env.ctx.remoteAccess.source("workspace", row.id, "workspace/insertBefore").getSnapshot()) return;
+    try {
+      await env.native.insertWorkspaceBefore(row.id, plan.before);
+    } catch {
+      env.notify(env.t("navReorderFailed"));
+    }
+  } else {
+    if (!env.ctx.remoteAccess.source("session", row.id, "workspace/insertSessionBefore").getSnapshot()) return;
+    const { ids, key, initial } = orderAccount(row, env);
+    let next = ids.filter((id) => id !== row.id);
+    const anchor = next.indexOf(dest.id);
+    if (anchor < 0 || ids.length === next.length) return;
+    next.splice(anchor + Number(position === "after"), 0, row.id);
+    if (env.snapshot.view.order === "time" && env.workspaceView.orderBy === "manual" && env.workspaceView.sessionOrderByAccount[key]?.length) {
+      const visible = new Set(plan.peers.map((peer) => peer.id));
+      const moved = next.filter((id) => visible.has(id));
+      let at = 0;
+      next = initial[key].map((id) => visible.has(id) ? moved[at++] : id);
+    }
+    env.props.actions.setSessionOrder(key, next, initial);
+    if (env.snapshot.view.order !== "manual") await env.folders.setView({ order: "manual" });
+  }
+}
+
+// src/folders/use-drag.js
+var import_react16 = require("react");
+var TYPE = "application/x-tinker-navigation";
+var SESSION_TYPE = "application/x-dsh-session";
+function useDrag(env) {
+  const source = (0, import_react16.useRef)(null), [lift, setLift] = (0, import_react16.useState)(null);
+  const marked = (0, import_react16.useRef)(null);
+  function clear() {
+    marked.current?.removeAttribute("data-drop");
+    marked.current = null;
+  }
+  function finish() {
+    clear();
+    source.current = null;
+    setLift(null);
+  }
+  (0, import_react16.useEffect)(() => {
+    document.addEventListener("dragend", finish, true);
+    return () => {
+      document.removeEventListener("dragend", finish, true);
+      clear();
+    };
+  }, []);
+  (0, import_react16.useEffect)(() => {
+    finish();
+  }, [env.ready, env.snapshot.view.mode, env.query]);
+  function bind(row, allowed) {
+    const targetKey = row ? rowKey(row) : null;
+    const session = row?.kind === "session";
+    const draggable = !!(row && (allowed || session) && !row.ungrouped && !row.blank && !row.archived && env.ready && !env.query.trim());
+    function plan(event) {
+      const origin = source.current?.node;
+      if (!origin?.isConnected || !origin.draggable || !env.ready || env.query.trim() || !Array.from(event.dataTransfer.types).includes(TYPE)) return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      return planDrop(env, source.current, targetKey, event.clientY < rect.top + rect.height / 2 ? "before" : "after");
+    }
+    return {
+      draggable,
+      onDragStart(event) {
+        if (!draggable || event.target !== event.currentTarget) {
+          event.preventDefault();
+          return;
+        }
+        if (session) {
+          event.dataTransfer.setData(SESSION_TYPE, row.id);
+          event.dataTransfer.effectAllowed = allowed ? "copyMove" : "copy";
+          if (!allowed) return;
+        } else event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData(TYPE, "move");
+        source.current = {
+          key: targetKey,
+          node: event.currentTarget,
+          parentId: parentOf(env.snapshot, row),
+          workspaceId: row.workspaceId,
+          pinned: row.pinned
+        };
+        if (canLift(row, env.snapshot)) setLift(row);
+      },
+      onDragOver(event) {
+        const next = plan(event);
+        if (!next) {
+          clear();
+          return;
+        }
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        if (marked.current !== event.currentTarget) {
+          clear();
+          marked.current = event.currentTarget;
+        }
+        marked.current.dataset.drop = next.position;
+      },
+      onDragLeave(event) {
+        if (marked.current === event.currentTarget && !(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) clear();
+      },
+      onDrop(event) {
+        const next = plan(event);
+        if (next && marked.current === event.currentTarget) {
+          event.preventDefault();
+          event.stopPropagation();
+          void commitDrop(env, next).catch(env.report);
+        }
+        finish();
+      },
+      onDragEnd: finish
+    };
+  }
+  return { lift, bind };
+}
+
+// src/folders/rows.jsx
+var import_react17 = __toESM(require("react"), 1);
+var import_dsh_client_ui_primitives11 = require("@deepseek-ai/dsh-client-ui-primitives");
+var marks = ["running", "flagged", "done", "waiting", "error"];
+var dot = { waiting: "warning", running: "ongoing", done: "done", error: "error" };
+var pending = { approval: "waitingApproval", "plan-review": "planReview", question: "waitingAnswer" };
+function statusName({ t, hostT }, key, row) {
+  if (key === "flagged") return t("unreadLabel");
+  if (key === "waiting" && !row) return t("navWaiting");
+  return hostT("status." + (key === "waiting" ? pending[row.pendingInteraction] : key === "error" ? "failed" : key === "done" ? "unread" : key));
+}
+function Hint({ label, children, className }) {
+  return /* @__PURE__ */ import_react17.default.createElement(import_dsh_client_ui_primitives11.Tooltip, { label, side: "bottom", portal: true, delayMs: 500 }, /* @__PURE__ */ import_react17.default.createElement("span", { className, role: "img", "aria-label": label }, children));
+}
+function Counts({ env, row }) {
+  const { aggregate: counts } = row;
+  return /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-counts" }, marks.map((key) => !counts[key] ? null : /* @__PURE__ */ import_react17.default.createElement(Hint, { key, className: `wsp-nav-${key}`, label: `${statusName(env, key)}: ${counts[key]}` }, key === "running" ? /* @__PURE__ */ import_react17.default.createElement(import_dsh_client_ui_primitives11.StateDot, { state: "ongoing" }) : counts[key])));
+}
+function Branch({ env, row, open }) {
+  const { t, settings } = env;
+  const workspace = row.kind === "workspace";
+  const art = workspace ? settings.features.workspaces && settings.appearances[row.id] : row.appearance ?? folderDefault(row);
+  const type = t(workspace ? "navWorkspaceRole" : row.workspaceId ? "navSessionFolder" : "navWorkspaceFolder");
+  return /* @__PURE__ */ import_react17.default.createElement(import_react17.default.Fragment, null, /* @__PURE__ */ import_react17.default.createElement(Glyph2, { name: open ? "caret-down" : "caret-right", size: 14 }), art ? /* @__PURE__ */ import_react17.default.createElement(Artwork2, { appearance: art }) : /* @__PURE__ */ import_react17.default.createElement(Glyph2, { name: open ? "folder-open" : "folder", size: 18 }), /* @__PURE__ */ import_react17.default.createElement(import_dsh_client_ui_primitives11.Tooltip, { label: row.path ? `${row.name} - ${row.path}` : row.name, side: "right", delayMs: 500, portal: true }, /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-title" }, row.name)), !open && /* @__PURE__ */ import_react17.default.createElement(Counts, { env, row }), /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-tail" }, !row.ungrouped && /* @__PURE__ */ import_react17.default.createElement(Hint, { label: type }, /* @__PURE__ */ import_react17.default.createElement(RoleIcon, { row, open })), /* @__PURE__ */ import_react17.default.createElement(Hint, { className: "wsp-nav-total", label: `${t("navTotal")}: ${row.aggregate.total}` }, row.aggregate.total)));
+}
+function Model({ env, row }) {
+  const ref = (0, import_react17.useRef)(null);
+  const selection = env.models[row.id] ?? row.model;
+  (0, import_react17.useEffect)(() => {
+    if (selection || !ref.current) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((item) => item.isIntersecting)) {
+        observer.disconnect();
+        env.ensureProjection(row.id);
+      }
+    });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [selection, row.id, env.ensureProjection]);
+  return /* @__PURE__ */ import_react17.default.createElement(
+    "span",
+    {
+      className: "wsp-icon wsp-nav-model",
+      ref,
+      "aria-label": vendorName(selection),
+      role: "img",
+      dangerouslySetInnerHTML: { __html: markSVG(selection) }
+    }
+  );
+}
+function timeFormatter(lang) {
+  const units = [["year", 365 * 86400], ["month", 30 * 86400], ["day", 86400], ["hour", 3600], ["minute", 60]].map(([unit, seconds]) => [new Intl.NumberFormat(lang, { style: "unit", unit, unitDisplay: "narrow" }), seconds]);
+  return (time, now) => {
+    const age = Math.max(0, (now - time) / 1e3);
+    const [format, seconds] = units.find(([, size]) => age >= size) ?? units.at(-1);
+    return format.format(Math.max(1, Math.floor(age / seconds)));
+  };
+}
+function highlight(text, pattern) {
+  if (!pattern || !text) return text;
+  return text.split(pattern).map((part, i) => i % 2 ? /* @__PURE__ */ import_react17.default.createElement("mark", { key: i }, part) : part);
+}
+function Session({ env, row, canRename }) {
+  const { t, hostT, native } = env;
+  const compact = { approval: "approval", "plan-review": "planReview", question: "answer" }[row.pendingInteraction];
+  const location = row.breadcrumb ?? env.names.get(row.workspaceId ?? "");
+  function rename(event) {
+    if (event.detail === 2 && !row.blank && canRename) native.requestSessionRename(row.id, row.name);
+  }
+  return /* @__PURE__ */ import_react17.default.createElement(import_react17.default.Fragment, null, /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-status" }, dot[row.status] && /* @__PURE__ */ import_react17.default.createElement(Hint, { label: statusName(env, row.status, row) }, /* @__PURE__ */ import_react17.default.createElement(import_dsh_client_ui_primitives11.StateDot, { state: dot[row.status] }))), env.settings.features.sessions && /* @__PURE__ */ import_react17.default.createElement(Model, { env, row }), /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-copy" }, /* @__PURE__ */ import_react17.default.createElement(import_dsh_client_ui_primitives11.Tooltip, { label: row.name, delayMs: 500, portal: true }, /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-title", onDoubleClick: rename }, highlight(row.name, env.pattern))), env.searching && /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-subtitle", title: location }, highlight(location, env.pattern)), row.snippet && /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-snippet" }, highlight(row.snippet, env.pattern))), !row.blank && /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-tail" }, row.archived ? /* @__PURE__ */ import_react17.default.createElement(Glyph2, { name: "archive", size: 14 }) : row.pinned && !env.searching ? /* @__PURE__ */ import_react17.default.createElement(Glyph2, { name: "push-pin", size: 13 }) : null, compact && !row.archived && /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-pending" }, hostT("status.compact." + compact)), row.flagged && /* @__PURE__ */ import_react17.default.createElement(Hint, { className: "wsp-nav-flagged", label: t("unreadLabel") }, /* @__PURE__ */ import_react17.default.createElement(FlagIcon, { filled: true, size: 15 })), /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-age" }, row.time > 0 && env.age(row.time, env.now))));
+}
+function onTreeKey(event, env, row, open, activate) {
+  if (event.defaultPrevented || event.target !== event.currentTarget || event.isComposing || event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  const key = rowKey(row), list = env.visible, at = list.indexOf(key);
+  let next;
+  switch (event.key) {
+    case "Enter":
+    case " ":
+      if (!event.repeat) activate();
+      break;
+    case "ArrowDown":
+      next = list[at + 1];
+      break;
+    case "ArrowUp":
+      next = list[at - 1];
+      break;
+    case "Home":
+      next = list[0];
+      break;
+    case "End":
+      next = list.at(-1);
+      break;
+    case "ArrowRight":
+      if (row.children && !open) activate();
+      else if (row.children?.length) next = rowKey(row.children[0]);
+      break;
+    case "ArrowLeft":
+      if (open) activate();
+      else if (!env.searching) next = env.index.get(key)?.parent;
+      break;
+    default:
+      return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  if (next) env.nodes.get(next)?.focus();
+}
+function Row({ env, row, depth, reorder = true, canRename }) {
+  const { triggerProps, tools, open: menuOpen } = useRowMenu(env, row);
+  const key = rowKey(row), chat = row.kind === "session";
+  const open = !chat && env.isExpanded(key);
+  const activate = () => chat ? env.openSession(row) : env.toggle(key, !open);
+  const description = chat ? [row.status !== "idle" && statusName(env, row.status, row), row.flagged && env.t("unreadLabel")] : [`${env.t("navTotal")}: ${row.aggregate.total}`, ...!open ? marks.filter((k) => row.aggregate[k]).map((k) => `${statusName(env, k)}: ${row.aggregate[k]}`) : []];
+  return /* @__PURE__ */ import_react17.default.createElement(
+    "div",
+    {
+      className: "wsp-nav-row",
+      role: "treeitem",
+      "aria-label": row.name,
+      "aria-description": description.filter(Boolean).join(", "),
+      "aria-level": depth + 1,
+      "aria-expanded": chat ? void 0 : open,
+      "aria-selected": chat ? row.selected : void 0,
+      "data-wsp-row": key,
+      "data-kind": row.kind,
+      "data-archived": row.archived || void 0,
+      "data-menu": menuOpen || void 0,
+      ref: (node) => {
+        if (node) env.nodes.set(key, node);
+        else env.nodes.delete(key);
+      },
+      style: { "--level": depth },
+      ...env.drag.bind(row, reorder),
+      ...triggerProps,
+      tabIndex: 0,
+      onClick: (event) => {
+        if (!event.defaultPrevented && !event.target.closest("button,input,[role=menuitem]")) activate();
+      },
+      onKeyDown: (event) => {
+        triggerProps.onKeyDown?.(event);
+        onTreeKey(event, env, row, open, activate);
+      }
+    },
+    chat ? /* @__PURE__ */ import_react17.default.createElement(Session, { env, row, canRename }) : /* @__PURE__ */ import_react17.default.createElement(Branch, { env, row, open }),
+    tools && /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-tools", onClick: (event) => event.stopPropagation() }, tools)
+  );
+}
+function SessionRow({ env, row, depth }) {
+  const reorder = env.props.useSessionAccess(row.id, "workspace/insertSessionBefore");
+  const canRename = env.props.useSessionAccess(row.id, "session/rename");
+  return /* @__PURE__ */ import_react17.default.createElement(Row, { ...{ env, row, depth, reorder, canRename } });
+}
+function WorkspaceRow({ env, row, depth }) {
+  const reorder = env.props.useWorkspaceAccess(row.id, "workspace/insertBefore");
+  return /* @__PURE__ */ import_react17.default.createElement(Row, { ...{ env, row, depth, reorder } });
+}
+function Rows({ env, roots }) {
+  const [now, setNow] = (0, import_react17.useState)(Date.now);
+  (0, import_react17.useEffect)(() => {
+    const timer = setInterval(() => setNow(Date.now()), 6e4);
+    return () => clearInterval(timer);
+  }, []);
+  const age = (0, import_react17.useMemo)(() => timeFormatter(env.lang), [env.lang]);
+  const pattern = (0, import_react17.useMemo)(() => {
+    const query = env.query.trim();
+    if (!query) return null;
+    const words = query.split(/\s+/).map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    return new RegExp(`(${words.join("|")})`, "iu");
+  }, [env.query]);
+  const visible = [], data = { ...env, visible, now, age, pattern };
+  function level(items, depth) {
+    return items.map((row) => {
+      const key = rowKey(row);
+      visible.push(key);
+      const Item = row.kind === "session" ? SessionRow : row.kind === "workspace" && !row.ungrouped ? WorkspaceRow : Row;
+      const expanded = row.children && env.isExpanded(key);
+      return /* @__PURE__ */ import_react17.default.createElement(import_react17.default.Fragment, { key }, /* @__PURE__ */ import_react17.default.createElement(Item, { env: data, row, depth }), expanded && (row.children.length ? level(row.children, depth + 1) : /* @__PURE__ */ import_react17.default.createElement("div", { className: "wsp-nav-empty", style: { "--level": depth + 1 } }, env.t(row.kind === "workspace" ? "navNoSessions" : row.workspaceId ? "navEmptyFolder" : "navNoWorkspaces"))));
+    });
+  }
+  return /* @__PURE__ */ import_react17.default.createElement("div", { role: "tree", className: "wsp-nav-tree", "aria-label": env.t("navFolders") }, level(roots, 0));
+}
+
+// src/folders/styles.js
+var PANEL_CSS = `
+.wsp-nav{--nav-muted:var(--dsw-alias-label-secondary);--nav-quiet:var(--dsw-alias-label-tertiary);--nav-accent:var(--dsw-alias-state-business-primary);--nav-text:var(--dsw-alias-label-primary);--nav-hover:var(--dsw-alias-interactive-bg-hover);display:flex;position:relative;flex:1;flex-direction:column;min-width:0;min-height:0;box-sizing:border-box;color:var(--nav-text);font-size:14px;line-height:20px}
+.wsp-nav[data-wide=true]{flex:none;max-height:100cqh}
+.wsp-nav-header{position:relative;flex:none;min-width:0}
+.wsp-nav-rail{display:flex;flex-direction:column;align-items:center}
+.wsp-nav-rail button{width:36px;height:36px}
+.wsp-nav-scroller{min-height:0;overflow:auto;overscroll-behavior-x:none;scrollbar-width:none;flex:0 1 auto;padding-bottom:12px;scroll-padding-block:4px}
+.wsp-nav-scroller::-webkit-scrollbar{display:none}
+.wsp-nav-tree{container-type:inline-size;padding-inline:4px;box-sizing:border-box}
+.wsp-nav-row,.wsp-nav-empty{--step:16px;--indent:min(calc(var(--level)*var(--step)),max(0px,100cqi - 208px));box-sizing:border-box;position:relative;display:flex;align-items:center;gap:4px;width:100%;padding:4px 6px 4px calc(5px + var(--indent));border-radius:8px;min-height:32px;cursor:pointer;user-select:none;line-height:20px}
+.wsp-nav-row::before,.wsp-nav-empty::before{content:'';position:absolute;inset:0 auto 0 11.5px;width:var(--indent);background:repeating-linear-gradient(90deg,var(--dsw-alias-border-l2) 0 1px,transparent 1px var(--step));pointer-events:none}
+.wsp-nav-row[data-kind=session]{--indent:min(calc(var(--level)*var(--step)),max(0px,100cqi - 192px))}
+.wsp-nav-row[data-archived]{color:var(--nav-muted)}
+.wsp-nav-row:hover,.wsp-nav-row[data-menu]{background:var(--nav-hover)}
+.wsp-nav-row[aria-selected=true]{background:color-mix(in srgb,var(--nav-text) 10%,transparent);color:var(--nav-text)}
+.wsp-nav-row:focus-visible,.wsp-nav-link:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--nav-accent));outline-offset:-2px}
+.wsp-nav-row>.wsp-nav-glyph{color:var(--nav-muted)}
+.wsp-nav-row>.wsp-nav-glyph:first-child{margin-inline-end:-2px}
+.wsp-nav-row>.wsp-icon,.wsp-nav-row>.wsp-nav-glyph:nth-child(2){font-size:16px;width:16px;height:16px;flex-basis:16px}
+.wsp-nav-title,.wsp-nav-copy,.wsp-nav-subtitle{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wsp-nav-row>.wsp-nav-title,.wsp-nav-copy{flex:1}
+.wsp-nav-subtitle,.wsp-nav-snippet{font-size:12px;line-height:17px;color:var(--nav-muted)}
+.wsp-nav-snippet{display:-webkit-box;white-space:normal;overflow:hidden;overflow-wrap:anywhere;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.wsp-nav-copy mark{color:inherit;background:color-mix(in srgb,var(--nav-accent) 22%,transparent);border-radius:2px}
+.wsp-nav-status{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;height:18px}
+.wsp-nav-status>span,.wsp-nav-tail>span,.wsp-nav-counts>span{display:inline-flex;align-items:center;justify-content:center}
+.wsp-nav-model{width:16px;height:16px;flex-basis:16px}
+.wsp-nav-tail,.wsp-nav-tools,.wsp-nav-counts{display:inline-flex;align-items:center;gap:6px;flex:none;color:var(--nav-muted);font-size:12px;font-variant-numeric:tabular-nums}
+.wsp-nav-tail{color:var(--nav-quiet);gap:5px}
+.wsp-nav-row[data-kind=session] .wsp-nav-tail{font-size:11px}
+.wsp-nav-tail>.wsp-nav-total,.wsp-nav-tail>.wsp-nav-age{min-width:26px;justify-content:flex-end}
+.wsp-nav-tail>.wsp-nav-age{width:26px;white-space:nowrap}
+.wsp-nav-total{font-weight:500}
+.wsp-nav-tail>.wsp-nav-pending{display:block;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-state-warn-label)}
+.wsp-nav-counts{font-weight:600;max-width:47%;flex-wrap:wrap;justify-content:flex-end;row-gap:0;line-height:16px}
+.wsp-nav-counts:empty{display:none}
+.wsp-nav-flagged{color:var(--nav-accent)}
+.wsp-nav-tail>.wsp-nav-flagged{width:17px}
+.wsp-nav-done{color:var(--dsw-alias-state-success-primary)}
+.wsp-nav-waiting{color:var(--dsw-alias-state-warn-label)}
+.wsp-nav-error{color:var(--dsw-alias-state-error-primary)}
+.wsp-nav-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;gap:0}
+.wsp-nav-tools .wsp-nav-tool{width:20px;height:24px}
+.wsp-nav-row:is(:hover,:focus-visible,:has(:focus-visible),[data-menu]) .wsp-nav-tools{position:static;transform:none;opacity:1;pointer-events:auto}
+.wsp-nav-row:has(.wsp-nav-tools):is(:hover,:focus-visible,:has(:focus-visible),[data-menu]) .wsp-nav-tail{display:none}
+@media(hover:none){.wsp-nav-tools{position:static;transform:none;opacity:1;pointer-events:auto}.wsp-nav-row[data-kind=session] .wsp-nav-tail>span:not(.wsp-nav-flagged){display:none}}
+.wsp-nav-empty{font-size:12px;color:var(--nav-quiet);padding-left:calc(21px + var(--indent));cursor:default}
+.wsp-nav-link{display:block;border:none;background:none;cursor:pointer;color:var(--nav-accent);margin:4px auto;padding:4px 8px;font-size:13px}
+.wsp-nav-message{padding:10px;text-align:center;color:var(--nav-muted);font-size:13px}
+.wsp-nav-top{position:absolute;inset:auto 4px 2px;z-index:2;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;height:32px;font-size:13px;font-weight:500;border:1px dashed var(--nav-accent);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--nav-accent)}
+.wsp-nav [data-drop=inside]{box-shadow:inset 0 0 0 1px var(--nav-accent);background:color-mix(in srgb,var(--nav-accent) 15%,var(--dsw-alias-bg-layer-2))}
+.wsp-nav-row:is([data-drop=before],[data-drop=after])::after{content:'';position:absolute;inset:auto 4px;height:2px;border-radius:2px;background:var(--nav-accent);pointer-events:none}
+.wsp-nav-row[data-drop=before]::after{top:0}.wsp-nav-row[data-drop=after]::after{bottom:0}
+`;
+
+// src/folders/panel.jsx
+var NAV_CSS = COMMON_CSS + PANEL_CSS + TOOLBAR_CSS + MENU_CSS + DIALOG_CSS;
+function Rail({ env }) {
+  const { native, t, shortcuts } = env;
+  return /* @__PURE__ */ import_react18.default.createElement("div", { className: "wsp-nav-rail" }, env.canAddWorkspace && /* @__PURE__ */ import_react18.default.createElement(
+    Tool,
+    {
+      ref: env.addWorkspaceRef,
+      label: t("navAddWorkspace"),
+      onClick: native.requestAddWorkspace,
+      shortcut: shortcuts.find((row) => row.id === "workspace.add")?.keys
+    },
+    /* @__PURE__ */ import_react18.default.createElement(Glyph2, { name: "cube", size: 18 })
+  ), /* @__PURE__ */ import_react18.default.createElement(
+    Tool,
+    {
+      label: t("navSearchSessions"),
+      onClick: native.requestSearch,
+      shortcut: shortcuts.find((row) => row.id === "session.search")?.keys
+    },
+    /* @__PURE__ */ import_react18.default.createElement(Glyph2, { name: "magnifying-glass", size: 18 })
+  ));
+}
+function TopLevel({ env }) {
+  const row = env.drag.lift;
+  if (!row) return null;
+  const text = row.kind === "workspace" ? env.t("navNoFolder") : row.workspaceId ? env.t("navTopIn").replace("{name}", () => env.names.get(row.workspaceId)) : env.t("navMoveTop");
+  return /* @__PURE__ */ import_react18.default.createElement("div", { className: "wsp-nav-top", ...env.drag.bind(null, false) }, /* @__PURE__ */ import_react18.default.createElement(Glyph2, { name: "stack" }), /* @__PURE__ */ import_react18.default.createElement("span", { className: "wsp-nav-title" }, text));
+}
+function Empty({ env }) {
+  const { t, hostT, searching, folders, snapshot: snapshot2 } = env;
+  if (searching) return /* @__PURE__ */ import_react18.default.createElement("div", { className: "wsp-nav-message" }, hostT("search.noMatches"));
+  if (snapshot2.view.archive !== "only") return /* @__PURE__ */ import_react18.default.createElement("div", { className: "wsp-nav-message" }, t(snapshot2.view.mode === "flat" ? "navNoSessions" : "navNoWorkspaces"));
+  return /* @__PURE__ */ import_react18.default.createElement("div", { className: "wsp-nav-message" }, hostT("empty.noneArchived"), /* @__PURE__ */ import_react18.default.createElement("button", { type: "button", className: "wsp-nav-link", onClick: () => folders.setView({ archive: "hide" }).catch(env.report) }, hostT("empty.viewOthers")));
+}
+function makeFolderPanel(ctx, services) {
+  const hostT = ctx.locale.bind("workspace");
+  const memory = { query: "", top: 0, searchRequest: void 0 };
+  return function FolderPanel(props) {
+    return /* @__PURE__ */ import_react18.default.createElement(Browser, { ...{ ctx, services, props, hostT, memory } });
+  };
+}
+function Browser({ ctx, services, props, hostT, memory }) {
+  const { prefs, reminders, folders, currentModels } = services;
+  const { native, t, wide, collapsed, expandSidebar } = props;
+  const lang = t("language");
+  const snapshot2 = useStore(folders), settings = useStore(prefs), flags = useStore(reminders), models = useStore(currentModels);
+  const workspaceKeys = useStore(native.hooks.workspaceShortcuts), shortcuts = useStore(native.hooks.shortcuts);
+  const hasDirectoryFlow = useStore(native.hooks.directoryFlow);
+  const hasPicker = (0, import_react18.useSyncExternalStore)(
+    (0, import_react18.useCallback)((listener) => ctx.slots.subscribe("workspace.picker.directoryFlow", listener), [ctx]),
+    () => ctx.slots.entriesOfSlot("workspace.picker.directoryFlow").length > 0
+  );
+  const canAddWorkspace = hasDirectoryFlow && hasPicker;
+  const workspaces = props.useWorkspaces((value) => value), sessions = props.useSessions((value) => value);
+  const workspaceView = props.useStore((value) => value);
+  if (!["manual", "updated"].includes(workspaceView?.orderBy) || !workspaceView.sessionOrderByAccount || typeof props.actions?.setSessionOrder !== "function") throw new Error("Unsupported workspace order");
+  const statuses = props.useSessionStatus((value) => value), panelActive = props.usePanelInfo((info) => info.activePanelId !== null);
+  const { bindScrollerRef } = props.useSectionScroller();
+  const ready = workspaces.phase === "ready" && workspaces.state !== "loading" && sessions.phase === "ready";
+  const { spaces, rows: rows2, currentId, viewedId: viewedId2 } = (0, import_react18.useMemo)(() => {
+    const data = projectRows({ workspaces, sessions, statuses, panelActive, hostT });
+    for (const row of data.rows) row.flagged = settings.features.unread && Object.hasOwn(flags.unread, row.id);
+    return data;
+  }, [workspaces, sessions, statuses, panelActive, hostT, lang, flags, settings.features.unread]);
+  const names2 = (0, import_react18.useMemo)(() => new Map(spaces.map((space) => [space.id, space.name])), [spaces]);
+  const tree = (0, import_react18.useMemo)(() => buildTree({ spaces, rows: rows2, snapshot: snapshot2, workspaceView }), [spaces, rows2, snapshot2, workspaceView]);
+  const index2 = (0, import_react18.useMemo)(() => indexTree(tree), [tree]);
+  const [query, setQuery] = (0, import_react18.useState)(memory.query), [request, openDialog] = (0, import_react18.useState)(null);
+  const [toast, setToast] = (0, import_react18.useState)(null), [revealTarget, show] = (0, import_react18.useState)(null);
+  const notify = (text) => setToast({ text, key: performance.now() });
+  const report = (reason) => notify(t(storageErrorKey(reason, "navFolderWrite")));
+  const nodes = (0, import_react18.useRef)(/* @__PURE__ */ new Map()).current, scroller = (0, import_react18.useRef)(null), addWorkspaceRef = (0, import_react18.useRef)(null), searchRef = (0, import_react18.useRef)(null);
+  const searching = query.trim() !== "";
+  const bindScroller = (0, import_react18.useCallback)((node) => {
+    if (node) node.scrollTop = memory.top;
+    scroller.current = node;
+    bindScrollerRef(node);
+  }, [bindScrollerRef, memory]);
+  (0, import_react18.useLayoutEffect)(() => {
+    memory.query = query;
+  }, [query]);
+  (0, import_react18.useLayoutEffect)(() => () => {
+    if (!native.hooks.workspaceActionRequest.getSnapshot() || !folders.getSnapshot().enabled) {
+      memory.query = "";
+      memory.top = 0;
+      memory.searchRequest = void 0;
+    }
+  }, [native.hooks.workspaceActionRequest, folders, memory]);
+  const focusPending = (0, import_react18.useRef)(false);
+  (0, import_react18.useEffect)(() => {
+    const id = workspaceKeys.searchRequest;
+    const focus = memory.searchRequest != null && id !== memory.searchRequest;
+    memory.searchRequest = id;
+    if (focus) {
+      native.closeAddWorkspace();
+      focusPending.current = true;
+      if (!wide || collapsed || searchRef.current?.closest("[inert]")) expandSidebar();
+    }
+    if (focusPending.current && wide && !collapsed && searchRef.current && !searchRef.current.closest("[inert]")) {
+      focusPending.current = false;
+      searchRef.current.focus({ preventScroll: true });
+      searchRef.current.select();
+    }
+  }, [workspaceKeys.searchRequest, wide, collapsed]);
+  const currentPath = (0, import_react18.useMemo)(() => new Set(ancestors(index2, `session:${viewedId2}`)), [index2, viewedId2]);
+  const isExpanded = (key) => snapshot2.expanded[key] ?? currentPath.has(key);
+  const toggle = (key, value) => folders.setExpanded({ [key]: value }).catch(report);
+  const collapse = () => {
+    const changes = {};
+    for (const [key, { row }] of index2) if (row.children && isExpanded(key)) changes[key] = false;
+    if (Object.keys(changes).length) void folders.setExpanded(changes).catch(report);
+  };
+  const prior = (0, import_react18.useRef)(viewedId2);
+  (0, import_react18.useEffect)(() => {
+    if (!viewedId2) return;
+    if (prior.current && viewedId2 !== prior.current && !searching) {
+      const key = `session:${viewedId2}`;
+      show((target) => target?.key === key ? target : { key });
+    }
+    prior.current = viewedId2;
+  }, [viewedId2, searching]);
+  function reveal(row, draftParent) {
+    const latest2 = folders.getSnapshot();
+    const patch = {};
+    if (row.kind !== "session" && latest2.view.mode === "flat") patch.mode = "tree";
+    if (latest2.view.archive === "only" && !row.archived) patch.archive = draftParent ? "hide" : "all";
+    const select = () => {
+      setQuery("");
+      show({ key: rowKey(row), draftParent });
+    };
+    if (Object.keys(patch).length) void folders.setView(patch).then(select, report);
+    else select();
+  }
+  (0, import_react18.useLayoutEffect)(() => {
+    if (!revealTarget || !ready || searching || !wide) return;
+    const { key, draftParent } = revealTarget;
+    const parent = snapshot2.view.mode === "flat" ? null : draftParent;
+    const path = parent ? [parent, ...ancestors(index2, parent)] : ancestors(index2, key);
+    const hidden2 = path.filter((id) => index2.has(id) && !isExpanded(id));
+    if (hidden2.length) {
+      const patch = Object.fromEntries(hidden2.map((id) => [id, true]));
+      void folders.setExpanded(patch).catch((reason) => {
+        show(null);
+        report(reason);
+      });
+      return;
+    }
+    if (draftParent && (!nodes.has(key) || parent && index2.get(key)?.parent !== parent)) return;
+    nodes.get(key)?.scrollIntoView({ block: "nearest" });
+    show(null);
+  }, [index2, wide, ready, searching, revealTarget, snapshot2.view.mode]);
+  function openSession(row) {
+    if (row.archived) {
+      native.notifyArchivedNotOpenable();
+      return;
+    }
+    if (searching) reveal(row);
+    native.open(row.id);
+  }
+  async function newSession(workspaceId, folderId, picked = false) {
+    if (!workspaceId || !picked && !names2.has(workspaceId)) return;
+    let draft;
+    try {
+      await ctx.uiWorkspace.openWorkspace(workspaceId, (id) => {
+        draft = { id, kind: "session", workspaceId };
+      });
+    } catch {
+      notify(t("navNewFailed"));
+      return;
+    }
+    if (!draft || !folders.getSnapshot().enabled) return;
+    try {
+      if (parentOf(folders.getSnapshot(), draft) !== folderId) await folders.move(draft, folderId);
+      reveal(draft, folderId ? `folder:${folderId}` : `workspace:${workspaceId}`);
+    } catch (reason) {
+      report(reason);
+    }
+  }
+  const env = {
+    ...services,
+    ctx,
+    props,
+    native,
+    t,
+    lang,
+    hostT,
+    settings,
+    models,
+    shortcuts,
+    snapshot: snapshot2,
+    ready,
+    workspaceView,
+    workspaces,
+    sessions,
+    rows: rows2,
+    spaces,
+    names: names2,
+    currentId,
+    query,
+    setQuery,
+    searching,
+    index: index2,
+    nodes,
+    openDialog,
+    reveal,
+    openSession,
+    isExpanded,
+    toggle,
+    newSession,
+    notify,
+    report,
+    addWorkspaceRef,
+    canAddWorkspace
+  };
+  const drag = useDrag(env);
+  const search = useFolderSearch({ ...env, query: wide && !collapsed ? query : "" });
+  const latest = (0, import_react18.useRef)(env);
+  (0, import_react18.useLayoutEffect)(() => {
+    latest.current = env;
+  });
+  (0, import_react18.useLayoutEffect)(() => registerFolderMenus(() => latest.current), []);
+  const roots = searching ? search.results : tree;
+  const onEnter = () => {
+    if (search.results[0]) openSession(search.results[0]);
+  };
+  function onPick(id) {
+    native.closeAddWorkspace();
+    void newSession(id, null, true);
+  }
+  return /* @__PURE__ */ import_react18.default.createElement("div", { "data-wsp-owned": "", className: "wsp-nav", "data-wide": wide }, /* @__PURE__ */ import_react18.default.createElement("div", { "data-sidebar-workspace-header": "", className: "wsp-nav-header" }, wide ? /* @__PURE__ */ import_react18.default.createElement(Toolbar, { env, onCollapse: collapse, onAddWorkspace: native.requestAddWorkspace, ...{ searchRef, onEnter } }) : /* @__PURE__ */ import_react18.default.createElement(Rail, { env }), drag.lift && /* @__PURE__ */ import_react18.default.createElement(TopLevel, { env: { ...env, drag } })), /* @__PURE__ */ import_react18.default.createElement(
+    "div",
+    {
+      ref: wide ? bindScroller : void 0,
+      className: "wsp-nav-scroller",
+      "data-sidebar-list-area": "",
+      onScroll: (event) => {
+        memory.top = event.currentTarget.scrollTop;
+      }
+    },
+    wide && /* @__PURE__ */ import_react18.default.createElement(import_react18.default.Fragment, null, /* @__PURE__ */ import_react18.default.createElement(Rows, { env: { ...env, drag }, roots }), (!ready || search.pending) && /* @__PURE__ */ import_react18.default.createElement("div", { role: "status", className: "wsp-nav-message" }, /* @__PURE__ */ import_react18.default.createElement(import_dsh_client_ui_primitives12.StateDot, { state: "ongoing" })), search.error && /* @__PURE__ */ import_react18.default.createElement("div", { role: "alert", className: "wsp-error" }, t("navSearchError")), search.hasMore && /* @__PURE__ */ import_react18.default.createElement("button", { className: "wsp-nav-link", type: "button", onClick: search.loadMore }, t("navSearchMore")), !roots.length && ready && !search.pending && !search.error && !search.hasMore && /* @__PURE__ */ import_react18.default.createElement(Empty, { env }))
+  ), canAddWorkspace && props.renderFactorySlot("workspace.picker", {
+    open: workspaceKeys.addRequested,
+    anchorRef: addWorkspaceRef,
+    onPick,
+    onClose: native.closeAddWorkspace
+  }), request && /* @__PURE__ */ import_react18.default.createElement(FolderDialogs, { env, request, onClose: () => openDialog(null) }), toast && /* @__PURE__ */ import_react18.default.createElement(import_dsh_client_ui_primitives12.Toast, { key: toast.key, text: toast.text, icon: /* @__PURE__ */ import_react18.default.createElement(Glyph2, { name: "warning-circle" }), holdMs: 6500, onDone: () => setToast(null) }));
+}
+
 // src/client.jsx
 var inject = ["slots", "locale", "sessions", "workspaces", "modelDirectories", "remote", "remote.session"];
 var NS = "workspacePlus";
 function SettingsFeature({ label, description, checked, onChange, disabled = false }) {
-  return /* @__PURE__ */ import_react11.default.createElement("div", { className: "wsp-settings-feature" }, /* @__PURE__ */ import_react11.default.createElement("div", { className: "wsp-settings-feature-copy" }, /* @__PURE__ */ import_react11.default.createElement("div", { className: "wsp-settings-feature-label" }, label), /* @__PURE__ */ import_react11.default.createElement("div", { className: "wsp-settings-feature-description" }, description)), /* @__PURE__ */ import_react11.default.createElement(import_dsh_client_ui_primitives9.Switch, { label, checked, onChange, disabled }));
+  return /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-feature" }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-feature-copy" }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-feature-label" }, label), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-feature-description" }, description)), /* @__PURE__ */ import_react19.default.createElement(import_dsh_client_ui_primitives13.Switch, { label, checked, onChange, disabled }));
 }
-function Settings({ prefs, profilePrefs, reminders, backups, directories, t }) {
-  const state = useStore(prefs), profileState = useStore(profilePrefs), unreadState = useStore(reminders), [error, setError] = (0, import_react11.useState)("");
-  const [activeTab, setActiveTab] = (0, import_react11.useState)("features"), tabsId = (0, import_react11.useId)(), tabRefs = (0, import_react11.useRef)([]);
+function Settings({ prefs, profilePrefs, reminders, folders, availability, backups, directories, t }) {
+  const state = useStore(prefs), profileState = useStore(profilePrefs), unreadState = useStore(reminders), [error, setError] = (0, import_react19.useState)("");
+  const layout = useStore(folders), unavailable = useStore(availability);
+  const navigationError = layout.errorKey || unavailable;
+  const [activeTab, setActiveTab] = (0, import_react19.useState)("features"), tabsId = (0, import_react19.useId)(), tabRefs = (0, import_react19.useRef)([]);
   const tabs = ["features", "recovery"];
   function onTabKeyDown(event, index2) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing || event.nativeEvent?.isComposing) return;
@@ -11324,8 +14048,8 @@ function Settings({ prefs, profilePrefs, reminders, backups, directories, t }) {
       setError(profilePrefs.getSnapshot().error && e.code === profilePrefs.getSnapshot().error ? "" : storageErrorKey(e, fallback));
     }
   }
-  const feature = (key) => /* @__PURE__ */ import_react11.default.createElement(SettingsFeature, { key, label: t(key), description: t(key + "Description"), checked: state.features[key], onChange: (next) => safe(() => withSettingsLock(() => prefs.toggle(key, next))) });
-  return /* @__PURE__ */ import_react11.default.createElement("section", { className: "wsp-panel" }, /* @__PURE__ */ import_react11.default.createElement("div", { className: "wsp-settings-heading" }, /* @__PURE__ */ import_react11.default.createElement("h2", null, "Tinker"), /* @__PURE__ */ import_react11.default.createElement(GitHubButton, null)), /* @__PURE__ */ import_react11.default.createElement("div", { className: "wsp-settings-tabs", role: "tablist", "aria-label": t("settingsTabsLabel") }, tabs.map((tab, index2) => /* @__PURE__ */ import_react11.default.createElement(
+  const feature = (key, label = key) => /* @__PURE__ */ import_react19.default.createElement(SettingsFeature, { key, label: t(label), description: t(key + "Description"), checked: state.features[key], onChange: (next) => safe(() => withSettingsLock(() => prefs.toggle(key, next))) });
+  return /* @__PURE__ */ import_react19.default.createElement("section", { className: "wsp-panel" }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-heading" }, /* @__PURE__ */ import_react19.default.createElement("h2", null, "Tinker"), /* @__PURE__ */ import_react19.default.createElement(GitHubButton, null)), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-tabs", role: "tablist", "aria-label": t("settingsTabsLabel") }, tabs.map((tab, index2) => /* @__PURE__ */ import_react19.default.createElement(
     "button",
     {
       key: tab,
@@ -11343,11 +14067,21 @@ function Settings({ prefs, profilePrefs, reminders, backups, directories, t }) {
       onKeyDown: (event) => onTabKeyDown(event, index2)
     },
     t(tab + "Tab")
-  ))), (state.error || error) && /* @__PURE__ */ import_react11.default.createElement("div", { role: "alert", className: "wsp-error" }, t(error || state.errorKey)), (unreadState.error || unreadState.lastError) && /* @__PURE__ */ import_react11.default.createElement("div", { role: "alert", className: "wsp-error" }, flagFailure(t, unreadState)), /* @__PURE__ */ import_react11.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-features-panel`, "aria-labelledby": `${tabsId}-features-tab`, hidden: activeTab !== "features", tabIndex: 0 }, /* @__PURE__ */ import_react11.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react11.default.createElement("h3", null, t("settingsAppearance")), /* @__PURE__ */ import_react11.default.createElement("div", { className: "wsp-settings-card" }, feature("workspaces"), /* @__PURE__ */ import_react11.default.createElement(SettingsFeature, { label: t("profileFeature"), description: t("profileFeatureDescription"), checked: profileState.enabled, disabled: Boolean(profileState.error), onChange: (next) => safe(() => withSettingsLock(() => profilePrefs.toggle(next))) }), feature("branding")), profileState.error && /* @__PURE__ */ import_react11.default.createElement("div", { role: "alert", className: "wsp-error" }, t(profileState.error), " ", /* @__PURE__ */ import_react11.default.createElement(import_dsh_client_ui_primitives9.Button, { size: "sm", onClick: () => safe(() => profilePrefs.retry()) }, t("retry")))), /* @__PURE__ */ import_react11.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react11.default.createElement("h3", null, t("settingsModelLogos")), /* @__PURE__ */ import_react11.default.createElement("div", { className: "wsp-settings-card" }, feature("composer"), feature("sessions"))), /* @__PURE__ */ import_react11.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react11.default.createElement("h3", null, t("settingsChats")), /* @__PURE__ */ import_react11.default.createElement("div", { className: "wsp-settings-card" }, feature("unread")))), /* @__PURE__ */ import_react11.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-recovery-panel`, "aria-labelledby": `${tabsId}-recovery-tab`, hidden: activeTab !== "recovery", tabIndex: 0 }, activeTab === "recovery" && /* @__PURE__ */ import_react11.default.createElement(BackupTab, { ...{ backups, directories, t, prefs, profilePrefs, reminders, state, unreadState, profileState, tabsId, safe }, onRestored: () => setError("") })));
+  ))), (state.error || error) && /* @__PURE__ */ import_react19.default.createElement("div", { role: "alert", className: "wsp-error" }, t(error || state.errorKey)), (unreadState.error || unreadState.lastError) && /* @__PURE__ */ import_react19.default.createElement("div", { role: "alert", className: "wsp-error" }, flagFailure(t, unreadState)), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-features-panel`, "aria-labelledby": `${tabsId}-features-tab`, hidden: activeTab !== "features", tabIndex: 0 }, /* @__PURE__ */ import_react19.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react19.default.createElement("h3", null, t("settingsAppearance")), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-card" }, feature("workspaces"), /* @__PURE__ */ import_react19.default.createElement(SettingsFeature, { label: t("profileFeature"), description: t("profileFeatureDescription"), checked: profileState.enabled, disabled: Boolean(profileState.error), onChange: (next) => safe(() => withSettingsLock(() => profilePrefs.toggle(next))) }), feature("branding")), profileState.error && /* @__PURE__ */ import_react19.default.createElement("div", { role: "alert", className: "wsp-error" }, t(profileState.error), " ", /* @__PURE__ */ import_react19.default.createElement(import_dsh_client_ui_primitives13.Button, { size: "sm", onClick: () => safe(() => profilePrefs.retry()) }, t("retry")))), /* @__PURE__ */ import_react19.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react19.default.createElement("h3", null, t("settingsModelLogos")), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-card" }, feature("composer"), feature("sessions"))), /* @__PURE__ */ import_react19.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react19.default.createElement("h3", null, t("settingsChats")), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-card" }, feature("unread", "unreadRecoveryTitle"))), (unavailable !== "navUnavailable" || layout.enabled || layout.error) && /* @__PURE__ */ import_react19.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react19.default.createElement("h3", null, t("navNavigation")), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-card" }, /* @__PURE__ */ import_react19.default.createElement(
+    SettingsFeature,
+    {
+      label: t("navFeature"),
+      description: t("navFeatureDescription"),
+      checked: layout.enabled,
+      disabled: Boolean(navigationError && !layout.enabled),
+      onChange: (next) => safe(() => folders.setEnabled(next), "navFolderWrite")
+    }
+  )), navigationError && /* @__PURE__ */ import_react19.default.createElement("div", { role: "alert", className: "wsp-error" }, t(navigationError), layout.error && /* @__PURE__ */ import_react19.default.createElement(import_dsh_client_ui_primitives13.Button, { size: "sm", onClick: folders.refresh }, t("retry"))))), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-recovery-panel`, "aria-labelledby": `${tabsId}-recovery-tab`, hidden: activeTab !== "recovery", tabIndex: 0 }, activeTab === "recovery" && /* @__PURE__ */ import_react19.default.createElement(BackupTab, { ...{ backups, directories, t, prefs, profilePrefs, reminders, state, unreadState, profileState, tabsId, safe }, onRestored: () => setError("") })));
 }
 function apply(ctx) {
   const locale = ctx.locale, prefs = createPreferences(window.localStorage, ICON_IDS, withSettingsLock), ui = createStore({ target: null }), currentModels = createStore({});
   const reminders = createUnreadStore(window.localStorage), profilePrefs = createProfilePreferences(window.localStorage);
+  const folders = createFolderStore(window.localStorage);
   const backups = createBackupStorage({ storage: window.localStorage, prefs, profilePrefs, reminders, iconIds: ICON_IDS });
   const directories = { workspaces: ctx.workspaces.list, sessions: ctx.sessions.list, defaultName: () => locale.bind("workspace")("workspace.defaultName") };
   const closeProfile = () => {
@@ -11358,12 +14092,14 @@ function apply(ctx) {
   ctx.effect(() => {
     const style = document.createElement("style");
     style.dataset.wspOwned = "";
-    style.textContent = CSS2 + BACKUP_CSS + SESSION_ACTION_CSS + BRANDING_CSS + PROFILE_ADAPTER_CSS;
+    style.textContent = CSS2 + BACKUP_CSS + SESSION_ACTION_CSS + BRANDING_CSS + PROFILE_ADAPTER_CSS + NAV_CSS;
     document.head.append(style);
     return () => style.remove();
   });
+  const editWorkspaceIcon = (id, anchor) => ui.set({ target: { id, anchor } });
+  let adapter;
   ctx.effect(() => {
-    const adapter = createDOMAdapter({ document, preferences: prefs, sessions: ctx.sessions, workspaces: ctx.workspaces, currentModels, onEdit: (id, anchor) => ui.set({ target: { id, anchor } }), translate: t, workspaceMenuLabels: () => nativeWorkspaceMenuLabels(locale) });
+    adapter = createDOMAdapter({ document, preferences: prefs, sessions: ctx.sessions, workspaces: ctx.workspaces, currentModels, onEdit: editWorkspaceIcon, translate: t, workspaceMenuLabels: () => nativeWorkspaceMenuLabels(locale) });
     const unsubscribe = ctx.on("connection/reset", () => adapter.reconnect());
     return () => {
       unsubscribe();
@@ -11371,9 +14107,8 @@ function apply(ctx) {
     };
   });
   ctx.effect(() => createWorkspacePickerAdapter({ document, preferences: prefs, workspaces: ctx.workspaces, defaultName: () => locale.bind("workspace")("workspace.defaultName") }).dispose);
-  ctx.effect(() => observeSessionOpenings(ctx.sessions, reminders));
   ctx.effect(() => {
-    const adapter = createProfileAdapter({
+    const adapter2 = createProfileAdapter({
       document,
       preferences: profilePrefs,
       translate: t,
@@ -11387,12 +14122,12 @@ function apply(ctx) {
     });
     const disconnect = ctx.on("connection/reset", () => {
       closeProfile();
-      adapter.refresh();
+      adapter2.refresh();
     });
     return () => {
       disconnect();
       unsubscribe();
-      adapter.dispose();
+      adapter2.dispose();
       closeProfile();
     };
   });
@@ -11402,6 +14137,7 @@ function apply(ctx) {
       if (event.key === STORAGE_KEY || event.key === null) prefs.refresh();
       if (event.key === UNREAD_STORAGE_KEY || event.key === null) reminders.refresh();
       if (event.key === PROFILE_STORAGE_KEY || event.key === null) profilePrefs.refresh();
+      if (event.key === FOLDER_STORAGE_KEY || event.key === null) folders.refresh();
     };
     window.addEventListener("storage", onStorage);
     window.addEventListener(UNREAD_CHANGE_EVENT, reminders.onChange);
@@ -11410,18 +14146,32 @@ function apply(ctx) {
       window.removeEventListener(UNREAD_CHANGE_EVENT, reminders.onChange);
     };
   });
-  registerSidebarFeatures(ctx, { prefs, reminders, namespace: NS });
+  const flagAction = registerSidebarFeatures(ctx, { prefs, reminders, namespace: NS });
+  registerFolderIcons(ctx);
+  const availability = registerNavigation(ctx, {
+    folders,
+    namespace: NS,
+    flagAction,
+    makePanel: (scope2) => makeFolderPanel(scope2, {
+      prefs,
+      reminders,
+      folders,
+      currentModels,
+      editWorkspaceIcon,
+      ensureProjection: (id) => adapter.ensureProjection(id)
+    })
+  });
   function SettingsPage({ t: t2, view = "page" }) {
-    return view === "page" ? /* @__PURE__ */ import_react11.default.createElement(Settings, { ...{ prefs, profilePrefs, reminders, backups, directories, t: t2 } }) : null;
+    return view === "page" ? /* @__PURE__ */ import_react19.default.createElement(Settings, { ...{ prefs, profilePrefs, reminders, folders, availability, backups, directories, t: t2 } }) : null;
   }
   function Overlay(props) {
     const { target, profileTarget } = useStore(ui), profileState = useStore(profilePrefs);
-    if (profileTarget && profileState.enabled) return /* @__PURE__ */ import_react11.default.createElement(ProfileDialog, { prefs: profilePrefs, baseline: profileTarget.baseline, anchor: profileTarget.anchor, t: props.t, onClose: closeProfile });
-    return target ? /* @__PURE__ */ import_react11.default.createElement(AppearanceDialog, { key: target.id, target, prefs, ui, workspaces: ctx.workspaces, t: props.t, lang: props.lang }) : null;
+    if (profileTarget && profileState.enabled) return /* @__PURE__ */ import_react19.default.createElement(ProfileDialog, { prefs: profilePrefs, baseline: profileTarget.baseline, anchor: profileTarget.anchor, t: props.t, onClose: closeProfile });
+    return target ? /* @__PURE__ */ import_react19.default.createElement(AppearanceDialog, { key: target.id, target, prefs, ui, workspaces: ctx.workspaces, t: props.t, lang: props.lang }) : null;
   }
   function Composer({ directory, sessionId }) {
-    const state = useStore(directory), settings = useStore(prefs), marker = (0, import_react11.useRef)(null);
-    (0, import_react11.useEffect)(() => {
+    const state = useStore(directory), settings = useStore(prefs), marker = (0, import_react19.useRef)(null);
+    (0, import_react19.useEffect)(() => {
       currentModels.set((s) => ({ ...s, [sessionId]: state.pending ?? state.current }));
       return () => currentModels.set((s) => {
         const next = { ...s };
@@ -11429,15 +14179,15 @@ function apply(ctx) {
         return next;
       });
     }, [sessionId, state.current, state.pending]);
-    (0, import_react11.useLayoutEffect)(() => {
+    (0, import_react19.useLayoutEffect)(() => {
       if (!marker.current || !settings.features.composer) return;
       return attachComposerIcon(marker.current, state.pending ?? state.current);
     }, [state.current, state.pending, settings.features.composer]);
-    (0, import_react11.useLayoutEffect)(() => {
+    (0, import_react19.useLayoutEffect)(() => {
       if (!marker.current || !settings.features.composer) return;
       return attachModelMenuIcons(marker.current, directory);
     }, [directory, settings.features.composer]);
-    return /* @__PURE__ */ import_react11.default.createElement("span", { ref: marker, "data-wsp-owned": "", style: { display: "none" } });
+    return /* @__PURE__ */ import_react19.default.createElement("span", { ref: marker, "data-wsp-owned": "", style: { display: "none" } });
   }
   ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "workspace-plus-dialog", order: 90, locale: NS }, Overlay));
   ctx.slots.inject("settings.section", () => ctx.slots.register({ name: "settings.section", id: "workspace-plus", order: 80, label: "Tinker", locale: NS }, SettingsPage));
@@ -11445,7 +14195,7 @@ function apply(ctx) {
   ctx.slots.inject("plugins.detail.actions", () => ctx.slots.register({
     name: "plugins.detail.actions",
     id: "dsh-tinker-project"
-  }, ({ subject: subject2 }) => subject2?.kind === "bundle" && subject2.pkg.name === name ? /* @__PURE__ */ import_react11.default.createElement(GitHubButton, null) : null));
+  }, ({ subject: subject2 }) => subject2?.kind === "bundle" && subject2.pkg.name === name ? /* @__PURE__ */ import_react19.default.createElement(GitHubButton, null) : null));
   ctx.slots.inject("settings.section.icon", () => ctx.slots.register({ name: "settings.section.icon", id: "workspace-plus" }, SettingsSectionIcon));
   ctx.slots.inject("conversation.input.right", () => ctx.slots.register({
     name: "conversation.input.right",

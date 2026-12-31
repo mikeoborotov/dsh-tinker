@@ -13,7 +13,7 @@ import { dictionaries } from '../src/locales.js';
 const prefs=createStore({features:{unread:true,branding:false}}),runtime=createStore({running:false}),slotsVersion=createStore(0);
 const core=createUnreadStore(localStorage),counters={opens:0,marks:0,archives:0,pins:0,changes:0};
 window.addEventListener(UNREAD_CHANGE_EVENT,()=>counters.changes++);
-const reminders={...core,async markUnread(id){counters.marks++;await core.markUnread(id);}};
+const reminders={...core,async toggle(id){counters.marks++;await core.toggle(id);}};
 const fakeSession={id:'fake-current',running:false,retainedBy:{mainView:1},projectionValues:{modelSelection:{next:{provider:'fake',model:'fixed'}}}};
 const entries=[],effects=[];
 const t=key=>({'menu.archiveSession':'Archive','menu.pinSession':'Pin','actions.session.aria':'Session menu','status.running':'Running'}[key]??dictionaries.en[key]??key);

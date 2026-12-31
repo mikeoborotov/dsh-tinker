@@ -625,7 +625,7 @@ for (const host of ['profile', 'sidebar']) test(`restore updates the mounted ${h
     if (host === 'profile') window.profileFixture.mount({ settingsOpen: true });
     else window.sidebarFixture.mount();
   }, host);
-  const flag = id => page.locator(`[data-row-key="session:${id}"]`).getByRole('img', { name: 'Flagged for later' });
+  const flag = id => page.locator(`[data-row-key="session:${id}"]`).getByRole('img', { name: 'Flagged' });
   if (host === 'profile') await expect(button(page, 'Account menu')).toContainText('Native Alice');
   else await expect(flag('s1')).toBeVisible();
   await page.getByRole('tab', { name: 'Backup' }).click();

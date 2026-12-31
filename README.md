@@ -87,19 +87,19 @@ Open **Appearance** in the workspace menu. Browse 1,512 icons by category or sea
 
 </details>
 
-### Flag for later
+### Chat flags
 
-Hover over a chat and click the flag on the right, or choose **Flag for later** from its menu.
+With **Chat flags** enabled, hover over a chat and click the flag, or choose **Flag** from its menu. Click the flag again or choose **Remove flag** to clear it.
 
-Default shortcut: `Ctrl+Alt+U` (Windows and Linux desktop, Windows web client). It flags the **open chat**, not the one under the pointer.
+Default shortcut: `Ctrl+Alt+U` (Windows and Linux desktop, Windows web client). It toggles the flag on the **open chat**, not the one under the pointer.
 
 <div align="center">
 
-![Hovering over the outlined flag shows Flag for later. After a click, a blue flag appears to the left of the chat title](docs/images/chat-flag.png)
+![Hover over a chat to see the flag button. A blue flag marks a flagged chat](docs/images/chat-flag.png)
 
 </div>
 
-The blue flag stays until you reopen the chat, even after a restart. Flags don’t change read status. DSH status icons can temporarily hide the flag.
+Opening or archiving a chat does not remove its flag. Flags survive restarts and don’t change read status.
 
 ### Account appearance
 
@@ -133,19 +133,27 @@ Hide the DeepSeek Harness header to save screen space. **New Session** and the n
 
 </div>
 
+### Folders for workspaces and chats
+
+Turn on **Folders for workspaces and chats** in **Settings / Tinker / Features** to replace the workspace list. The switch is off by default and appears only on compatible clients.
+
+Choose **New workspace folder** in the sidebar, or **New session folder** in a workspace menu. Drag items into folders or use their menus. Chats stay in their workspace. **Edit icon** changes the icon. **Dissolve** moves the contents up one level without deleting them.
+
+Search or switch to a single list without losing your layout. On collapsed rows, the blue number counts flagged chats and the gray number counts all chats that match the archive filter.
+
 ## Enable only what you need
 
 Turn each feature on or off in **Settings / Tinker**.
 
 <div align="center">
 
-![Six switches on the Tinker Features tab. In this example, model logos are on in the model picker and off beside chats](docs/images/settings-features.png)
+![The Tinker Features tab with model logos on in the model picker and off beside chats](docs/images/settings-features.png)
 
 </div>
 
 ## Back up and restore your settings
 
-In **Settings / Tinker / Backup**, save your Tinker settings as a JSON file. To restore them, choose the file and review the changes before you confirm.
+In **Settings / Tinker / Backup**, save your Tinker settings as a JSON file. To restore them, choose the file and review the changes before you confirm. The folder layout and its switch stay on this device and are not part of the backup.
 
 <div align="center">
 
