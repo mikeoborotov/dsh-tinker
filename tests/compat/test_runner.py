@@ -100,7 +100,7 @@ class Stand(unittest.TestCase):
         with patch.dict('os.environ', LOCALAPPDATA=str(self.root)), \
              patch.object(run, 'artifact', return_value=dict(sha256='test', version='test')), \
              patch.object(desktop, 'prepare', side_effect=lambda *a: payload.copy()), \
-             patch.object(npm_web, 'prepare', return_value=dict(hit, kind='npm', exe='node')), \
+             patch.object(npm_web, 'prepare', side_effect=lambda *a, **kw: dict(hit, kind='npm', exe='node')), \
              patch.object(desktop, 'for_run', side_effect=copy_runtime), \
              patch.object(run, 'browser_tests', return_value=1) as tests:
             self.assertEqual(run.run(args), 1)
@@ -155,9 +155,9 @@ class Stand(unittest.TestCase):
         args = run.argument_parser().parse_args(['plugin.tgz', '--series', '0.4', '--offline'])
         versions = run.series_versions(args.series)
         self.assertEqual(versions, ['0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-alpha.3',
-                                    '0.4.0-rc.1', '0.4.0-rc.2', '0.4.1-alpha.1'])
+                                    '0.4.0-rc.1', '0.4.0-rc.2', '0.4.1-alpha.1', '0.4.1-alpha.2'])
         sources = run.catalog()
-        self.assertEqual([sources[v] for v in versions], ['desktop', 'desktop', 'npm', 'desktop', 'desktop', 'desktop'])
+        self.assertEqual([sources[v] for v in versions], ['desktop', 'desktop', 'npm', 'desktop', 'desktop', 'desktop', 'npm'])
 
     def test_default_selection_is_still_the_pilot(self):
         args = run.argument_parser().parse_args(['plugin.tgz'])

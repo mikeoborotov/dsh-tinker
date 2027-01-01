@@ -217,7 +217,7 @@ test('manifest and lockfile preserve 0.2 and 0.3 compatibility and admit only th
   const supported = [
     '>=0.2.0-rc.1 <=0.2.3-alpha.4',
     '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5',
-    '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-alpha.3', '0.4.0-rc.1', '0.4.0-rc.2', '0.4.1-alpha.1',
+    '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-alpha.3', '0.4.0-rc.1', '0.4.0-rc.2', '0.4.1-alpha.1', '0.4.1-alpha.2',
   ];
   assert.deepEqual(manifest.engines, { dsh: supported.join(' || ') });
   assert.deepEqual(lock.packages[''].engines, manifest.engines);
@@ -245,12 +245,12 @@ test('Compatibility points only to the latest release', async () => {
 test('chat flags are distinct from native read status across package and UI descriptions', async () => {
   const manifest = JSON.parse(await read('package.json'));
   assert.equal(manifest.name, 'dsh-tinker');
-  assert.equal(manifest.version, '0.6.0');
-  assert.equal(manifest.description, 'Everyday usability upgrades - workspace icons, AI model logos, chat flags, profile styling, cleaner sidebar.');
+  assert.equal(manifest.version, '0.7.0');
+  assert.match(manifest.description, /workspaces and chats in folders, flag chats/);
   const readme = (await read('README.md')).toString();
   assert.ok(readme.includes(manifest.description));
-  assert.match(readme, /\*\*Flag for later\*\*/);
-  assert.doesNotMatch(readme, /unread reminder/i);
+  assert.match(readme, /\*\*Chat flags\*\*/);
+  assert.doesNotMatch(readme, /unread reminder|flag for later/i);
   const scripts = { ru: /\p{Script=Cyrillic}/u, zh: /\p{Script=Han}/u, ja: /[\p{Script=Hiragana}\p{Script=Katakana}]/u };
   for (const { language, locale, detail } of documents) {
     const { meta } = JSON.parse(await read(locale));
@@ -269,14 +269,19 @@ test('chat flags are distinct from native read status across package and UI desc
   }
 });
 
-test('every detail uses the same twelve local PNGs with nonempty alternative text', async () => {
+test('every detail opens with the Folders comparison and uses the same thirteen local PNGs with alt text', async () => {
   const images = text => [...text.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)];
   const paths = images((await read('DETAIL.md')).toString()).map(match => match[2]);
-  assert.equal(paths.length, 12);
+  assert.equal(paths.length, 13);
+  assert.equal(paths[0], 'docs/images/folders.png');
   assert.deepEqual(paths.slice(-2), ['docs/images/settings-features.png', 'docs/images/restore-preview.png']);
   assert.equal(new Set(paths).size, paths.length);
-  for (const { detail } of documents) {
-    const screenshots = images((await read(detail)).toString());
+  for (const { language, detail } of documents) {
+    const text = (await read(detail)).toString();
+    const first = text.split(/^### /m)[1].split('<details>')[0];
+    assert.ok(first.includes(`**${dictionaries[language].navFeature}**`), detail);
+    assert.ok(first.includes('(docs/images/folders.png)'), detail);
+    const screenshots = images(text);
     assert.deepEqual(screenshots.map(match => match[2]), paths, detail);
     for (const [, alt, name] of screenshots) assert.ok(alt.trim(), `${detail}: ${name}`);
   }

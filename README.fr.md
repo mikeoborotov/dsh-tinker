@@ -6,7 +6,7 @@
 
 [English](README.md) · [中文](README.zh-CN.md) · [日本語](README.ja.md) · [Español](README.es.md) · **Français** · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
 
-Un plugin pour [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) : icônes des espaces de travail, logos des modèles d’IA, drapeaux pour les conversations, profil personnalisable et barre latérale allégée.
+Un plugin pour [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Organisez vos espaces de travail et vos conversations dans des dossiers, marquez les conversations d’un drapeau, affichez les logos des modèles d’IA et personnalisez les icônes de vos espaces de travail, votre profil et la barre latérale.
 
 [![npm](https://img.shields.io/npm/v/dsh-tinker?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-tinker) [![Téléchargements](https://img.shields.io/npm/d18m/dsh-tinker?logo=npm&label=downloads "Téléchargements des 18 derniers mois")](https://www.npmjs.com/package/dsh-tinker) [![MIT](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
 
@@ -19,7 +19,7 @@ Un plugin pour [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 3. Collez la ligne entière dans le champ **Nom ou adresse du colis** :
 
    ```text
-   dsh-tinker@0.6.0
+   dsh-tinker@0.7.0
    ```
 
 4. Cliquez sur **Installer**, puis activez le plugin.
@@ -32,6 +32,22 @@ Si vous saisissez uniquement `dsh-tinker` dans les 24 heures qui suivent la publ
 </details>
 
 ## Fonctionnalités
+
+### Dossiers pour les espaces de travail et les conversations
+
+Regroupez les espaces de travail liés dans des dossiers et sous-dossiers. Dans chaque espace, classez les conversations par thème sans déplacer de fichiers.
+
+<div align="center">
+
+![Les trois mêmes espaces de travail avant et après leur classement dans des dossiers. Les conversations de Storefront sont réparties entre Checkout et Wishlists. Dans Wishlists, deux conversations sur trois portent un drapeau](docs/images/folders.png)
+
+</div>
+
+Dans **Paramètres / Tinker / Fonctionnalités**, activez **Dossiers pour les espaces de travail et les conversations** pour remplacer la liste des espaces de travail. Cette option est désactivée par défaut et ne peut être activée que sur les clients compatibles.
+
+Choisissez **Nouveau dossier d’espaces de travail** dans la barre latérale ou **Nouveau dossier de conversations** dans le menu d’un espace de travail. Faites glisser les éléments dans les dossiers ou utilisez leur menu. Chaque conversation reste dans son espace de travail. Pour personnaliser un dossier, choisissez **Changer l’icône**. La commande **Dissoudre** supprime uniquement le dossier. Son contenu remonte d’un niveau.
+
+Vous pouvez lancer une recherche ou passer à une liste unique sans perdre l’organisation de vos dossiers. Sur les lignes réduites, le nombre en bleu indique combien de conversations portent un drapeau. Le nombre en gris indique le total des conversations qui correspondent au filtre d’archivage.
 
 ### Logos des modèles
 
@@ -87,19 +103,19 @@ Dans le menu de l’espace de travail, sélectionnez **Changer l’icône**. Par
 
 </details>
 
-### Marquer pour plus tard
+### Drapeaux des conversations
 
-Survolez une conversation et cliquez sur le drapeau à droite, ou choisissez **Marquer pour plus tard** dans son menu.
+Une fois l’option **Drapeaux des conversations** activée, survolez une conversation et cliquez sur le drapeau, ou choisissez **Ajouter un drapeau** dans son menu. Pour le retirer, cliquez à nouveau dessus ou choisissez **Retirer le drapeau**.
 
-Raccourci par défaut : `Ctrl+Alt+U` (application de bureau sous Windows et Linux, navigateur sous Windows). Il marque la **conversation ouverte**, pas celle que vous survolez.
+Raccourci par défaut : `Ctrl+Alt+U` (application de bureau sous Windows et Linux, navigateur sous Windows). Il permet d’ajouter ou de retirer un drapeau sur la **conversation ouverte**, pas sur celle que vous survolez.
 
 <div align="center">
 
-![Au survol du drapeau vide, l’infobulle « Flag for later » apparaît. Après un clic, un drapeau bleu s’affiche à gauche du titre de la conversation](docs/images/chat-flag.png)
+![Le bouton en forme de drapeau apparaît au survol d’une conversation. Un drapeau bleu indique que la conversation est marquée](docs/images/chat-flag.png)
 
 </div>
 
-Le drapeau bleu reste en place, même après un redémarrage, jusqu’à ce que vous rouvriez la conversation. Il ne modifie pas le statut de lecture. Les icônes d’état de DSH peuvent le masquer temporairement.
+Ouvrir ou archiver une conversation ne retire pas son drapeau. Les drapeaux restent en place après un redémarrage et ne modifient pas le statut de lecture.
 
 ### Apparence du profil
 
@@ -139,13 +155,13 @@ Dans **Paramètres / Tinker**, activez ou désactivez chaque fonctionnalité sé
 
 <div align="center">
 
-![Les six interrupteurs de l’onglet Features de Tinker. Ici, les logos sont visibles dans le sélecteur de modèle, mais pas dans la liste des conversations](docs/images/settings-features.png)
+![Dans l’onglet Features de Tinker, les logos des modèles sont activés dans le sélecteur de modèle, mais pas dans la liste des conversations](docs/images/settings-features.png)
 
 </div>
 
 ## Sauvegarder et restaurer vos paramètres
 
-Dans **Paramètres / Tinker / Sauvegarde**, enregistrez vos paramètres Tinker dans un fichier JSON. Pour les restaurer, choisissez ce fichier et vérifiez les changements avant de confirmer.
+Dans **Paramètres / Tinker / Sauvegarde**, enregistrez vos paramètres Tinker dans un fichier JSON. Pour les restaurer, choisissez ce fichier et vérifiez les changements avant de confirmer. L’organisation des dossiers et l’état de l’option **Dossiers pour les espaces de travail et les conversations** restent sur cet appareil et ne sont pas inclus dans la sauvegarde.
 
 <div align="center">
 

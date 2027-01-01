@@ -194,7 +194,8 @@ test('dev tgz is a fresh real npm package with matching metadata, factory, local
   const bytes = await readFile(result.tarball);
   assert.equal(sha256(bytes), result.sha256);
   const files = readPackageTarball(bytes);
-  assert.equal(screenshots.length, 12);
+  assert.equal(screenshots.length, 13);
+  assert.ok(files.has('docs/images/folders.png'));
   for (const name of screenshots) assert.deepEqual(files.get(name), await read(name), name);
   assert.deepEqual([...files.keys()].sort(), PACKAGE_FILES);
   const manifest = verifyDevPackage(files, result.version);

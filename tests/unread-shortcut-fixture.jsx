@@ -6,15 +6,17 @@ import { ShortcutRegistry } from './native-shortcuts-rc2/packages/client/shortcu
 import { installKeyboard } from './native-shortcuts-rc2/packages/client/shortcuts/src/client/dom.ts';
 import { initialShortcutConfig } from './native-shortcuts-rc2/packages/client/shortcuts/src/protocol.ts';
 import { createStore } from '../src/store.js';
-import { createUnreadStore, observeSessionOpenings, UNREAD_CHANGE_EVENT, UNREAD_STORAGE_KEY } from '../src/unread.js';
+import { createUnreadStore, UNREAD_CHANGE_EVENT, UNREAD_STORAGE_KEY } from '../src/unread.js';
 import { registerSidebarFeatures, SESSION_ACTION_CSS } from '../src/session-actions.jsx';
 import { useStore } from '../src/use-store.js';
 import { dictionaries } from '../src/locales.js';
 
 const entries=createStore([]),prefs=createStore({features:{unread:true,branding:false},error:null});
+const contributions=new Set();
+let menuService;
 const sessions=createStore({phase:'ready',byId:{main:{id:'main',blank:false,retainedBy:{mainView:1},model:'unchanged'},other:{id:'other',blank:false,retainedBy:{},running:true,model:'other-model'}}});
 const panelInfo=createStore({activePanelId:null});
-let registry,host,feature,providers,root,reminders,keyboardOff,openingOff,runtime,platform,fail=false,writes=0,events=0;
+let registry,host,feature,providers,root,reminders,keyboardOff,runtime,platform,fail=false,writes=0,events=0;
 const translate=key=>dictionaries.en[key]??key;
 const originalSet=Storage.prototype.setItem;
 Storage.prototype.setItem=function(key,value){if(key===UNREAD_STORAGE_KEY){if(fail)throw new Error('fixture quota');writes++;}return originalSet.call(this,key,value);};
@@ -45,7 +47,6 @@ window.unreadShortcutFixture={
     registry=new ShortcutRegistry(runtime,platform);host=new Context();reminders=createUnreadStore(localStorage);
     await host.plugin(ctx=>ctx.provide('sessions',{list:sessions}));
     providers=options.withoutSDK?undefined:await provide();feature=await mountFeature();
-    openingOff=observeSessionOpenings({list:sessions},reminders);
     // The actual DOM adapter delivers to the actual registry. Desktop priority
     // policy is exercised here, not Electron's physical native input interception.
     keyboardOff=installKeyboard(window,registry);
@@ -53,6 +54,14 @@ window.unreadShortcutFixture={
     root=createRoot(document.getElementById('app'));root.render(<Frame/>);
   },
   stats:()=>({writes,events,sessions:sessions.getSnapshot(),unread:reminders.getSnapshot().unread,commands:registry.definitions().length}),
+  async provideMenus(){
+    menuService=await host.plugin(ctx=>ctx.provide('contextMenus',{register(item){
+      contributions.add(item);return()=>contributions.delete(item);
+    }}));
+  },
+  withdrawMenus:()=>menuService.dispose(),
+  actions(){return [...contributions].flatMap(item=>item.resolve({sessionId:'other'}).map(({label,commandId})=>({target:item.target,order:item.order,label,commandId})));},
+  selectFlag(){[...contributions][0].resolve({sessionId:'other'})[0].run();},
   failWrites(value){fail=value;},
   guard(value){
     if(value==='off')prefs.set({...prefs.getSnapshot(),features:{unread:false,branding:false}});
@@ -77,5 +86,5 @@ window.unreadShortcutFixture={
   },
   async remount(){await feature.dispose();feature=await mountFeature();},
   async withdraw(){await providers?.dispose();},async reprovide(){providers=await provide();},
-  async dispose(){root.unmount();keyboardOff();openingOff();await feature.dispose();await providers?.dispose();await host.fiber.dispose();},
+  async dispose(){root.unmount();keyboardOff();await feature.dispose();await providers?.dispose();await host.fiber.dispose();},
 };

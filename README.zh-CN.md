@@ -6,7 +6,7 @@
 
 [English](README.md) · **中文** · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
 
-一款让 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 用起来更顺手的插件。为工作区设置图标，显示 AI 模型标志，给会话加旗标，自定义昵称和头像，让侧边栏更简洁。
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 插件。将工作区和会话分门别类地放入文件夹，给会话加旗标，显示 AI 模型标志，还能自定义工作区图标、个人资料和侧边栏。
 
 [![npm](https://img.shields.io/npm/v/dsh-tinker?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-tinker) [![下载量](https://img.shields.io/npm/d18m/dsh-tinker?logo=npm&label=downloads "过去 18 个月的下载量")](https://www.npmjs.com/package/dsh-tinker) [![MIT](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
 
@@ -19,7 +19,7 @@
 3. 将下面这行内容完整粘贴到 **包名或地址** 输入框中：
 
    ```text
-   dsh-tinker@0.6.0
+   dsh-tinker@0.7.0
    ```
 
 4. 点击**安装**，然后启用插件。
@@ -32,6 +32,22 @@
 </details>
 
 ## 功能
+
+### 工作区和会话文件夹
+
+用多级文件夹整理相关的工作区，还可以在每个工作区内按主题整理会话。文件在磁盘上的位置不会改变。
+
+<div align="center">
+
+![三个工作区使用文件夹整理前后的对比。Storefront 的会话分在 Checkout 和 Wishlists 两个文件夹中，Wishlists 中的三个会话有两个带旗标](docs/images/folders.png)
+
+</div>
+
+在 **设置 / Tinker / 功能** 中开启**工作区和会话文件夹**，即可用文件夹视图替换工作区列表。此功能默认关闭，只能在兼容的客户端中开启。
+
+在侧边栏中选择**新建工作区文件夹**，或在工作区菜单中选择**新建会话文件夹**。你可以将工作区或会话拖入文件夹，也可以通过各自的菜单移动。会话始终留在原工作区。选择**编辑图标**可更改文件夹图标。选择**解散**会将文件夹中的内容移到上一级，不会删除这些内容。
+
+搜索或切换到单一列表时，原有的文件夹布局会保留。折叠后，行内的蓝色数字表示已添加旗标的会话数，灰色数字表示符合当前归档筛选条件的会话总数。
 
 ### 模型标志
 
@@ -87,19 +103,19 @@
 
 </details>
 
-### 标记会话，稍后查看
+### 会话旗标
 
-将鼠标悬停在会话上，点击右侧的小旗，或在会话菜单中选择**稍后查看**。
+启用**会话旗标**后，将鼠标悬停在会话上，点击小旗，或在会话菜单中选择**添加旗标**。再次点击小旗或选择**移除旗标**即可取消标记。
 
-默认快捷键为 `Ctrl+Alt+U`，适用于 Windows 和 Linux 桌面端，以及 Windows 上的网页端。快捷键标记的是**当前打开的会话**，而不是鼠标指向的会话。
+默认快捷键为 `Ctrl+Alt+U`，适用于 Windows 和 Linux 桌面端，以及 Windows 上的网页端。此快捷键可为**当前打开的会话**添加或移除旗标，不影响鼠标指向的其他会话。
 
 <div align="center">
 
-![悬停在空心小旗上时显示 Flag for later，点击后会话标题左侧出现蓝色小旗](docs/images/chat-flag.png)
+![鼠标悬停在会话上时会显示旗标按钮，已添加旗标的会话会显示蓝色小旗](docs/images/chat-flag.png)
 
 </div>
 
-蓝色小旗会一直保留，重启后也不会消失，直到你再次打开该会话。旗标不会改变已读状态。DSH 的状态图标可能会暂时遮住小旗。
+打开或归档会话都不会移除旗标。重启后旗标仍会保留。旗标不会改变会话的已读状态。
 
 ### 昵称和头像
 
@@ -139,13 +155,13 @@
 
 <div align="center">
 
-![Tinker 功能页上的六个开关。示例中，模型选择器显示模型标志，会话列表不显示](docs/images/settings-features.png)
+![Tinker 功能页中，模型选择器的模型标志已开启，会话列表的模型标志已关闭](docs/images/settings-features.png)
 
 </div>
 
 ## 备份和恢复设置
 
-在 **设置 / Tinker / 备份** 中，将 Tinker 设置保存为 JSON 文件。要恢复设置，请选择该文件，查看更改后再确认恢复。
+在 **设置 / Tinker / 备份** 中，将 Tinker 设置保存为 JSON 文件。要恢复设置，请选择该文件，查看更改后再确认恢复。文件夹布局和文件夹功能的开关状态仅保存在本机，不包含在备份中。
 
 <div align="center">
 

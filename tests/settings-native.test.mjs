@@ -46,7 +46,7 @@ test('all Tinker dictionaries include every UI string and metadata description',
       assert.match(value,script,language+': '+key);
       assert.deepEqual(value.match(/\{[^}]+\}/g),dictionaries.en[key].match(/\{[^}]+\}/g),language+': '+key);
     }
-    assert.equal(dict.markUnread,dict.unread);
+    assert.equal(new Set([dict.markUnread,dict.removeFlag,dict.unreadLabel]).size,3);
     assert.ok(dict.profileFeatureDescription.includes(dict.profileCustomize));
     assert.ok(dict.workspacesDescription.includes(dict.appearance));
   }
@@ -85,7 +85,8 @@ test('all READMEs and plugin detail documents use the actual menu and reset labe
       const text=await readFile(new URL('../'+file,import.meta.url),'utf8');
       assert.ok(text.includes('/ Tinker / '+dict.recoveryTab+'**'),file+': recoveryTab');
       const sections=text.split(/^### /m);
-      for (const [section,key] of [[2,'appearance'],[3,'markUnread'],[4,'profileCustomize'],[4,'profileReset']]) {
+      for (const [section,key] of [[1,'navFeature'],[1,'navNewWorkspaceFolder'],[1,'navNewSessionFolder'],[1,'navEditIcon'],[1,'navDissolve'],
+        [3,'appearance'],[4,'unreadRecoveryTitle'],[4,'markUnread'],[4,'removeFlag'],[5,'profileCustomize'],[5,'profileReset']]) {
         assert.ok(sections[section].includes('**'+dict[key]+'**'),file+': '+key);
       }
     }

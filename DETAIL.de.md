@@ -1,5 +1,21 @@
 ## Funktionen
 
+### Ordner für Arbeitsbereiche und Chats
+
+Gruppieren Sie zusammengehörige Arbeitsbereiche in Ordnern und Unterordnern. Innerhalb jedes Arbeitsbereichs können Sie Chats nach Thema sortieren, ohne Dateien zu verschieben.
+
+<div align="center">
+
+![Dieselben drei Arbeitsbereiche vor und nach dem Gruppieren in Ordnern. Die Chats in Storefront sind auf Checkout und Wishlists verteilt. Zwei der drei Chats in Wishlists sind mit Fähnchen markiert.](docs/images/folders.png)
+
+</div>
+
+Aktivieren Sie unter **Einstellungen / Tinker / Funktionen** die Option **Ordner für Arbeitsbereiche und Chats**, um die Liste der Arbeitsbereiche durch die Ordneransicht zu ersetzen. Die Funktion ist standardmäßig ausgeschaltet und lässt sich nur in kompatiblen Clients einschalten.
+
+Wählen Sie in der Seitenleiste **Neuer Ordner für Arbeitsbereiche** oder im Menü eines Arbeitsbereichs **Neuer Sitzungsordner**. Ziehen Sie die Einträge in einen Ordner oder verschieben Sie sie über das jeweilige Menü. Chats bleiben in ihrem Arbeitsbereich. Mit **Symbol ändern** wählen Sie ein anderes Ordnersymbol. **Auflösen** verschiebt den Inhalt eine Ebene nach oben, ohne ihn zu löschen.
+
+Ihre Ordnerstruktur bleibt erhalten, wenn Sie suchen oder zu einer einzigen Liste wechseln. In zugeklappten Zeilen zeigt die blaue Zahl, wie viele Chats ein Fähnchen haben. Die graue Zahl zeigt, wie viele Chats insgesamt dem Archivfilter entsprechen.
+
 ### Modelllogos
 
 Tinker zeigt die Logos der Modelle im Eingabefeld, in der Modellauswahl und in der Chatliste an. Das gilt auch für unterstützte Modelle, die Sie über ein Abo oder einen Routingdienst nutzen. Ist das Modell unbekannt oder nicht eindeutig erkennbar, bleibt das allgemeine KI-Symbol stehen.
@@ -54,19 +70,19 @@ Geben Sie jedem Arbeitsbereich ein eigenes Symbol in der Seitenleiste.
 
 </details>
 
-### Für später vormerken
+### Chatfähnchen
 
-Bewegen Sie den Mauszeiger über einen Chat und klicken Sie auf das Fähnchen rechts in der Zeile. Oder wählen Sie im Chatmenü **Für später vormerken**.
+Wenn **Chatfähnchen** aktiviert sind, bewegen Sie den Mauszeiger über einen Chat und klicken Sie auf das Fähnchen oder wählen Sie im Chatmenü **Fähnchen setzen**. Zum Entfernen klicken Sie erneut auf das Fähnchen oder wählen Sie **Fähnchen entfernen**.
 
-Standardkürzel: `Ctrl+Alt+U` (Desktop unter Windows und Linux, Webclient unter Windows). Damit merken Sie den **geöffneten Chat** vor, nicht den unter dem Mauszeiger.
+Standardkürzel: `Ctrl+Alt+U` (Desktop unter Windows und Linux, Webclient unter Windows). Damit setzen oder entfernen Sie das Fähnchen beim **geöffneten Chat**, nicht beim Chat unter dem Mauszeiger.
 
 <div align="center">
 
-![Beim Zeigen auf das leere Fähnchen erscheint „Flag for later“. Nach dem Klick steht ein blaues Fähnchen links neben dem Chattitel.](docs/images/chat-flag.png)
+![Beim Überfahren eines Chats mit der Maus erscheint die Schaltfläche mit dem Fähnchen. Ein blaues Fähnchen kennzeichnet einen vorgemerkten Chat.](docs/images/chat-flag.png)
 
 </div>
 
-Das blaue Fähnchen bleibt auch nach einem Neustart sichtbar, bis Sie den Chat erneut öffnen. Der Lesestatus bleibt unverändert. Statussymbole von DSH können das Fähnchen vorübergehend verdecken.
+Das Fähnchen bleibt erhalten, wenn Sie den Chat öffnen oder archivieren. Es bleibt auch nach einem Neustart gesetzt und ändert den Lesestatus nicht.
 
 ### Name und Profilbild
 
@@ -106,13 +122,13 @@ Unter **Einstellungen / Tinker** können Sie jede Funktion einzeln ein- oder aus
 
 <div align="center">
 
-![Sechs Schalter auf dem Tab „Features“ von Tinker. Hier sind Modelllogos in der Modellauswahl eingeschaltet und neben den Chats ausgeschaltet.](docs/images/settings-features.png)
+![Auf dem Tab „Features“ von Tinker sind Modelllogos in der Modellauswahl eingeschaltet und neben den Chats ausgeschaltet.](docs/images/settings-features.png)
 
 </div>
 
 ## Einstellungen sichern und wiederherstellen
 
-Unter **Einstellungen / Tinker / Sicherung** können Sie Ihre Tinker-Einstellungen als JSON-Datei speichern. Zum Wiederherstellen wählen Sie die Datei aus und prüfen die Änderungen, bevor Sie sie bestätigen.
+Unter **Einstellungen / Tinker / Sicherung** können Sie Ihre Tinker-Einstellungen als JSON-Datei speichern. Zum Wiederherstellen wählen Sie die Datei aus und prüfen die Änderungen, bevor Sie sie bestätigen. Die Ordnerstruktur und die Schalterstellung für die Ordneransicht bleiben auf diesem Gerät und sind nicht in der Sicherung enthalten.
 
 <div align="center">
 

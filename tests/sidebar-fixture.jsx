@@ -15,7 +15,7 @@ const sessions = createStore({ phase: 'ready', ids: ['s1','s2'], byId: {
 const workspaceState = createStore({phase:'ready',items:[{workspaceId:'w1',title:'Infra',sessionIds:['s1','s2']}]});
 const directory = createStore({current:selection, groups:[]});
 const nativeStatus = createStore({s1:'idle',s2:'idle'}), slotChanges = createStore(0), entries = [];
-let root, language = 'en', opens = 0, toggles = 0, starts = 0;
+let root, language = 'en', opens = 0, toggles = 0, starts = 0, trailing = true;
 const effects = [], localeTables = {}, translate = key => localeTables.workspacePlus?.[language]?.[key] ?? key;
 function openSession(id) {
   opens++;
@@ -28,7 +28,7 @@ const ctx = {
   locale:{register(name,tables){localeTables[name]=tables;return()=>delete localeTables[name];},bind:()=>translate},
   effect(fn){const cleanup=fn();if(typeof cleanup==='function')effects.push(cleanup);},on(){return()=>{};},
   sessions:{list:sessions,refreshProjections:async()=>{}},workspaces:{list:workspaceState},modelDirectories:{directoryFor:()=>({store:directory})},
-  slots:{inject(name,fn){ctx.effect(fn);},register(options,Component){
+  slots:{inject(name,fn){if(trailing || name!=='sidebar.session.row.trailing')ctx.effect(fn);},register(options,Component){
     const entry={options,Component}; entries.push(entry); slotChanges.set(n=>n+1);
     return()=>{const index=entries.indexOf(entry);if(index>=0)entries.splice(index,1);slotChanges.set(n=>n+1);};
   }},
@@ -48,6 +48,7 @@ function SessionRow({id}) {
   return <div role="treeitem" data-row-key={'session:'+id} className="test-session-row" onClick={()=>openSession(id)}>
     <span className="test-status">{status==='idle'?renderSlot('sidebar.session.row.leading',{sessionId:id}):status==='archived'?null:<StateDot state={status} />}</span>
     <span>{row.displayTitle}</span><span className="test-time">1m</span>
+    {trailing && renderSlot('sidebar.session.row.trailing',{sessionId:id})}
     <span className="test-row-actions" onClick={event=>event.stopPropagation()}>
       <Menu open={menuOpen} anchor={<button type="button" aria-label={'Menu '+id} onClick={()=>setMenuOpen(value=>!value)}>...</button>} onClose={()=>setMenuOpen(false)} portal>
         {renderSlot('sidebar.workspaces.session.menu.item',{sessionId:id,displayTitle:row.displayTitle,useMenuOpenState:()=>[menuOpen,setMenuOpen]})}
@@ -67,7 +68,7 @@ function Frame() {
     {renderSlot('shell.overlay')}</>;
 }
 window.sidebarFixture = {
-  mount(){ctx.slots.register({name:'sidebar.brand.name',priority:0},()=> <span data-native-official="">DeepSeek Harness</span>);apply(ctx);root=createRoot(document.getElementById('app'));root.render(<Frame />);},
+  mount(options={}){trailing=options.trailing??true;ctx.slots.register({name:'sidebar.brand.name',priority:0},()=> <span data-native-official="">DeepSeek Harness</span>);apply(ctx);root=createRoot(document.getElementById('app'));root.render(<Frame />);},
   dispose(){root.unmount();for(const cleanup of effects.reverse())cleanup();},
   restartPlugin(){for(const cleanup of effects.reverse())cleanup();effects.length=0;apply(ctx);},
   open:openSession, opens:()=>opens, toggles:()=>toggles, starts:()=>starts,

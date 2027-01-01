@@ -42,7 +42,7 @@ export function createUnreadShortcut(ctx, { prefs, reminders, t }) {
       const sessionId = current.id;
       return { status: 'handled', run() {
         // Capture the ID at dispatch; never open/retain a Session to obtain it.
-        try { void Promise.resolve(reminders.markUnread(sessionId)).catch(reason => reminders.reportError(reason)); }
+        try { void Promise.resolve(reminders.toggle(sessionId)).catch(reason => reminders.reportError(reason)); }
         catch (reason) { reminders.reportError(reason); }
       } };
     },

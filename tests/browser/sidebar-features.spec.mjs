@@ -6,16 +6,16 @@ test.beforeAll(async () => { fixture = await buildFixture('tests/sidebar-fixture
 const pageErrors=new WeakMap();
 test.beforeEach(({page}) => { const errors=[];pageErrors.set(page,errors);page.on('pageerror', reason=>errors.push(reason.message)); });
 test.afterEach(({page})=>expect(pageErrors.get(page)).toEqual([]));
-async function mount(page, platform = 'web') {
+async function mount(page, platform = 'web', options = {}) {
   await page.route('https://sidebar.test/**', route => route.fulfill({ contentType:'text/html', body:`<!doctype html><html ${platform==='windows'?'data-windows-titlebar':platform==='darwin'?'data-platform="darwin"':''}><body><div id="app"></div><style>#app{height:900px;width:300px}.test-session-row{display:flex;align-items:center;height:34px;cursor:pointer}.test-status{display:inline-flex;align-items:center;justify-content:center;width:16px;flex:none}.test-time{margin-left:auto}.test-row-actions{display:none;align-items:center;gap:10px;margin-left:auto}.test-session-row:hover .test-row-actions{display:inline-flex}.test-session-row:hover .test-time{display:none}html[data-windows-titlebar]{--dsh-windows-titlebar-height:32px}</style></body></html>` }));
-  await page.goto('https://sidebar.test/'); await attach(page);
+  await page.goto('https://sidebar.test/'); await attach(page,options);
 }
-async function attach(page) {
-  await page.addStyleTag({content:fixture.css}); await page.addScriptTag({content:fixture.js}); await page.evaluate(()=>window.sidebarFixture.mount());
+async function attach(page,options={}) {
+  await page.addStyleTag({content:fixture.css}); await page.addScriptTag({content:fixture.js}); await page.evaluate(options=>window.sidebarFixture.mount(options),options);
   await expect(page.locator('[data-row-key="session:s1"]')).toBeVisible();
 }
 const row = (page,id='s1') => page.locator(`[data-row-key="session:${id}"]`);
-const reminder = (page,id='s1') => row(page,id).getByRole('img',{name:'Flagged for later',exact:true});
+const reminder = (page,id='s1') => row(page,id).getByRole('img',{name:'Flagged',exact:true});
 const quotaFailure = 'Could not save the flag. Not enough local storage. Free up space and try again.';
 async function expectFailureToast(page, message) {
   // The native Toast portals to the body; settings and the row also expose alerts.
@@ -23,7 +23,8 @@ async function expectFailureToast(page, message) {
   await expect(toast).toBeVisible();
   await expect(toast).toHaveText(message);
 }
-async function mark(page,id='s1') { await row(page,id).hover(); await row(page,id).getByRole('button',{name:'Flag for later',exact:true}).click(); }
+async function mark(page,id='s1') { await row(page,id).hover(); await row(page,id).getByRole('button',{name:'Flag',exact:true}).click(); }
+async function unmark(page,id='s1') { await row(page,id).hover(); await row(page,id).getByRole('button',{name:'Remove flag',exact:true}).click(); }
 
 test('a saved v1 record appears as a theme-aware flag without rewriting storage', async({page})=>{
   await mount(page);
@@ -31,18 +32,18 @@ test('a saved v1 record appears as a theme-aware flag without rewriting storage'
   await page.evaluate(value=>localStorage.setItem('dsh-workspace-plus:unread:v1',value),raw);
   await page.reload(); await attach(page);
   const flag=reminder(page,'s2'), svg=flag.locator('svg');
-  await expect(flag).toHaveAttribute('title','Flagged for later');
+  await expect(flag).toHaveAttribute('title','Flagged');
   await expect(svg).toHaveAttribute('aria-hidden','true');
   await expect(svg).toHaveAttribute('width','14'); await expect(svg).toHaveAttribute('height','14');
   await expect(svg).toHaveCSS('fill','rgb(65, 118, 230)');
   await page.evaluate(()=>document.body.setAttribute('data-ds-dark-theme',''));
   await expect(svg).toHaveCSS('fill','rgb(122, 170, 255)');
   await page.evaluate(()=>document.body.style.setProperty('--dsw-alias-state-business-primary','#123abc'));
-  await expect(svg).toHaveCSS('stroke','rgb(18, 58, 188)');
+  await expect(svg).toHaveCSS('stroke','none');
   await expect(svg).toHaveCSS('fill','rgb(18, 58, 188)');
   await expect(flag.locator('[data-state], circle')).toHaveCount(0);
   await page.evaluate(()=>window.sidebarFixture.setLanguage('ru'));
-  await expect(row(page,'s2').getByRole('img',{name:'Отмечено на потом'})).toHaveAttribute('title','Отмечено на потом');
+  await expect(row(page,'s2').getByRole('img',{name:'С флажком'})).toHaveAttribute('title','С флажком');
   expect(await page.evaluate(key=>localStorage.getItem(key),UNREAD_STORAGE_KEY)).toBe(raw);
 });
 
@@ -55,7 +56,9 @@ test('hover action flags the current chat without opening, changing model or res
   expect(await page.evaluate(()=>window.sidebarFixture.rows())).toEqual(before);
   await expect(row(page).locator('.wsp-session-icon')).toHaveAttribute('title','Qwen');
   await page.evaluate(()=>window.sidebarFixture.status('s1','idle')); await expect(reminder(page)).toBeVisible();
-  await row(page).locator('>span').nth(2).click(); await expect(reminder(page)).toHaveCount(0);
+  await row(page).getByText('First',{exact:true}).click(); await expect(reminder(page)).toBeVisible();
+  await unmark(page); await expect(reminder(page)).toHaveCount(0);
+  expect(await page.evaluate(()=>window.sidebarFixture.opens())).toBe(1);
 });
 
 test('native menu supports keyboard selection, closes and returns focus without opening the row', async({page})=>{
@@ -63,7 +66,7 @@ test('native menu supports keyboard selection, closes and returns focus without 
   await anchor.click(); await page.keyboard.press('ArrowDown');
   // DSH also offers "Mark as unread". Tinker's reminder must be distinguishable.
   await expect(page.getByRole('menuitem',{name:'Mark as unread',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('menuitem',{name:'Flag for later',exact:true})).toBeFocused();
+  await expect(page.getByRole('menuitem',{name:'Flag',exact:true})).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menu')).toHaveCount(0); await expect(anchor).toBeFocused();
   await expect(reminder(page,'s2')).toBeVisible(); expect(await page.evaluate(()=>window.sidebarFixture.opens())).toBe(0);
@@ -76,10 +79,13 @@ test('failed native menu write restores focus and shows a native failure toast, 
   await expectFailureToast(page,quotaFailure);await expect(reminder(page,'s2')).toHaveCount(0);
 });
 
-test('an unopened reminder survives reload until its actual opening',async({page})=>{
+test('a flag survives reload and repeated openings until removed manually',async({page})=>{
   await mount(page); await mark(page,'s2'); await page.reload(); await attach(page);
   await expect(reminder(page,'s2')).toBeVisible();
-  await page.evaluate(()=>window.sidebarFixture.open('s2')); await expect(reminder(page,'s2')).toHaveCount(0);
+  await page.evaluate(()=>{window.sidebarFixture.open('s2');window.sidebarFixture.open('s2');});
+  await page.evaluate(key=>navigator.locks.request(key,()=>{}),UNREAD_STORAGE_KEY);
+  await expect(reminder(page,'s2')).toBeVisible();
+  await unmark(page,'s2');await expect(reminder(page,'s2')).toHaveCount(0);
 });
 
 async function holdUnreadLock(page) {
@@ -93,38 +99,48 @@ for(const fail of [false,true]) test(`plugin reenable while a durable mark is qu
   if(fail) {await expectFailureToast(page,quotaFailure);await expect(reminder(page)).toHaveCount(0);}
   else {
     await expect(reminder(page)).toBeVisible();expect(await page.evaluate(()=>window.sidebarFixture.unread().s1)).toBe(true);
-    await page.evaluate(()=>window.sidebarFixture.open('s1'));await expect(reminder(page)).toHaveCount(0);
+    await page.evaluate(()=>window.sidebarFixture.open('s1'));await expect(reminder(page)).toBeVisible();
   }
 });
 
-test('two real same-origin windows serialize reminders and observe cross-window acknowledgement',async({page,context})=>{
+test('two real same-origin windows serialize flags and observe manual removal',async({page,context})=>{
   await mount(page);const other=await context.newPage();await mount(other);
   try {
     await Promise.all([mark(page,'s1'),mark(other,'s2')]);
     await expect.poll(()=>page.evaluate(()=>window.sidebarFixture.unread())).toEqual({s1:true,s2:true});
     await expect(reminder(page,'s2')).toBeVisible();await expect(reminder(other,'s1')).toBeVisible();
     await other.evaluate(()=>window.sidebarFixture.open('s1'));
+    await unmark(other,'s1');
     await expect(reminder(page,'s1')).toHaveCount(0);await expect(reminder(other,'s1')).toHaveCount(0);
     await expect(reminder(page,'s2')).toBeVisible();await expect(reminder(other,'s2')).toBeVisible();
   } finally {await other.close();}
 });
 
-test('native running/warning/completion/archive status takes precedence; manual mark is not discarded',async({page})=>{
+test('trailing flag stays separate from running/warning/completion/archive status',async({page})=>{
   await mount(page); await mark(page);
+  await expect(reminder(page)).toHaveCount(1);
+  await expect(row(page).locator('[data-slot="sidebar.session.row.trailing"] .wsp-manual-unread')).toBeVisible();
   for(const status of ['ongoing','warning','done','archived']) {
     await page.evaluate(status=>window.sidebarFixture.status('s1',status),status);
-    await expect(reminder(page)).toHaveCount(0);
+    await expect(reminder(page)).toBeVisible();
     if(status!=='archived') await expect(row(page).locator(`.test-status>[data-state="${status}"]`)).toBeVisible();
     expect(await page.evaluate(()=>window.sidebarFixture.unread().s1)).toBe(true);
   }
   await page.evaluate(()=>window.sidebarFixture.status('s1','idle')); await expect(reminder(page)).toBeVisible();
 });
 
+test('legacy host shows a leading flag only while the native status allows it',async({page})=>{
+  await mount(page,'web',{trailing:false});await mark(page);
+  await expect(row(page).locator('.test-status .wsp-manual-unread')).toBeVisible();
+  await page.evaluate(()=>window.sidebarFixture.status('s1','ongoing'));await expect(reminder(page)).toHaveCount(0);
+  await page.evaluate(()=>window.sidebarFixture.status('s1','idle'));await expect(reminder(page)).toBeVisible();
+});
+
 test('feature disable removes action and marker but retains the saved flag',async({page})=>{
-  await mount(page); await mark(page,'s2'); await page.getByRole('switch',{name:'Flag for later'}).click();
-  await expect(reminder(page,'s2')).toHaveCount(0); await expect(page.getByRole('button',{name:'Flag for later',exact:true})).toHaveCount(0);
+  await mount(page); await mark(page,'s2'); await page.getByRole('switch',{name:'Chat flags'}).click();
+  await expect(reminder(page,'s2')).toHaveCount(0); await expect(page.getByRole('button',{name:/^(Flag|Remove flag)$/})).toHaveCount(0);
   expect(await page.evaluate(()=>window.sidebarFixture.unread().s2)).toBe(true);
-  await page.getByRole('switch',{name:'Flag for later'}).click(); await expect(reminder(page,'s2')).toBeVisible();
+  await page.getByRole('switch',{name:'Chat flags'}).click(); await expect(reminder(page,'s2')).toBeVisible();
 });
 
 test('Chinese flag action differs from native read status and the saved flag follows language changes', async ({ page }) => {
@@ -132,17 +148,17 @@ test('Chinese flag action differs from native read status and the saved flag fol
   await page.evaluate(() => window.sidebarFixture.setLanguage('zh'));
   const chat = row(page, 's2');
   await chat.hover();
-  await expect(chat.getByRole('button', { name: '稍后查看', exact: true })).toBeVisible();
+  await expect(chat.getByRole('button', { name: '添加旗标', exact: true })).toBeVisible();
   await chat.getByRole('button', { name: 'Menu s2' }).click();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('menuitem', { name: '稍后查看', exact: true })).toBeFocused();
+  await expect(page.getByRole('menuitem', { name: '添加旗标', exact: true })).toBeFocused();
   await expect(page.getByRole('menuitem', { name: /^(标为未读|标为已读)$/ })).toHaveCount(0);
   await page.keyboard.press('Enter');
-  await expect(chat.getByRole('img', { name: '已标记为稍后查看', exact: true })).toHaveAttribute('title', '已标记为稍后查看');
+  await expect(chat.getByRole('img', { name: '已添加旗标', exact: true })).toHaveAttribute('title', '已添加旗标');
   await page.evaluate(() => window.sidebarFixture.setLanguage('ru'));
-  await expect(chat.getByRole('img', { name: 'Отмечено на потом', exact: true })).toBeVisible();
+  await expect(chat.getByRole('img', { name: 'С флажком', exact: true })).toBeVisible();
   await page.evaluate(() => window.sidebarFixture.setLanguage('en'));
-  await expect(reminder(page, 's2')).toHaveAttribute('title', 'Flagged for later');
+  await expect(reminder(page, 's2')).toHaveAttribute('title', 'Flagged');
   expect(await page.evaluate(() => window.sidebarFixture.opens())).toBe(0);
   expect(await page.evaluate(() => window.sidebarFixture.unread())).toEqual({ s2: true });
 });
@@ -152,7 +168,7 @@ test('Chinese hover action reports a failed flag write instead of showing a save
   await page.evaluate(() => { window.sidebarFixture.setLanguage('zh'); window.sidebarFixture.failWrites(); });
   const chat = row(page, 's2');
   await chat.hover();
-  await chat.getByRole('button', { name: '稍后查看', exact: true }).click();
+  await chat.getByRole('button', { name: '添加旗标', exact: true }).click();
   const failure = '无法保存会话旗标。 本地存储空间不足，请释放空间后重试。';
   await expect(chat.getByRole('alert')).toHaveText(failure);
   await expectFailureToast(page, failure);
@@ -162,7 +178,7 @@ test('Chinese hover action reports a failed flag write instead of showing a save
 
 test('RU labels, write failure and corrupt-state recovery are visible instead of false success',async({page})=>{
   await mount(page); await page.evaluate(()=>window.sidebarFixture.setLanguage('ru')); await row(page,'s2').hover();
-  const action=row(page,'s2').getByRole('button',{name:'Отметить на потом',exact:true});
+  const action=row(page,'s2').getByRole('button',{name:'Поставить флажок',exact:true});
   await expect(action).toBeVisible();
   await page.evaluate(()=>window.sidebarFixture.failWrites()); await action.click();
   const failure='Не удалось сохранить флажок. В локальном хранилище не хватает места. Освободите место и повторите попытку.';

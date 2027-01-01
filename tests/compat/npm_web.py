@@ -23,7 +23,7 @@ from urllib.request import urlopen
 from web import CLI, REGISTRY, _check, _digest, _environment
 
 VERSIONS = tuple(f'0.2.1-alpha.{n}' for n in range(1, 6)) + (
-    '0.2.1-rc.4', '0.2.2-alpha.2', '0.2.2-rc.4', '0.4.0-alpha.3')
+    '0.2.1-rc.4', '0.2.2-alpha.2', '0.2.2-rc.4', '0.4.0-alpha.3', '0.4.1-alpha.2')
 PINS = Path(__file__).with_name('npm-locks.json')
 BUCKETS = [Lock() for _ in range(64)]
 

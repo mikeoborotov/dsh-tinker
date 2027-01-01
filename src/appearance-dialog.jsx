@@ -29,15 +29,18 @@ function KindGlyph({ kind }) {
   </svg>;
 }
 
-export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
-  const list = useStore(workspaces.list);
-  const workspace = list.items.find(item => item.workspaceId === target.id);
-  const saved = useRef(prefs.appearance(target.id)).current;
-  const initial = saved ?? DEFAULT_ICON;
+export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang, folder }) {
+  const list = useStore(folder ? folder.store : workspaces.list);
+  const item = folder ? list.folders.find(row => row.id === target.row.id)
+    : list.items.find(row => row.workspaceId === target.id);
+  const title = folder ? item?.name : item?.title;
+  const saved = useRef(folder ? target.row.appearance : prefs.appearance(target.id)).current;
+  const defaultIcon = folder?.defaultAppearance ?? DEFAULT_ICON;
+  const initial = saved ?? defaultIcon;
   const [restoring, setRestoring] = useState(!saved);
   const [kind, setKind] = useState(initial.kind);
   const [drafts, setDrafts] = useState(() => ({
-    icon: DEFAULT_ICON, emoji: { kind: 'emoji', emoji: '💻' }, image: { kind: 'image', data: '' }, [initial.kind]: initial,
+    icon: defaultIcon, emoji: { kind: 'emoji', emoji: '💻' }, image: { kind: 'image', data: '' }, [initial.kind]: initial,
   }));
   const appearance = drafts[kind];
   const [error, setError] = useState(''), [loading, setLoading] = useState(false);
@@ -48,7 +51,7 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
   const lastIconCategory = useRef(null), pickedEmoji = useRef(initial.kind === 'emoji');
   const selectedColor = drafts.icon.color.toLowerCase();
   const language = String(lang ?? t('language'));
-  const menu = useCatalogMenu(kind, language, target, Boolean(workspace));
+  const menu = useCatalogMenu(kind, language, target, Boolean(item));
   const [colorPickerOpen, setColorPickerOpen] = useState(false);
   const colorTrigger = useRef(null), colorDialog = useRef(null), colorBaseline = useRef(null);
   const [dragging, setDragging] = useState(false);
@@ -63,7 +66,11 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
     }
     colorBaseline.current = null; setColorPickerOpen(false);
   }
-  const close = () => { closeColorPicker(); menu.close(); uploadGeneration.current++; ui.set({ target: null }); };
+  const close = () => {
+    closeColorPicker(); menu.close(); uploadGeneration.current++;
+    if (folder) folder.onClose();
+    else ui.set({ target: null });
+  };
   const setAppearance = useCallback(next => {
     if (next.kind === 'emoji') pickedEmoji.current = true;
     setRestoring(false); setKind(next.kind);
@@ -97,15 +104,20 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
       queueMicrotask(() => { if (document.activeElement === document.body && target.anchor?.isConnected) target.anchor.focus(); });
     };
   }, []);
-  useEffect(() => { if (list.phase === 'ready' && !workspace) close(); }, [workspace, list.phase]);
+  useEffect(() => { if ((folder || list.phase === 'ready') && !item) close(); }, [item, list.phase]);
   useEffect(() => { closeColorPicker(); }, [language]);
   let valid = true;
   if (!restoring) try { validateAppearance(appearance, ICON_IDS); } catch { valid = false; }
-  const canSave = !loading && !saving && valid;
+  const canSave = !loading && !saving && valid && !folder?.changed;
   async function save() {
     if (!canSave) return;
     closeColorPicker(); menu.close(); setSaving(true);
     try {
+      if (folder) {
+        await folder.store.setAppearance(item.id, restoring ? null : appearance, folder.opened);
+        if (editor.current) close();
+        return;
+      }
       await withSettingsLock(() => {
         if (!editor.current || ui.getSnapshot().target !== target) return;
         if (restoring) prefs.resetWorkspace(target.id);
@@ -127,7 +139,7 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
     }
     finally { if (generation === uploadGeneration.current) setLoading(false); }
   }
-  return <Modal open title={t('changeAppearance')} closeLabel={t('close')} onClose={close}
+  return <Modal open title={folder ? t('navEditIcon') : t('changeAppearance')} closeLabel={t('close')} onClose={folder && saving ? () => {} : close}
     className="wsp-appearance-dialog" contentClassName="wsp-appearance-content"
     onKeyDownCapture={event => {
       const composing = compositionObserver.current?.guards(event.nativeEvent);
@@ -151,15 +163,18 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
     }}
     footer={<>
       <Button className="wsp-reset-action" variant="ghost" disabled={saving} onClick={restoreDefault}>{t('reset')}</Button>
-      <Button variant="outline" onClick={close}>{t('cancel')}</Button>
+      <Button variant="outline" disabled={Boolean(folder && saving)} onClick={close}>{t('cancel')}</Button>
       <Button ref={saveButton} variant="primary" disabled={!canSave} onClick={save}
         onKeyDown={event => { if (event.key === 'Enter' && event.repeat) event.preventDefault(); }}>{loading ? t('loading') : t('save')}</Button>
     </>}>
     <div className="wsp-appearance-body" ref={editor} inert={saving}>
       <div className="wsp-appearance-context">
         <div className="wsp-preview-section">
-          <span id="wsp-preview-label" className="wsp-field-label">{t('previewLabel')}</span>
-          <div className="wsp-list-preview" role="group" aria-labelledby="wsp-preview-label"><Preview appearance={restoring ? null : appearance} /><span title={workspace?.title}>{workspace?.title}</span></div>
+          <span id="wsp-preview-label" className="wsp-field-label">{folder ? t('navFolderPreview') : t('previewLabel')}</span>
+          <div className="wsp-list-preview" role="group" aria-labelledby="wsp-preview-label">
+            <Preview appearance={restoring ? folder?.defaultAppearance : appearance} />
+            <span title={folder ? undefined : title}>{title}</span>
+          </div>
         </div>
         <hr className="wsp-preview-divider" />
         <div className="wsp-kind-section">
@@ -210,7 +225,7 @@ export function AppearanceDialog({ target, prefs, ui, workspaces, t, lang }) {
               onChange={event => { upload(event.target.files); event.target.value = ''; }} />
           </div>
         </div>}
-        {error && <div role="alert" className="wsp-error">{t(error)}</div>}
+        {(folder?.changed || error) && <div role="alert" className="wsp-error">{t(folder?.changed ? 'navFolderChanged' : error)}</div>}
       </div>
     </div>
   </Modal>;

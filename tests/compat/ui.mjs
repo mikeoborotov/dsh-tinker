@@ -8,7 +8,7 @@ const workspaces = [
   { name: 'alpha', hex: '#bf2710', rgb: 'rgb(191, 39, 16)', query: 'airplane takeoff', icon: 'ph:fill:airplane-takeoff' },
 ];
 const settingsKey = 'dsh-workspace-plus:v1';
-// Only the workspace settings are written via the UI. These three fixtures test
+// In addition to the changes made through the UI, these three fixtures test
 // retention, not user interaction with an account, a chat or a legacy import.
 const fixtures = {
   'dsh-workspace-plus:unread:v1': { version: 1, unread: { 'synthetic-unopened': true } },
@@ -74,15 +74,22 @@ async function openBackup(panel) {
   return backup;
 }
 
-async function checkSettings(page) {
+const navigation = 'Folders for workspaces and chats';
+async function checkSettings(page, version) {
   const panel = await openSettings(page);
   const backup = await openBackup(panel);
   const [download] = await Promise.all([page.waitForEvent('download'), button(panel, 'Download file').click()]);
   expect(download.suggestedFilename()).toMatch(/^tinker-backup-.*\.json$/);
   await panel.getByRole('tab', { name: 'Features' }).click();
   const features = panel.getByRole('tabpanel', { name: 'Features' });
-  const names = ['Workspace appearance', 'Profile appearance', logo, 'In the model picker', 'Beside chats', 'Flag for later'];
-  await expect(features.getByRole('switch')).toHaveCount(names.length);
+  const names = ['Workspace appearance', 'Profile appearance', logo, 'In the model picker', 'Beside chats', 'Chat flags'];
+  const nav = features.getByRole('switch', { name: navigation, exact: true });
+  const hasNavigation = version.startsWith('0.4.') || await nav.isVisible();
+  if (hasNavigation) {
+    await expect(nav).toBeEnabled();
+    await expect(nav).toHaveAttribute('aria-checked', 'false');
+  }
+  await expect(features.getByRole('switch')).toHaveCount(names.length + Number(hasNavigation));
   for (const name of names) {
     const control = features.getByRole('switch', { name, exact: true });
     await expect(control).toBeEnabled();
@@ -114,6 +121,45 @@ async function checkSettings(page) {
   await expect(panel.getByRole('alert')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
+  return hasNavigation;
+}
+
+async function checkFolders(page) {
+  const nav = page.locator('.wsp-nav');
+  async function setEnabled(enabled) {
+    const panel = await openSettings(page);
+    await panel.getByRole('tab', { name: 'Features' }).click();
+    const control = panel.getByRole('switch', { name: navigation, exact: true });
+    await expect(control).toHaveAttribute('aria-checked', String(!enabled));
+    await control.click();
+    await expect(control).toHaveAttribute('aria-checked', String(enabled));
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(nav).toHaveCount(Number(enabled));
+  }
+  await setEnabled(true);
+  for (const { name, rgb } of workspaces) {
+    const icon = workspaceRow(nav, name).locator('.wsp-icon');
+    await expect(icon.locator('svg')).toBeVisible();
+    await expect(icon).toHaveCSS('color', rgb);
+  }
+  await button(nav, 'New workspace folder').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox').fill('QA projects');
+  await button(dialog, 'Create').click();
+  await expect(dialog).toBeHidden();
+  const folder = workspaceRow(nav, 'QA projects');
+  await expect(folder).toBeVisible();
+  const initial = await folder.getAttribute('aria-expanded');
+  expect(initial).toMatch(/^(true|false)$/);
+  for (const state of [String(initial !== 'true'), initial]) {
+    await folder.locator('.wsp-nav-title').click();
+    await expect(folder).toHaveAttribute('aria-expanded', state);
+  }
+  await setEnabled(false);
+  for (const { name, rgb } of workspaces) {
+    await expect(workspaceRow(page, name).locator('.wsp-workspace-icon')).toHaveCSS('color', rgb);
+  }
 }
 
 const measureControl = control => control.evaluate(node => {
@@ -144,7 +190,8 @@ async function checkPluginActions(header) {
   return link.style;
 }
 
-async function checkPluginSettings(page) {
+async function checkPluginSettings(page, hasNavigation) {
+  const featureCards = hasNavigation ? 4 : 3;
   async function openPlugin() {
     await button(page, 'Plugins').click();
     await button(page.locator('[data-plugin-package="dsh-tinker"]'), 'Tinker').click();
@@ -183,8 +230,9 @@ async function checkPluginSettings(page) {
   await page.setViewportSize({ width: 1680, height: 1160 });
   await openPlugin();
   await expect(panel.getByRole('tab')).toHaveText(['Features', 'Backup']);
-  await expect(panel.getByRole('switch')).toHaveCount(6);
-  await checkLayout(3);
+  await expect(panel.getByRole('switch')).toHaveCount(hasNavigation ? 7 : 6);
+  if (hasNavigation) await expect(panel.getByRole('switch', { name: navigation, exact: true })).toHaveAttribute('aria-checked', 'false');
+  await checkLayout(featureCards);
   await test.info().attach('Tinker plugin settings', {
     body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
   });
@@ -218,7 +266,7 @@ async function checkPluginSettings(page) {
   await test.info().attach('Tinker general settings', {
     body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
   });
-  await expect(cards(general)).toHaveCount(3);
+  await expect(cards(general)).toHaveCount(featureCards);
   for (const card of await cards(general).all()) await expect(card).not.toHaveCSS('background-color', transparent);
   await toggle(general).click();
   await checkLogo(page, true);
@@ -228,7 +276,7 @@ async function checkPluginSettings(page) {
   await openPlugin();
   await expect(toggle(panel)).toHaveAttribute('aria-checked', 'true');
   await expect(button(header, 'GitHub')).not.toHaveCSS('color', darkColor);
-  await checkLayout(3);
+  await checkLayout(featureCards);
   await test.info().attach('Tinker plugin settings (light)', {
     body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
   });
@@ -448,9 +496,9 @@ export async function exercise(page, options) {
     await expect(preview(page)).toBeHidden();
     expect((await storageSnapshot(page)).count).toBe(0);
   });
-  await test.step('Check six switches, backup, cancel, restore and logo updates', () => checkSettings(page));
+  const hasNavigation = await test.step('Check feature switches, backup, cancel, restore and logo updates', () => checkSettings(page, options.version));
   if (options.version.startsWith('0.4.')) {
-    await test.step('Check GitHub and shared Tinker settings in Plugins, Components and Settings', () => checkPluginSettings(page));
+    await test.step('Check GitHub and shared Tinker settings in Plugins, Components and Settings', () => checkPluginSettings(page, hasNavigation));
   }
   for (const workspace of workspaces) {
     await test.step(`Create ${workspace.name} and save ${workspace.hex} through Appearance`,
@@ -475,7 +523,8 @@ export async function exercise(page, options) {
     await page.reload({ waitUntil: 'domcontentloaded' });
     // Let optional onboarding appear before opening Settings. Dismissing it
     // during navigation can also close the account menu or Settings itself.
-    try { await setup.waitFor({ state: 'visible', timeout: 3000 }); }
+    // On 0.4.x Web, Get started can appear more than three seconds after reload.
+    try { await setup.waitFor({ state: 'visible', timeout: hasNavigation ? 10_000 : 3000 }); }
     catch (error) { if (!(error instanceof errors.TimeoutError)) throw error; }
     await checkRetained(page, options.version, snapshot);
   });
@@ -486,6 +535,14 @@ export async function exercise(page, options) {
     await expect(panel).toBeHidden();
     expect(await storageSnapshot(page)).toEqual(snapshot);
   });
+  if (hasNavigation) {
+    await test.step('Enable Folders, check both icons, create and toggle a folder, restore the native tree', () => checkFolders(page));
+  } else {
+    await test.step('Keep the native tree without a Folders switch', async () => {
+      await expect(page.locator('.wsp-nav')).toHaveCount(0);
+      await expect(page.locator('.wsp-workspace-icon')).toHaveCount(2);
+    });
+  }
   return snapshot;
 }
 

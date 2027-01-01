@@ -1,5 +1,21 @@
 ## Funciones
 
+### Carpetas para espacios de trabajo y chats
+
+Agrupa los espacios de trabajo relacionados en carpetas y subcarpetas. Dentro de cada espacio, organiza los chats por tema sin mover ningún archivo.
+
+<div align="center">
+
+![Los mismos tres espacios de trabajo antes y después de agruparlos en carpetas. Los chats de Storefront se reparten entre Checkout y Wishlists. Dos de los tres chats de Wishlists tienen bandera](docs/images/folders.png)
+
+</div>
+
+En **Configuración / Tinker / Funciones**, activa **Carpetas para espacios de trabajo y chats** para sustituir la lista de espacios de trabajo. Esta función está desactivada de forma predeterminada y solo se puede activar en clientes compatibles.
+
+Elige **Nueva carpeta de espacios de trabajo** en la barra lateral o **Nueva carpeta de sesiones** en el menú de un espacio de trabajo. Arrastra los elementos a las carpetas o usa sus menús para moverlos. Cada chat permanece en su espacio de trabajo. Usa **Cambiar icono** para elegir otro icono. La opción **Desagrupar** mueve el contenido de la carpeta un nivel hacia arriba sin eliminarlo.
+
+Puedes buscar o cambiar a una lista única sin perder la organización de las carpetas. En las filas contraídas, el número azul indica cuántos chats tienen bandera y el gris, el total de chats que coinciden con el filtro de chats archivados.
+
 ### Logotipos de los modelos
 
 Verás los logotipos en el campo de mensaje, el selector de modelos y la lista de chats. Tinker también reconoce algunos modelos disponibles por suscripción o a través de servicios de enrutamiento. Si no reconoce un modelo o no puede distinguirlo de otro, se mantiene el icono genérico de IA.
@@ -54,19 +70,19 @@ En el menú del espacio de trabajo, selecciona **Cambiar icono**. Explora los 15
 
 </details>
 
-### Marcar para después
+### Banderas de los chats
 
-Pasa el cursor sobre un chat y haz clic en la bandera de la derecha o elige **Marcar para después** en el menú del chat.
+Con la opción **Banderas de los chats** activada, pasa el cursor sobre un chat y haz clic en la bandera o elige **Poner bandera** en el menú del chat. Para quitarla, vuelve a hacer clic en la bandera o elige **Quitar bandera**.
 
-Atajo de teclado predeterminado: `Ctrl+Alt+U` (en la aplicación de escritorio para Windows y Linux y en la versión web para Windows). Marca el **chat abierto**, no el que está bajo el cursor.
+Atajo de teclado predeterminado: `Ctrl+Alt+U` (en la aplicación de escritorio para Windows y Linux y en la versión web para Windows). Pone o quita la bandera del **chat abierto**, no del que está bajo el cursor.
 
 <div align="center">
 
-![Al pasar el cursor sobre la bandera sin relleno aparece «Flag for later». Al hacer clic, aparece una bandera azul a la izquierda del título del chat](docs/images/chat-flag.png)
+![Al pasar el cursor sobre un chat aparece el botón de la bandera. Los chats marcados llevan una bandera azul](docs/images/chat-flag.png)
 
 </div>
 
-La bandera azul se mantiene incluso después de reiniciar la aplicación y desaparece cuando vuelves a abrir el chat. No cambia el estado de lectura. Los iconos de estado de DSH pueden ocultarla temporalmente.
+La bandera no se quita al abrir o archivar el chat ni al reiniciar la aplicación. No cambia el estado de lectura.
 
 ### Aspecto del perfil
 
@@ -106,13 +122,13 @@ En **Configuración / Tinker** puedes activar o desactivar cada función por sep
 
 <div align="center">
 
-![Seis interruptores en la pestaña Features de Tinker. En este ejemplo, los logotipos aparecen en el selector de modelos, pero no junto a los chats](docs/images/settings-features.png)
+![Pestaña Features de Tinker con los logotipos de los modelos activados en el selector de modelos y desactivados junto a los chats](docs/images/settings-features.png)
 
 </div>
 
 ## Cómo guardar y restaurar tu configuración
 
-En **Configuración / Tinker / Copia de seguridad**, guarda la configuración de Tinker en un archivo JSON. Para restaurarla, elige el archivo y revisa los cambios antes de confirmar.
+En **Configuración / Tinker / Copia de seguridad**, guarda la configuración de Tinker en un archivo JSON. Para restaurarla, elige el archivo y revisa los cambios antes de confirmar. La organización de las carpetas y el estado del interruptor de esta función se guardan solo en este dispositivo y no se incluyen en la copia de seguridad.
 
 <div align="center">
 

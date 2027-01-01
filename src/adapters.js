@@ -164,7 +164,7 @@ export function createDOMAdapter({ document: doc, preferences, sessions, workspa
   doc.addEventListener('scroll', schedule, true);
   scan();
   return {
-    stats,
+    stats, ensureProjection,
     reconnect() { requested.clear(); schedule(); },
     dispose() {
       disposed = true; observer.disconnect(); win.cancelAnimationFrame(frame); win.clearTimeout(menuTimer);

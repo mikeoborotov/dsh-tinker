@@ -1,13 +1,14 @@
 import { test, expect } from '@playwright/test';
 import { buildHoverFixture } from '../native-hover-rc1/build-fixture.mjs';
 import { UNREAD_STORAGE_KEY } from '../../src/unread.js';
+import catalog from '../../src/workspace-icons.json' with { type: 'json' };
 let fixture;
 test.beforeAll(async()=>{fixture=await buildHoverFixture('tests/unread-hover-fixture.jsx');});
 const errors=new WeakMap();
 test.beforeEach(({page})=>{const list=[];errors.set(page,list);page.on('pageerror',error=>list.push(error.message));});
 test.afterEach(({page})=>expect(errors.get(page)).toEqual([]));
 const row=page=>page.locator('[data-row-key="session:fake-current"]');
-const unread=page=>page.getByRole('button',{name:'Flag for later',exact:true});
+const unread=page=>page.getByRole('button',{name:/^(Flag|Remove flag)$/});
 async function mount(page,zoom=1){
   await page.route('**/*',route=>route.request().url()==='https://unread-hover.test/'?route.fulfill({contentType:'text/html',body:'<!doctype html><html data-windows-titlebar><body><div id="app"></div></body></html>'}):route.abort());
   await page.goto('https://unread-hover.test/');await page.addStyleTag({content:fixture.css});await page.addScriptTag({content:fixture.js});
@@ -16,10 +17,10 @@ async function mount(page,zoom=1){
 }
 async function boxes(page){return page.evaluate(()=>{
   const rect=element=>{const r=element.getBoundingClientRect();return{width:r.width,height:r.height,cx:r.x+r.width/2,cy:r.y+r.height/2};};
-  return Object.fromEntries(['Flag for later','Archive','Pin'].map(label=>{const button=[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===label);return[label,{button:rect(button),svg:rect(button.querySelector('svg'))}];}));
+  return Object.fromEntries(['Flag','Archive','Pin'].map(label=>{const button=label==='Flag'?document.querySelector('.wsp-session-action'):document.querySelector(`button[aria-label="${label}"]`);return[label,{button:rect(button),svg:rect(button.querySelector('svg'))}];}));
 });}
 async function assertTooltip(page){
-  const tooltip=page.getByRole('tooltip').filter({hasText:'Flag for later'});await expect(tooltip).toHaveText('Flag for later');
+  const tooltip=page.getByRole('tooltip').filter({hasText:'Flag'});await expect(tooltip).toHaveText('Flag');
   await expect(tooltip).toHaveAttribute('data-side','bottom');
   const anchor=await unread(page).boundingBox(),bubble=await tooltip.boundingBox();
   expect(anchor.width).toBeGreaterThan(0);expect(anchor.height).toBeGreaterThan(0);
@@ -29,7 +30,7 @@ async function assertTooltip(page){
 function assertGeometry(measured,zoom=1){
   const references=[measured.Archive,measured.Pin];
   for(const control of references){expect(control.button.width/zoom).toBeCloseTo(24,5);expect(control.button.height/zoom).toBeCloseTo(24,5);expect(control.svg.width/zoom).toBeCloseTo(14,5);expect(control.svg.height/zoom).toBeCloseTo(14,5);expect(control.svg.cy).toBeCloseTo(control.button.cy,5);}
-  const action=measured['Flag for later'];
+  const action=measured.Flag;
   expect.soft(action.button.width/zoom,'current native hover hit area').toBeCloseTo(24,5);expect.soft(action.button.height/zoom).toBeCloseTo(24,5);
   expect.soft(action.svg.width/zoom,'current native hover SVG viewport').toBeCloseTo(14,5);expect.soft(action.svg.height/zoom).toBeCloseTo(14,5);
   for(const control of references){expect.soft(action.button.cy,'button center against native control').toBeCloseTo(control.button.cy,5);expect.soft(action.svg.cy,'SVG center against native control').toBeCloseTo(control.svg.cy,5);}
@@ -41,12 +42,12 @@ for(const dpr of [1,2])test.describe(`DPR ${dpr}`,()=>{
     const snapshot=await page.evaluate(()=>window.unreadHoverFixture.snapshot());
     expect(snapshot.counters).toEqual({opens:0,marks:0,archives:0,pins:0,changes:0});
     expect(snapshot.stored).toBeNull();
-    const svg=unread(page).locator('svg');await expect(svg).toHaveAttribute('viewBox','0 0 16 16');await expect(svg).toHaveAttribute('aria-hidden','true');
-    const menuSvg=page.getByRole('menuitem',{name:'Flag for later'}).locator('svg');await expect(menuSvg).toHaveAttribute('width','16');await expect(menuSvg).toHaveAttribute('height','16');
+    const svg=unread(page).locator('svg');await expect(svg).toHaveAttribute('viewBox','0 0 256 256');await expect(svg).toHaveAttribute('aria-hidden','true');
+    const menuSvg=page.getByRole('menuitem',{name:'Flag'}).locator('svg');await expect(menuSvg).toHaveAttribute('width','16');await expect(menuSvg).toHaveAttribute('height','16');
     for (const outline of [svg, menuSvg]) {
-      await expect(outline).toHaveCSS('fill','none');
+      await expect(outline).toHaveAttribute('fill','currentColor');
       await expect(outline.locator('circle')).toHaveCount(0);
-      await expect(outline.locator('path')).toHaveAttribute('d','M3 14.5V2.4M3 3Q5.5 1 8.5 2.5T14 2V9Q11.4 10.65 8.5 9.2T3 10Z');
+      expect(await outline.locator('path').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('d')))).toEqual(catalog.icons.flag.regular);
     }
     await page.evaluate(()=>window.unreadHoverFixture.running(true));await expect(row(page).locator('[data-state="ongoing"]')).toBeVisible();assertGeometry(await boxes(page),zoom);
     if(dpr===1&&zoom===1)await page.screenshot({path:testInfo.outputPath('unread-hover.png')});
@@ -74,4 +75,7 @@ test('keyboard focus/tooltip and durable mark survive feature off and remount wi
   await page.evaluate(()=>window.unreadHoverFixture.dispose());await expect(page.locator('[data-wsp-owned]')).toHaveCount(0);
   await page.evaluate(()=>window.unreadHoverFixture.mount());await row(page).hover();await expect(unread(page)).toHaveCount(1);assertGeometry(await boxes(page));
   expect(await page.evaluate(()=>window.unreadHoverFixture.snapshot())).toEqual(marked);
+  await expect(unread(page)).toHaveAccessibleName('Remove flag');await unread(page).click();
+  await expect(unread(page)).toHaveAccessibleName('Flag');
+  expect(await page.evaluate(()=>window.unreadHoverFixture.snapshot().unread)).toEqual({});
 });

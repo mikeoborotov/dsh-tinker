@@ -6,7 +6,7 @@
 
 [English](README.md) · [中文](README.zh-CN.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · **Português**
 
-Um plug-in para o [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Ícones para espaços de trabalho, logotipos dos modelos de IA, bandeiras nas conversas, perfil personalizado e uma barra lateral mais simples.
+Um plug-in para o [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Organize espaços de trabalho e conversas em pastas, marque conversas com bandeiras, veja os logotipos dos modelos de IA e personalize os ícones dos espaços de trabalho, seu perfil e a barra lateral.
 
 [![npm](https://img.shields.io/npm/v/dsh-tinker?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-tinker) [![Downloads](https://img.shields.io/npm/d18m/dsh-tinker?logo=npm&label=downloads "Downloads nos últimos 18 meses")](https://www.npmjs.com/package/dsh-tinker) [![MIT](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
 
@@ -19,7 +19,7 @@ Um plug-in para o [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-har
 3. Cole a linha inteira no campo **Nome ou endereço do pacote**:
 
    ```text
-   dsh-tinker@0.6.0
+   dsh-tinker@0.7.0
    ```
 
 4. Clique em **Instalar** e ative o plug-in.
@@ -32,6 +32,22 @@ Se você digitar apenas `dsh-tinker` nas primeiras 24 horas após o lançamento,
 </details>
 
 ## Recursos
+
+### Pastas para espaços de trabalho e conversas
+
+Agrupe espaços de trabalho relacionados em pastas e subpastas. Em cada espaço, organize as conversas por assunto sem mover nenhum arquivo.
+
+<div align="center">
+
+![Os mesmos três espaços de trabalho antes e depois de organizá-los em pastas. As conversas de Storefront foram divididas entre Checkout e Wishlists. Duas das três conversas de Wishlists têm bandeira](docs/images/folders.png)
+
+</div>
+
+Em **Configurações / Tinker / Recursos**, ative **Pastas para espaços de trabalho e conversas** para substituir a lista de espaços de trabalho. Essa opção vem desativada e só pode ser ativada em clientes compatíveis.
+
+Escolha **Nova pasta de espaços de trabalho** na barra lateral ou **Nova pasta de sessões** no menu de um espaço de trabalho. Arraste os itens para as pastas ou use o menu de cada item. As conversas permanecem no espaço de trabalho de origem. Use **Editar ícone** para mudar o ícone. A opção **Desagrupar** move o conteúdo da pasta para o nível acima sem apagar nenhum item.
+
+Você pode pesquisar ou mudar para uma lista única sem perder a organização das pastas. Nas linhas recolhidas, o número azul indica quantas conversas têm bandeira e o cinza mostra o total de conversas que correspondem ao filtro de arquivamento.
 
 ### Logotipos dos modelos
 
@@ -87,19 +103,19 @@ No menu do espaço de trabalho, selecione **Personalizar ícone**. Explore os 1.
 
 </details>
 
-### Marcar para depois
+### Bandeiras das conversas
 
-Passe o mouse sobre uma conversa e clique na bandeira à direita ou escolha **Marcar para depois** no menu da conversa.
+Com o recurso **Bandeiras das conversas** ativado, passe o mouse sobre uma conversa e clique na bandeira ou escolha **Adicionar bandeira** no menu da conversa. Para remover a bandeira, clique nela novamente ou escolha **Remover bandeira**.
 
-Atalho padrão: `Ctrl+Alt+U` (no aplicativo para Windows e Linux e na versão web para Windows). O atalho marca a **conversa aberta**, não a que está sob o ponteiro do mouse.
+Atalho padrão: `Ctrl+Alt+U` (no aplicativo para Windows e Linux e na versão web para Windows). O atalho adiciona ou remove a bandeira da **conversa aberta**, não da que está sob o ponteiro do mouse.
 
 <div align="center">
 
-![Ao passar o mouse sobre a bandeira sem preenchimento, aparece a dica “Flag for later”. Após o clique, uma bandeira azul aparece à esquerda do título da conversa](docs/images/chat-flag.png)
+![O botão da bandeira aparece ao passar o mouse sobre uma conversa. A bandeira azul indica que a conversa está marcada](docs/images/chat-flag.png)
 
 </div>
 
-A bandeira azul fica visível até você reabrir a conversa, mesmo que reinicie o aplicativo. Ela não altera o status de leitura. Os ícones de status do DSH podem ocultá-la temporariamente.
+Abrir ou arquivar uma conversa não remove a bandeira. As bandeiras permanecem mesmo após reiniciar o aplicativo e não alteram o status de leitura.
 
 ### Aparência do perfil
 
@@ -139,13 +155,13 @@ Em **Configurações / Tinker**, ative ou desative cada recurso separadamente.
 
 <div align="center">
 
-![Seis opções na aba Features do Tinker. Neste exemplo, os logotipos aparecem no seletor de modelos, mas não ao lado das conversas](docs/images/settings-features.png)
+![Aba Features do Tinker com os logotipos ativados no seletor de modelos e desativados ao lado das conversas](docs/images/settings-features.png)
 
 </div>
 
 ## Como fazer backup e restaurar suas configurações
 
-Em **Configurações / Tinker / Backup**, salve as configurações do Tinker em um arquivo JSON. Para restaurá-las, escolha o arquivo e confira as alterações antes de confirmar.
+Em **Configurações / Tinker / Backup**, salve as configurações do Tinker em um arquivo JSON. Para restaurá-las, escolha o arquivo e confira as alterações antes de confirmar. A organização das pastas e o estado da opção que ativa o recurso ficam neste dispositivo e não fazem parte do backup.
 
 <div align="center">
 
