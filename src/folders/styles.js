@@ -13,7 +13,7 @@ export const PANEL_CSS = `
 .wsp-nav-row[data-archived]{color:var(--nav-muted)}
 /* Preserve the higher-contrast secondary text on light backgrounds. */
 [data-ds-dark-theme] .wsp-nav-row[data-archived]:not([aria-selected=true]) .wsp-nav-title,
-.wsp-nav-role{color:var(--dsw-static-neutral-bluish-500,var(--nav-quiet))}
+.wsp-nav-role,.wsp-nav-zero{color:var(--dsw-static-neutral-bluish-500,var(--nav-quiet))}
 .wsp-nav-row:hover,.wsp-nav-row[data-menu]{background:var(--nav-hover)}
 .wsp-nav-row[aria-selected=true]{background:color-mix(in srgb,var(--nav-text) 10%,transparent);color:var(--nav-text)}
 .wsp-nav-row:focus-visible,.wsp-nav-link:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--nav-accent));outline-offset:-2px}

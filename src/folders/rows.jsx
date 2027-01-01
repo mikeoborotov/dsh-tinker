@@ -36,6 +36,7 @@ function Branch({ env, row, open }) {
   const workspace = row.kind === 'workspace';
   const art = workspace ? settings.features.workspaces && settings.appearances[row.id] : row.appearance ?? folderDefault(row);
   const type = t(workspace ? 'navWorkspaceRole' : row.workspaceId ? 'navSessionFolder' : 'navWorkspaceFolder');
+  const { total } = row.aggregate;
   return <>
     <Glyph name={open ? 'caret-down' : 'caret-right'} size={14} />
     {art ? <Artwork appearance={art} /> : <Glyph name={open ? 'folder-open' : 'folder'} size={18} />}
@@ -45,7 +46,7 @@ function Branch({ env, row, open }) {
     {!open && <Counts env={env} row={row} />}
     <span className="wsp-nav-tail">
       {!row.ungrouped && <Hint className="wsp-nav-role" label={type}><RoleIcon row={row} open={open} /></Hint>}
-      <Hint className="wsp-nav-total" label={`${t('navTotal')}: ${row.aggregate.total}`}>{row.aggregate.total}</Hint>
+      <Hint className={total === 0 ? 'wsp-nav-total wsp-nav-zero' : 'wsp-nav-total'} label={`${t('navTotal')}: ${total}`}>{total}</Hint>
     </span>
   </>;
 }
