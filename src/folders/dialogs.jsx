@@ -201,7 +201,7 @@ function DestinationTree({ t, row, folders, path, selected, unavailable, onSelec
   return <>
     <div className="wsp-nav-picker"><ul>{line(null)}{selected === null && editor}{children.get(null)?.map(line)}</ul></div>
     {!editor && <Button variant="ghost" className="wsp-nav-add" disabled={unavailable} onClick={startDraft}>
-      <Glyph name="folder-simple-plus" />{t('navNewFolder')}
+      <Glyph name="folder-simple" />{t('navNewFolder')}
     </Button>}
   </>;
 }

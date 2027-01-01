@@ -51,18 +51,27 @@ test('folded ancestors count each chat once and show independent flag and live s
 test('Phosphor toolbar, actions and menu dots use the bundled workspace artwork', async ({ page }) => {
   await mount(page);
   const paths = locator => locator.locator('svg').evaluate(svg => [...svg.querySelectorAll('path')].map(n => n.getAttribute('d')));
-  const names = ['folder', 'tree-view', 'list', 'caret-up-down', 'clock', 'chat-circle', 'chats-circle', 'archive'];
+  const { icons } = catalog;
+  const artwork = [icons.cube.fill, icons['tree-view'].fill, icons.list.regular, icons['arrows-down-up'].regular,
+    icons.clock.regular, icons['chat-circle'].regular, icons['chats-circle'].regular, icons.archive.regular];
   const choices = page.locator('.wsp-nav-keys button');
-  await expect(choices).toHaveCount(names.length);
-  for (const [i, name] of names.entries()) expect(await paths(choices.nth(i))).toEqual(catalog.icons[name].regular);
+  await expect(choices).toHaveCount(artwork.length);
+  for (const [i, expected] of artwork.entries()) expect(await paths(choices.nth(i))).toEqual(expected);
   await page.evaluate(() => window.fixture.hooks.directoryFlow.set(true));
   const heading = page.locator('.wsp-nav-heading button');
   await expect(heading).toHaveCount(3);
-  for (const control of await heading.all()) {
+  for (const [i, name] of ['arrows-in-simple', 'folder-simple', 'cube'].entries()) {
+    const control = heading.nth(i);
+    expect(await paths(control)).toEqual(icons[name].regular);
     expect(await control.boundingBox()).toMatchObject({ width: 28, height: 28 });
     expect(await control.locator('svg').boundingBox()).toMatchObject({ width: 18, height: 18 });
   }
   await expand(page);
+  for (const name of ['Lab', 'QA']) {
+    const branch = row(page, name);
+    await branch.hover();
+    expect(await paths(button(branch, 'New session'))).toEqual(icons['chat-circle'].regular);
+  }
   const notes = row(page, 'Notes');
   await notes.hover();
   expect(await paths(button(notes, 'Archive'))).toEqual(catalog.icons['box-arrow-down'].regular);

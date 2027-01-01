@@ -5,12 +5,12 @@ import { sanitizeQuery } from './search.js';
 
 const groups = [
   ['mode', 'navView', 'navView', [
-    ['ws', 'navWorkspace', 'folder'],
-    ['tree', 'navWorkspaceTree', 'tree-view'],
+    ['ws', 'navWorkspace', 'cube', true],
+    ['tree', 'navWorkspaceTree', 'tree-view', true],
     ['flat', 'navFlat', 'list'],
   ]],
   ['order', 'navSort', 'navOrderBy', [
-    ['manual', 'navManual', 'caret-up-down'],
+    ['manual', 'navManual', 'arrows-down-up'],
     ['time', 'navLastUpdated', 'clock'],
   ]],
   ['archive', 'navArchive', 'navFilterSessions', [
@@ -31,10 +31,10 @@ function QuickControls({ env }) {
       <div key={group} role="group" aria-label={t(title)}>
         <span>{t(heading)}</span>
         <div className="wsp-nav-keys">
-          {choices.map(([value, label, icon]) =>
+          {choices.map(([value, label, icon, filled]) =>
             <Tool key={value} label={t(label)} aria-pressed={snapshot.view[group] === value}
               onClick={() => select(group, value)}>
-              <Glyph name={icon} size={15} />
+              <Glyph name={icon} size={15} filled={filled} />
             </Tool>)}
         </div>
       </div>)}
@@ -77,7 +77,7 @@ export function Toolbar({ env, onCollapse, onAddWorkspace, searchRef, onEnter })
       </Tool>}
       <Tool label={t('navNewWorkspaceFolder')}
         onClick={event => env.openDialog({ action: 'create', row: null, anchor: event.currentTarget })}>
-        <Glyph name="folder-simple-plus" size={18} />
+        <Glyph name="folder-simple" size={18} />
       </Tool>
       {env.canAddWorkspace !== false && <Tool label={t('navAddWorkspace')}
         shortcut={addShortcut?.keys} aria-keyshortcuts={addShortcut?.aria} onClick={onAddWorkspace}>

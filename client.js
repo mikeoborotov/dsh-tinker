@@ -12435,8 +12435,8 @@ var menuGlyphs = {
   rename: "pencil-simple",
   icon: "paint-brush",
   move: "arrow-bend-up-right",
-  create: "folder-plus",
-  dissolve: "folder-minus"
+  create: "folder-simple",
+  dissolve: "folder-simple-minus"
 };
 var commandGlyphs = {
   "workspace.rename": "pencil-simple",
@@ -12593,7 +12593,7 @@ function NewSession({ env, row }) {
   return /* @__PURE__ */ import_react12.default.createElement(Tool, { label: env.hostT("actions.newSession"), ...shortcutProps(env.shortcuts, "session.new"), onClick: (event) => {
     event.stopPropagation();
     env.newSession(row.workspaceId, row.kind === "folder" ? row.id : null);
-  } }, /* @__PURE__ */ import_react12.default.createElement(Glyph2, { name: "plus-circle", size: 18 }));
+  } }, /* @__PURE__ */ import_react12.default.createElement(Glyph2, { name: "chat-circle", size: 18 }));
 }
 function Flag({ env: { t, reminders, prefs, shortcuts }, id }) {
   if (!prefs.getSnapshot().features.unread) return null;
@@ -13154,7 +13154,7 @@ function DestinationTree({ t, row, folders, path, selected, unavailable, onSelec
       }
     ), folder ? /* @__PURE__ */ import_react13.default.createElement(Artwork2, { appearance: folder.appearance ?? folderDefault(folder) }) : /* @__PURE__ */ import_react13.default.createElement(Glyph2, { name: "stack" }), /* @__PURE__ */ import_react13.default.createElement("span", { className: "wsp-nav-pick-name" }, name2), checked && !editor && /* @__PURE__ */ import_react13.default.createElement(Glyph2, { name: "check" }))), folder && open && (branch2 || editing) && /* @__PURE__ */ import_react13.default.createElement("ul", null, editing, branch2?.map(line)));
   }
-  return /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, /* @__PURE__ */ import_react13.default.createElement("div", { className: "wsp-nav-picker" }, /* @__PURE__ */ import_react13.default.createElement("ul", null, line(null), selected === null && editor, children.get(null)?.map(line))), !editor && /* @__PURE__ */ import_react13.default.createElement(import_dsh_client_ui_primitives10.Button, { variant: "ghost", className: "wsp-nav-add", disabled: unavailable, onClick: startDraft }, /* @__PURE__ */ import_react13.default.createElement(Glyph2, { name: "folder-simple-plus" }), t("navNewFolder")));
+  return /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, /* @__PURE__ */ import_react13.default.createElement("div", { className: "wsp-nav-picker" }, /* @__PURE__ */ import_react13.default.createElement("ul", null, line(null), selected === null && editor, children.get(null)?.map(line))), !editor && /* @__PURE__ */ import_react13.default.createElement(import_dsh_client_ui_primitives10.Button, { variant: "ghost", className: "wsp-nav-add", disabled: unavailable, onClick: startDraft }, /* @__PURE__ */ import_react13.default.createElement(Glyph2, { name: "folder-simple" }), t("navNewFolder")));
 }
 var DIALOG_CSS = `
 .wsp-nav-dialog[role=dialog]{width:min(440px,100%);max-height:100%;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
@@ -13350,12 +13350,12 @@ function useFolderSearch(env) {
 // src/folders/toolbar.jsx
 var groups = [
   ["mode", "navView", "navView", [
-    ["ws", "navWorkspace", "folder"],
-    ["tree", "navWorkspaceTree", "tree-view"],
+    ["ws", "navWorkspace", "cube", true],
+    ["tree", "navWorkspaceTree", "tree-view", true],
     ["flat", "navFlat", "list"]
   ]],
   ["order", "navSort", "navOrderBy", [
-    ["manual", "navManual", "caret-up-down"],
+    ["manual", "navManual", "arrows-down-up"],
     ["time", "navLastUpdated", "clock"]
   ]],
   ["archive", "navArchive", "navFilterSessions", [
@@ -13373,7 +13373,7 @@ function QuickControls({ env }) {
       env.notify(t("navViewError"));
     }
   }
-  return /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-quick", role: "group", "aria-label": t("navSessionView") }, groups.map(([group, heading, title, choices]) => /* @__PURE__ */ import_react15.default.createElement("div", { key: group, role: "group", "aria-label": t(title) }, /* @__PURE__ */ import_react15.default.createElement("span", null, t(heading)), /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-keys" }, choices.map(([value, label, icon]) => /* @__PURE__ */ import_react15.default.createElement(
+  return /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-quick", role: "group", "aria-label": t("navSessionView") }, groups.map(([group, heading, title, choices]) => /* @__PURE__ */ import_react15.default.createElement("div", { key: group, role: "group", "aria-label": t(title) }, /* @__PURE__ */ import_react15.default.createElement("span", null, t(heading)), /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-keys" }, choices.map(([value, label, icon, filled]) => /* @__PURE__ */ import_react15.default.createElement(
     Tool,
     {
       key: value,
@@ -13381,7 +13381,7 @@ function QuickControls({ env }) {
       "aria-pressed": snapshot2.view[group] === value,
       onClick: () => select(group, value)
     },
-    /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: icon, size: 15 })
+    /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: icon, size: 15, filled })
   ))))));
 }
 function Toolbar({ env, onCollapse, onAddWorkspace, searchRef, onEnter }) {
@@ -13431,7 +13431,7 @@ function Toolbar({ env, onCollapse, onAddWorkspace, searchRef, onEnter }) {
       label: t("navNewWorkspaceFolder"),
       onClick: (event) => env.openDialog({ action: "create", row: null, anchor: event.currentTarget })
     },
-    /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "folder-simple-plus", size: 18 })
+    /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "folder-simple", size: 18 })
   ), env.canAddWorkspace !== false && /* @__PURE__ */ import_react15.default.createElement(
     Tool,
     {

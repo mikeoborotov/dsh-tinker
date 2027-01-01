@@ -55,7 +55,7 @@ function NewSession({ env, row }) {
   return <Tool label={env.hostT('actions.newSession')} {...shortcutProps(env.shortcuts, 'session.new')} onClick={event => {
     event.stopPropagation();
     env.newSession(row.workspaceId, row.kind === 'folder' ? row.id : null);
-  }}><Glyph name="plus-circle" size={18} /></Tool>;
+  }}><Glyph name="chat-circle" size={18} /></Tool>;
 }
 
 function Flag({ env: { t, reminders, prefs, shortcuts }, id }) {

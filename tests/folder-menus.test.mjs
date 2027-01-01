@@ -62,6 +62,8 @@ test('workspace icon is conditional, create and move route the clicked object, a
 });
 
 test('virtual folders share the host renderer, preserve scope and open real dialogs', () => {
+  assert.equal(menuGlyphs.create, 'folder-simple');
+  assert.equal(menuGlyphs.dissolve, 'folder-simple-minus');
   const { env, actions, calls } = fixture();
   registerFolderMenus(() => env);
   for (const row of [group, folder]) {

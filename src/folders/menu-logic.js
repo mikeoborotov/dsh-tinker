@@ -30,7 +30,7 @@ function currentRow(env, target, value) {
 }
 
 export const menuGlyphs = {
-  rename: 'pencil-simple', icon: 'paint-brush', move: 'arrow-bend-up-right', create: 'folder-plus', dissolve: 'folder-minus',
+  rename: 'pencil-simple', icon: 'paint-brush', move: 'arrow-bend-up-right', create: 'folder-simple', dissolve: 'folder-simple-minus',
 };
 
 const commandGlyphs = {
