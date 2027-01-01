@@ -320,6 +320,9 @@ test('row actions have native spacing and independent click targets up to the me
 for (const theme of ['light', 'dark']) test(`264px ${theme}: hovering does not shift or cover names or clip tools`, async ({ page }) => {
   await mount(page, theme === 'dark');
   await expect(page.locator('.wsp-nav')).toHaveCSS('width', '264px');
+  const selected = page.locator('.wsp-nav-keys button[aria-pressed=true]');
+  const surface = await page.locator('.wsp-nav').evaluate(el => getComputedStyle(el).getPropertyValue('--dsw-alias-bg-layer-3').trim());
+  expect(await selected.evaluateAll(nodes => nodes.map(el => getComputedStyle(el).backgroundColor))).toEqual([surface, surface, surface]);
   const colors = await row(page, 'Team').locator('.wsp-nav-counts > span').evaluateAll(marks => {
     const theme = getComputedStyle(document.body);
     return {

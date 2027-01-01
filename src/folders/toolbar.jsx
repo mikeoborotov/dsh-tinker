@@ -100,7 +100,7 @@ export const TOOLBAR_CSS = `
 .wsp-nav-quick>div>span{padding-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 .wsp-nav-keys{display:flex;padding:2px;border-radius:9px;background:color-mix(in srgb,var(--toolbar-text) 6%,transparent)}
 .wsp-nav-keys button{flex:1;height:25px}
-.wsp-nav-keys button[aria-pressed=true]{color:var(--toolbar-text);background:var(--dsw-alias-bg-layer-2);box-shadow:0 1px 3px #0002,inset 0 0 0 1px #8882}
+.wsp-nav-keys button[aria-pressed=true]{color:var(--toolbar-text);background:var(--dsw-alias-bg-layer-3);box-shadow:0 1px 3px #0002,inset 0 0 0 1px #8882}
 .wsp-nav-query{display:flex;align-items:center;gap:5px;height:30px;box-sizing:border-box;margin:2px 2px 0 0;padding:0 4px 0 9px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--toolbar-text)}
 .wsp-nav-query:focus-within{border-color:var(--dsw-alias-state-business-primary)}
 .wsp-nav-query label{display:flex;color:var(--toolbar-muted);cursor:text}
