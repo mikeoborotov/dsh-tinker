@@ -80,7 +80,9 @@ const props = {
   usePanelInfo: selectorHook(panelInfo), useSectionScroller: () => ({ bindScrollerRef: noop }),
   useSessionAccess: (id, command) => command !== 'workspace/insertSessionBefore' || failures.reorder !== id,
   useWorkspaceAccess: () => true, useContextMenu: () => ({ getTriggerProps: () => ({}) }),
-  renderFactorySlot: name => name === 'contextMenu.button' ? <button type="button" aria-label="Menu" style={{ width: 24, padding: 0 }}>...</button> : null,
+  // Match the host's size: 'row' target and its 16px layout footprint.
+  renderFactorySlot: name => name === 'contextMenu.button' ? <button type="button" aria-label="Menu"
+    style={{ flex: 'none', width: 24, height: 24, padding: 0, border: 0, margin: -4 }}>...</button> : null,
 };
 const Panel = makeFolderPanel(ctx, { folders, reminders, prefs, currentModels: createStore({}), ensureProjection: noop });
 const root = createRoot(document.getElementById('panel'));

@@ -30,7 +30,7 @@ function NewSession({ env, row }) {
   return <Tool label={env.hostT('actions.newSession')} {...shortcutProps(env.shortcuts, 'session.new')} onClick={event => {
     event.stopPropagation();
     env.newSession(row.workspaceId, row.kind === 'folder' ? row.id : null);
-  }}><Glyph name="plus-circle" size={16} /></Tool>;
+  }}><Glyph name="plus-circle" size={18} /></Tool>;
 }
 
 function Flag({ env: { t, reminders, prefs, shortcuts }, id }) {
@@ -39,7 +39,7 @@ function Flag({ env: { t, reminders, prefs, shortcuts }, id }) {
   return <Tool label={t(flagged ? 'removeFlag' : 'markUnread')} aria-pressed={flagged} {...shortcutProps(shortcuts, UNREAD_COMMAND_ID)} onClick={event => {
     event.stopPropagation();
     if (prefs.getSnapshot().features.unread) void reminders.toggle(id).catch(reason => reminders.reportError(reason));
-  }}><FlagIcon size={14} filled={flagged} /></Tool>;
+  }}><FlagIcon filled={flagged} /></Tool>;
 }
 
 // Only resolve while the strip is visible. The host owns permissions, labels,
@@ -64,7 +64,7 @@ function SessionTools({ env, target }) {
       event.stopPropagation();
       view.resolution.select(action.id);
       refresh(value => value + 1);
-    }}><Glyph name={alternate && action.icon?.key === alternateIcon ? alternate : glyph} size={14} /></Tool>;
+    }}><Glyph name={alternate && action.icon?.key === alternateIcon ? alternate : glyph} size={18} /></Tool>;
   }
   return <>
     {button('session.archive/archive', 'archive', 'tray-arrow-up', 'workspace.unarchive')}

@@ -12531,7 +12531,7 @@ function NewSession({ env, row }) {
   return /* @__PURE__ */ import_react12.default.createElement(Tool, { label: env.hostT("actions.newSession"), ...shortcutProps(env.shortcuts, "session.new"), onClick: (event) => {
     event.stopPropagation();
     env.newSession(row.workspaceId, row.kind === "folder" ? row.id : null);
-  } }, /* @__PURE__ */ import_react12.default.createElement(Glyph2, { name: "plus-circle", size: 16 }));
+  } }, /* @__PURE__ */ import_react12.default.createElement(Glyph2, { name: "plus-circle", size: 18 }));
 }
 function Flag({ env: { t, reminders, prefs, shortcuts }, id }) {
   if (!prefs.getSnapshot().features.unread) return null;
@@ -12539,7 +12539,7 @@ function Flag({ env: { t, reminders, prefs, shortcuts }, id }) {
   return /* @__PURE__ */ import_react12.default.createElement(Tool, { label: t(flagged ? "removeFlag" : "markUnread"), "aria-pressed": flagged, ...shortcutProps(shortcuts, UNREAD_COMMAND_ID), onClick: (event) => {
     event.stopPropagation();
     if (prefs.getSnapshot().features.unread) void reminders.toggle(id).catch((reason) => reminders.reportError(reason));
-  } }, /* @__PURE__ */ import_react12.default.createElement(FlagIcon, { size: 14, filled: flagged }));
+  } }, /* @__PURE__ */ import_react12.default.createElement(FlagIcon, { filled: flagged }));
 }
 function SessionTools({ env, target }) {
   const menus = env.ctx.contextMenus;
@@ -12562,7 +12562,7 @@ function SessionTools({ env, target }) {
       event.stopPropagation();
       view.resolution.select(action.id);
       refresh((value) => value + 1);
-    } }, /* @__PURE__ */ import_react12.default.createElement(Glyph2, { name: alternate && action.icon?.key === alternateIcon ? alternate : glyph, size: 14 }));
+    } }, /* @__PURE__ */ import_react12.default.createElement(Glyph2, { name: alternate && action.icon?.key === alternateIcon ? alternate : glyph, size: 18 }));
   }
   return /* @__PURE__ */ import_react12.default.createElement(import_react12.default.Fragment, null, button("session.archive/archive", "archive", "tray-arrow-up", "workspace.unarchive"), /* @__PURE__ */ import_react12.default.createElement(Flag, { env, id: target.value.sessionId }), button("session.read-state/mark", "envelope", "envelope-open", "workspace.markRead"), button("session.rename/rename", "pencil-simple"));
 }
@@ -13742,8 +13742,16 @@ var PANEL_CSS = `
 .wsp-nav-done{color:var(--dsw-alias-state-success-primary)}
 .wsp-nav-waiting{color:var(--dsw-alias-state-warn-label)}
 .wsp-nav-error{color:var(--dsw-alias-state-error-primary)}
-.wsp-nav-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;gap:0}
-.wsp-nav-tools .wsp-nav-tool{width:20px;height:24px}
+/* Match the host row menu: 24px targets on 16px slots, 28px between centers. */
+.wsp-nav-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;gap:12px}
+.wsp-nav-tools .wsp-nav-tool{margin:-4px}
+/* Reserve 98px for the title and leading items plus five 16px slots before sharing space between the four gaps. */
+.wsp-nav-row[data-kind=session] .wsp-nav-tools{gap:clamp(8px,(100cqi - var(--indent) - 178px)/4,12px)}
+/* Keep the middle of a narrow row available for opening the chat, not archiving it. */
+@container (width < 288px){
+  .wsp-nav-tools{margin-right:-2px}
+  .wsp-nav-row[data-kind=session] .wsp-nav-tools{gap:8px}
+}
 .wsp-nav-row:is(:hover,:focus-visible,:has(:focus-visible),[data-menu]) .wsp-nav-tools{position:static;transform:none;opacity:1;pointer-events:auto}
 .wsp-nav-row:has(.wsp-nav-tools):is(:hover,:focus-visible,:has(:focus-visible),[data-menu]) .wsp-nav-tail{display:none}
 @media(hover:none){.wsp-nav-tools{position:static;transform:none;opacity:1;pointer-events:auto}.wsp-nav-row[data-kind=session] .wsp-nav-tail>span:not(.wsp-nav-flagged){display:none}}

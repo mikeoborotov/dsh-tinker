@@ -286,6 +286,34 @@ test('264px in Russian: aligned levels, flags, default icons and keyboard-only t
   await expect(button(row(page, 'Build'), 'Archive')).toBeFocused();
 });
 
+test('row actions have native spacing and independent click targets up to the menu', async ({ page }) => {
+  await mount(page, true);
+  await expand(page);
+  const sessionIcons = [18, 16, 18, 18];
+  for (const width of [402, 264]) {
+    await page.locator('#panel').evaluate((el, width) => { el.style.width = `${width}px`; }, width);
+    for (const [name, icons] of [['Lab', [18]], ['QA', [18]], ['Ideas', sessionIcons], ['Review', sessionIcons]]) {
+      const item = row(page, name);
+      await item.hover({ position: { x: 8, y: 16 } });
+      await expect(item.getByRole('button')).toHaveCount(icons.length + 1);
+      const boxes = await item.getByRole('button').evaluateAll(nodes => nodes.map(button => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        const hit = (dx, dy) => button.contains(document.elementFromPoint(x + dx, y + dy));
+        return { x, y, width, height, icon: button.querySelector('svg')?.getBoundingClientRect().width,
+          clickable: hit(1, 12) && hit(23, 12) && hit(12, 1) && hit(12, 23) };
+      }));
+      const bounds = await item.boundingBox();
+      expect(boxes[0].x, `${width}px ${name} row center must still open the row`).toBeGreaterThan(bounds.x + bounds.width / 2);
+      const step = width === 264 && icons === sessionIcons ? 24 : 28;
+      for (const [i, box] of boxes.entries()) {
+        expect(box, `${width}px ${name} action ${i}`).toMatchObject({ width: 24, height: 24, y: boxes[0].y, clickable: true });
+        if (i < icons.length) expect(box.icon).toBe(icons[i]);
+        if (i) expect(box.x - boxes[i - 1].x).toBe(step);
+      }
+    }
+  }
+});
+
 for (const theme of ['light', 'dark']) test(`264px ${theme}: hovering does not shift or cover names or clip tools`, async ({ page }) => {
   await mount(page, theme === 'dark');
   await expect(page.locator('.wsp-nav')).toHaveCSS('width', '264px');

@@ -39,8 +39,16 @@ export const PANEL_CSS = `
 .wsp-nav-done{color:var(--dsw-alias-state-success-primary)}
 .wsp-nav-waiting{color:var(--dsw-alias-state-warn-label)}
 .wsp-nav-error{color:var(--dsw-alias-state-error-primary)}
-.wsp-nav-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;gap:0}
-.wsp-nav-tools .wsp-nav-tool{width:20px;height:24px}
+/* Match the host row menu: 24px targets on 16px slots, 28px between centers. */
+.wsp-nav-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;gap:12px}
+.wsp-nav-tools .wsp-nav-tool{margin:-4px}
+/* Reserve 98px for the title and leading items plus five 16px slots before sharing space between the four gaps. */
+.wsp-nav-row[data-kind=session] .wsp-nav-tools{gap:clamp(8px,(100cqi - var(--indent) - 178px)/4,12px)}
+/* Keep the middle of a narrow row available for opening the chat, not archiving it. */
+@container (width < 288px){
+  .wsp-nav-tools{margin-right:-2px}
+  .wsp-nav-row[data-kind=session] .wsp-nav-tools{gap:8px}
+}
 .wsp-nav-row:is(:hover,:focus-visible,:has(:focus-visible),[data-menu]) .wsp-nav-tools{position:static;transform:none;opacity:1;pointer-events:auto}
 .wsp-nav-row:has(.wsp-nav-tools):is(:hover,:focus-visible,:has(:focus-visible),[data-menu]) .wsp-nav-tail{display:none}
 @media(hover:none){.wsp-nav-tools{position:static;transform:none;opacity:1;pointer-events:auto}.wsp-nav-row[data-kind=session] .wsp-nav-tail>span:not(.wsp-nav-flagged){display:none}}
