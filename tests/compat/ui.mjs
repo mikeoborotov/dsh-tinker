@@ -523,7 +523,8 @@ export async function exercise(page, options) {
     await page.reload({ waitUntil: 'domcontentloaded' });
     // Let optional onboarding appear before opening Settings. Dismissing it
     // during navigation can also close the account menu or Settings itself.
-    try { await setup.waitFor({ state: 'visible', timeout: 3000 }); }
+    // On 0.4.x Web, Get started can appear more than three seconds after reload.
+    try { await setup.waitFor({ state: 'visible', timeout: hasNavigation ? 10_000 : 3000 }); }
     catch (error) { if (!(error instanceof errors.TimeoutError)) throw error; }
     await checkRetained(page, options.version, snapshot);
   });
