@@ -289,12 +289,17 @@ test('264px in Russian: aligned levels, flags, default icons and keyboard-only t
   await expect(button(row(page, 'Build'), 'Archive')).toBeFocused();
 });
 
-test('row actions have native spacing and independent click targets up to the menu', async ({ page }) => {
+test('quick actions line up with the role column without moving the menu or overlapping targets', async ({ page }) => {
   await mount(page, true);
   await expand(page);
   const sessionIcons = [18, 16, 18, 18];
   for (const width of [402, 264]) {
     await page.locator('#panel').evaluate((el, width) => { el.style.width = `${width}px`; }, width);
+    await page.mouse.move(450, 0);
+    const role = await row(page, 'Lab').locator('.wsp-nav-tail .wsp-nav-glyph').boundingBox();
+    const folder = await row(page, 'QA').locator('.wsp-nav-tail .wsp-nav-glyph').boundingBox();
+    const column = role.x + role.width / 2;
+    expect(folder.x + folder.width / 2).toBe(column);
     for (const [name, icons] of [['Lab', [18]], ['QA', [18]], ['Ideas', sessionIcons], ['Review', sessionIcons]]) {
       const item = row(page, name);
       await item.hover({ position: { x: 8, y: 16 } });
@@ -307,11 +312,13 @@ test('row actions have native spacing and independent click targets up to the me
       }));
       const bounds = await item.boundingBox();
       expect(boxes[0].x, `${width}px ${name} row center must still open the row`).toBeGreaterThan(bounds.x + bounds.width / 2);
-      const step = width === 264 && icons === sessionIcons ? 24 : 28;
+      expect(boxes.at(-1).x + 12).toBe(bounds.x + bounds.width - (width === 264 ? 12 : 14));
+      expect(boxes.at(-2).x + 12, `${width}px ${name} quick action`).toBe(column);
+      expect(boxes.at(-1).x - boxes.at(-2).x).toBeGreaterThanOrEqual(24);
       for (const [i, box] of boxes.entries()) {
         expect(box, `${width}px ${name} action ${i}`).toMatchObject({ width: 24, height: 24, y: boxes[0].y, clickable: true });
         if (i < icons.length) expect(box.icon).toBe(icons[i]);
-        if (i) expect(box.x - boxes[i - 1].x).toBe(step);
+        if (i && i < icons.length) expect(box.x - boxes[i - 1].x).toBe(width === 264 ? 24 : 28);
       }
     }
   }

@@ -26,10 +26,11 @@ export const PANEL_CSS = `
 .wsp-nav-status>span,.wsp-nav-tail>span,.wsp-nav-counts>span{display:inline-flex;align-items:center;justify-content:center}
 .wsp-nav-model{width:16px;height:16px;flex-basis:16px}
 .wsp-nav-tail,.wsp-nav-tools,.wsp-nav-counts{display:inline-flex;align-items:center;gap:6px;flex:none;color:var(--nav-muted);font-size:12px;font-variant-numeric:tabular-nums}
-.wsp-nav-tail{color:var(--nav-quiet);gap:5px}
+.wsp-nav-row{--meta-width:26px;--meta-gap:5px}
+.wsp-nav-tail{color:var(--nav-quiet);gap:var(--meta-gap)}
 .wsp-nav-row[data-kind=session] .wsp-nav-tail{font-size:11px}
-.wsp-nav-tail>.wsp-nav-total,.wsp-nav-tail>.wsp-nav-age{min-width:26px;justify-content:flex-end}
-.wsp-nav-tail>.wsp-nav-age{width:26px;white-space:nowrap}
+.wsp-nav-tail>.wsp-nav-total,.wsp-nav-tail>.wsp-nav-age{min-width:var(--meta-width);justify-content:flex-end}
+.wsp-nav-tail>.wsp-nav-age{width:var(--meta-width);white-space:nowrap}
 .wsp-nav-total{font-weight:500}
 .wsp-nav-tail>.wsp-nav-pending{display:block;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-state-warn-label)}
 .wsp-nav-counts{font-weight:600;max-width:47%;flex-wrap:wrap;justify-content:flex-end;row-gap:0;line-height:16px}
@@ -39,15 +40,16 @@ export const PANEL_CSS = `
 .wsp-nav-done{color:var(--dsw-alias-state-success-primary)}
 .wsp-nav-waiting{color:var(--dsw-alias-state-warn-label)}
 .wsp-nav-error{color:var(--dsw-alias-state-error-primary)}
-/* Match the host row menu: 24px targets on 16px slots, 28px between centers. */
-.wsp-nav-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;gap:12px}
-.wsp-nav-tools .wsp-nav-tool{margin:-4px}
-/* Reserve 98px for the title and leading items plus five 16px slots before sharing space between the four gaps. */
-.wsp-nav-row[data-kind=session] .wsp-nav-tools{gap:clamp(8px,(100cqi - var(--indent) - 178px)/4,12px)}
-/* Keep the middle of a narrow row available for opening the chat, not archiving it. */
+.wsp-nav-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;gap:0}
+/* Line up the last 24px action with the 17px role icon, leaving the host's 16px menu slot in place. */
+.wsp-nav-tools .wsp-nav-tool{margin:-4px;margin-right:calc(var(--meta-width) + var(--meta-gap) + 8.5px - 16px - 12px)}
+/* Keep 28px between quick actions, reducing only the three inner gaps in tight rows. */
+.wsp-nav-tools .wsp-nav-tool:has(+.wsp-nav-tool){margin-right:clamp(4px,(100cqi - var(--indent) - 206px)/3,8px)}
+/* Keep the center of the row clear of the archive button at minimum sidebar width. */
 @container (width < 288px){
-  .wsp-nav-tools{margin-right:-2px}
-  .wsp-nav-row[data-kind=session] .wsp-nav-tools{gap:8px}
+  .wsp-nav-row{--meta-width:21px;--meta-gap:3px}
+  .wsp-nav-tail,.wsp-nav-tools{margin-right:-2px}
+  .wsp-nav-tools .wsp-nav-tool:has(+.wsp-nav-tool){margin-right:4px}
 }
 .wsp-nav-row:is(:hover,:focus-visible,:has(:focus-visible),[data-menu]) .wsp-nav-tools{position:static;transform:none;opacity:1;pointer-events:auto}
 .wsp-nav-row:has(.wsp-nav-tools):is(:hover,:focus-visible,:has(:focus-visible),[data-menu]) .wsp-nav-tail{display:none}
