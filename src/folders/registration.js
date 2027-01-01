@@ -15,7 +15,8 @@ function nativeActions(entry) {
     || !entry.children['sidebar.session.row.trailing'] || typeof entry.inject !== 'function') return null;
   const native = entry.inject();
   if (!supports(native, ['open', 'requestSessionRename', 'notifyArchivedNotOpenable', 'insertWorkspaceBefore',
-    'searchSessions', 'requestSearch', 'requestAddWorkspace', 'closeAddWorkspace', 'startSession'])) return null;
+    'searchSessions', 'requestSearch', 'requestAddWorkspace', 'closeAddWorkspace', 'startSession',
+    'createWorkspace', 'setDirectoryBusy'])) return null;
   for (const key of ['workspaceActionRequest', 'workspaceShortcuts', 'shortcuts', 'directoryFlow']) {
     if (!supports(native.hooks?.[key], ['getSnapshot', 'subscribe'])) return null;
   }

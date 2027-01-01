@@ -12252,7 +12252,9 @@ function nativeActions(entry) {
     "requestSearch",
     "requestAddWorkspace",
     "closeAddWorkspace",
-    "startSession"
+    "startSession",
+    "createWorkspace",
+    "setDirectoryBusy"
   ])) return null;
   for (const key of ["workspaceActionRequest", "workspaceShortcuts", "shortcuts", "directoryFlow"]) {
     if (!supports(native.hooks?.[key], ["getSnapshot", "subscribe"])) return null;
@@ -12430,11 +12432,54 @@ function currentRow(env, target, value) {
   }
 }
 var menuGlyphs = {
+  rename: "pencil-simple",
   icon: "paint-brush",
   move: "arrow-bend-up-right",
   create: "folder-plus",
   dissolve: "folder-minus"
 };
+var commandGlyphs = {
+  "workspace.rename": "pencil-simple",
+  "workspace.delete": "trash",
+  "workspace.pin": "push-pin",
+  "workspace.unpin": "push-pin-slash",
+  "workspace.archive": "box-arrow-down",
+  "workspace.unarchive": "box-arrow-up",
+  "workspace.fork": "git-fork",
+  "workspace.copy": "copy",
+  "workspace.markRead": "envelope-open",
+  "workspace.markUnread": "envelope",
+  "open-in-app.reveal": "folder-open",
+  "open-in-app.application": "arrow-up-right"
+};
+function watchMenuIcons({ slots, contextMenus: { active } }, render) {
+  const name2 = "contextMenu.icon";
+  const removers = [];
+  function clear() {
+    for (const remove of removers.splice(0)) remove();
+  }
+  function sync() {
+    clear();
+    const target = active.getSnapshot();
+    if (!owners.has(target?.value) || target.kind === FOLDER) return;
+    const entries = slots.entries(name2);
+    try {
+      for (const [key, glyph] of Object.entries(commandGlyphs)) {
+        const matches = entries.filter((entry) => entry.options.key === key);
+        if (matches.length !== 1 || (matches[0].options.priority ?? 0) !== 0) continue;
+        removers.push(slots.register({ name: name2, key, priority: -1 }, render(glyph, key)));
+      }
+    } catch {
+      clear();
+    }
+  }
+  const unsubscribe = active.subscribe(sync);
+  sync();
+  return () => {
+    unsubscribe();
+    clear();
+  };
+}
 function registerFolderMenus(getEnv) {
   const { ctx, folders, prefs } = getEnv();
   const menus = ctx.contextMenus;
@@ -12465,7 +12510,7 @@ function registerFolderMenus(getEnv) {
         return commands.filter((action) => available(env, action)).map((action) => ({
           id: action,
           label: env.t(labels[action]),
-          icon: { key: action === "rename" ? "workspace.rename" : `wsp-nav.${action}` },
+          icon: { key: `wsp-nav.${action}` },
           separatorBefore: action === "move" || action === "dissolve",
           danger: action === "dissolve",
           run() {
@@ -12494,6 +12539,7 @@ function registerFolderMenus(getEnv) {
 }
 
 // src/folders/menus.jsx
+var caret = iconSVG(iconByName("caret-right", "regular").id).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
 var MENU_CSS = `
 .wsp-nav-menu-anchor { display: contents; }
 /* The host button owns focus, availability and menu gestures. Replace only its known artwork. */
@@ -12503,7 +12549,27 @@ var MENU_CSS = `
 .wsp-nav-more [data-context-menu-trigger] > svg { visibility:hidden }
 .wsp-nav-more:has([data-context-menu-trigger] > svg) > .wsp-nav-glyph { display:inline-flex }
 .wsp-nav-tools .wsp-nav-tool[aria-pressed=true] { color: var(--dsw-alias-state-business-primary); }
+/* The submenu chevron is part of the host row, not its command icon slot. */
+.wsp-nav-open-in { display:contents }
+[role=menuitem][aria-haspopup=menu]:has(.wsp-nav-open-in) > svg[data-icon*="chevron-right"] {
+  background-color:currentColor;mask:url("data:image/svg+xml,${encodeURIComponent(caret)}") center/contain no-repeat;
+}
 `;
+function OpenInIcon({ icon }) {
+  const [failed, setFailed] = (0, import_react12.useState)(null);
+  if (icon.src && icon.src !== failed) return /* @__PURE__ */ import_react12.default.createElement(
+    "img",
+    {
+      src: icon.src,
+      alt: "",
+      width: 14,
+      height: 14,
+      draggable: false,
+      onError: () => setFailed(icon.src)
+    }
+  );
+  return /* @__PURE__ */ import_react12.default.createElement("span", { className: "wsp-nav-open-in" }, /* @__PURE__ */ import_react12.default.createElement(Glyph2, { name: "arrow-up-right" }));
+}
 function registerFolderIcons(ctx) {
   ctx.slots.inject("contextMenu.icon", function* () {
     for (const [action, name2] of Object.entries(menuGlyphs)) {
@@ -12512,6 +12578,10 @@ function registerFolderIcons(ctx) {
         () => /* @__PURE__ */ import_react12.default.createElement(Glyph2, { name: name2, size: 16 })
       );
     }
+  });
+  ctx.inject?.(["contextMenus"], (scope2) => {
+    if (!scope2.contextMenus.active?.subscribe || !scope2.slots.entries) return;
+    scope2.slots.inject("contextMenu.icon", () => watchMenuIcons(scope2, (glyph, key) => key === "open-in-app.application" ? OpenInIcon : () => /* @__PURE__ */ import_react12.default.createElement(Glyph2, { name: glyph })));
   });
 }
 function shortcutProps(shortcuts, commandId) {
@@ -12825,6 +12895,57 @@ function buildTree({ spaces, rows: rows2, snapshot: snapshot2, workspaceView }) 
 var import_react13 = __toESM(require("react"), 1);
 var import_dsh_client_ui_primitives10 = require("@deepseek-ai/dsh-client-ui-primitives");
 var named = (label, name2) => label.replace("{name}", () => name2);
+function AddWorkspace({ env, onClose }) {
+  const { native, props, hostT } = env;
+  const [busy, setBusy] = (0, import_react13.useState)(false), [error, setError] = (0, import_react13.useState)(null);
+  const active = (0, import_react13.useRef)(false), saving = (0, import_react13.useRef)(false);
+  (0, import_react13.useLayoutEffect)(() => {
+    active.current = true;
+    native.setDirectoryBusy(true);
+    return () => {
+      active.current = false;
+      native.setDirectoryBusy(false);
+    };
+  }, [native]);
+  async function onPicked(path) {
+    if (!active.current || saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    let workspace;
+    try {
+      workspace = await native.createWorkspace({ path });
+    } catch (reason) {
+      if (!active.current) return;
+      saving.current = false;
+      setBusy(false);
+      setError(reason instanceof Error ? reason.message : String(reason));
+      return;
+    }
+    if (!active.current) return;
+    onClose();
+    void env.newSession(workspace.workspaceId, null, true);
+  }
+  if (error !== null) return /* @__PURE__ */ import_react13.default.createElement(
+    import_dsh_client_ui_primitives10.Modal,
+    {
+      open: true,
+      title: hostT("folderError.title"),
+      closeLabel: hostT("close"),
+      onClose,
+      footer: /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, /* @__PURE__ */ import_react13.default.createElement(import_dsh_client_ui_primitives10.Button, { variant: "outline", onClick: onClose }, hostT("cancel")), /* @__PURE__ */ import_react13.default.createElement(import_dsh_client_ui_primitives10.Button, { variant: "primary", onClick: () => setError(null) }, hostT("folderError.retry")))
+    },
+    /* @__PURE__ */ import_react13.default.createElement("div", { role: "alert" }, error)
+  );
+  return props.renderFactorySlot("directory.browser", {
+    open: true,
+    busy,
+    onPicked,
+    onCancel: () => {
+      if (!saving.current) onClose();
+    },
+    onError: setError
+  });
+}
 function resolveRow(env, snapshot2, source) {
   if (!source) return null;
   const rows2 = source.kind === "folder" ? snapshot2.folders : source.kind === "workspace" ? env.spaces : env.rows;
@@ -13314,7 +13435,6 @@ function Toolbar({ env, onCollapse, onAddWorkspace, searchRef, onEnter }) {
   ), env.canAddWorkspace !== false && /* @__PURE__ */ import_react15.default.createElement(
     Tool,
     {
-      ref: env.addWorkspaceRef,
       label: t("navAddWorkspace"),
       shortcut: addShortcut?.keys,
       "aria-keyshortcuts": addShortcut?.aria,
@@ -13762,7 +13882,6 @@ function Rail({ env }) {
   return /* @__PURE__ */ import_react18.default.createElement("div", { className: "wsp-nav-rail" }, env.canAddWorkspace && /* @__PURE__ */ import_react18.default.createElement(
     Tool,
     {
-      ref: env.addWorkspaceRef,
       label: t("navAddWorkspace"),
       onClick: native.requestAddWorkspace,
       shortcut: shortcuts.find((row) => row.id === "workspace.add")?.keys
@@ -13803,12 +13922,13 @@ function Browser({ ctx, services, props, hostT, memory }) {
   const lang = t("language");
   const snapshot2 = useStore(folders), settings = useStore(prefs), flags = useStore(reminders), models = useStore(currentModels);
   const workspaceKeys = useStore(native.hooks.workspaceShortcuts), shortcuts = useStore(native.hooks.shortcuts);
-  const hasDirectoryFlow = useStore(native.hooks.directoryFlow);
-  const hasPicker = (0, import_react18.useSyncExternalStore)(
-    (0, import_react18.useCallback)((listener) => ctx.slots.subscribe("workspace.picker.directoryFlow", listener), [ctx]),
-    () => ctx.slots.entriesOfSlot("workspace.picker.directoryFlow").length > 0
-  );
-  const canAddWorkspace = hasDirectoryFlow && hasPicker;
+  const canAddWorkspace = useStore(native.hooks.directoryFlow);
+  const [adding, setAdding] = (0, import_react18.useState)(false);
+  (0, import_react18.useLayoutEffect)(() => {
+    if (workspaceKeys.addRequested) native.closeAddWorkspace();
+    if (!canAddWorkspace) setAdding(false);
+    else if (workspaceKeys.addRequested) setAdding(true);
+  }, [workspaceKeys.addRequested, canAddWorkspace, native]);
   const workspaces = props.useWorkspaces((value) => value), sessions = props.useSessions((value) => value);
   const workspaceView = props.useStore((value) => value);
   if (!["manual", "updated"].includes(workspaceView?.orderBy) || !workspaceView.sessionOrderByAccount || typeof props.actions?.setSessionOrder !== "function") throw new Error("Unsupported workspace order");
@@ -13827,7 +13947,7 @@ function Browser({ ctx, services, props, hostT, memory }) {
   const [toast, setToast] = (0, import_react18.useState)(null), [revealTarget, show] = (0, import_react18.useState)(null);
   const notify = (text) => setToast({ text, key: performance.now() });
   const report = (reason) => notify(t(storageErrorKey(reason, "navFolderWrite")));
-  const nodes = (0, import_react18.useRef)(/* @__PURE__ */ new Map()).current, scroller = (0, import_react18.useRef)(null), addWorkspaceRef = (0, import_react18.useRef)(null), searchRef = (0, import_react18.useRef)(null);
+  const nodes = (0, import_react18.useRef)(/* @__PURE__ */ new Map()).current, scroller = (0, import_react18.useRef)(null), searchRef = (0, import_react18.useRef)(null);
   const searching = query.trim() !== "";
   const bindScroller = (0, import_react18.useCallback)((node) => {
     if (node) node.scrollTop = memory.top;
@@ -13928,8 +14048,10 @@ function Browser({ ctx, services, props, hostT, memory }) {
     }
     if (!draft || !folders.getSnapshot().enabled) return;
     try {
-      if (parentOf(folders.getSnapshot(), draft) !== folderId) await folders.move(draft, folderId);
-      reveal(draft, folderId ? `folder:${folderId}` : `workspace:${workspaceId}`);
+      const current2 = parentOf(folders.getSnapshot(), draft);
+      const destination = picked ? current2 : folderId;
+      if (current2 !== destination) await folders.move(draft, destination);
+      reveal(draft, destination ? `folder:${destination}` : `workspace:${workspaceId}`);
     } catch (reason) {
       report(reason);
     }
@@ -13967,7 +14089,6 @@ function Browser({ ctx, services, props, hostT, memory }) {
     newSession,
     notify,
     report,
-    addWorkspaceRef,
     canAddWorkspace
   };
   const drag = useDrag(env);
@@ -13981,10 +14102,6 @@ function Browser({ ctx, services, props, hostT, memory }) {
   const onEnter = () => {
     if (search.results[0]) openSession(search.results[0]);
   };
-  function onPick(id) {
-    native.closeAddWorkspace();
-    void newSession(id, null, true);
-  }
   return /* @__PURE__ */ import_react18.default.createElement("div", { "data-wsp-owned": "", className: "wsp-nav", "data-wide": wide }, /* @__PURE__ */ import_react18.default.createElement("div", { "data-sidebar-workspace-header": "", className: "wsp-nav-header" }, wide ? /* @__PURE__ */ import_react18.default.createElement(Toolbar, { env, onCollapse: collapse, onAddWorkspace: native.requestAddWorkspace, ...{ searchRef, onEnter } }) : /* @__PURE__ */ import_react18.default.createElement(Rail, { env }), drag.lift && /* @__PURE__ */ import_react18.default.createElement(TopLevel, { env: { ...env, drag } })), /* @__PURE__ */ import_react18.default.createElement(
     "div",
     {
@@ -13996,12 +14113,7 @@ function Browser({ ctx, services, props, hostT, memory }) {
       }
     },
     wide && /* @__PURE__ */ import_react18.default.createElement(import_react18.default.Fragment, null, /* @__PURE__ */ import_react18.default.createElement(Rows, { env: { ...env, drag }, roots }), (!ready || search.pending) && /* @__PURE__ */ import_react18.default.createElement("div", { role: "status", className: "wsp-nav-message" }, /* @__PURE__ */ import_react18.default.createElement(import_dsh_client_ui_primitives13.StateDot, { state: "ongoing" })), search.error && /* @__PURE__ */ import_react18.default.createElement("div", { role: "alert", className: "wsp-error" }, t("navSearchError")), search.hasMore && /* @__PURE__ */ import_react18.default.createElement("button", { className: "wsp-nav-link", type: "button", onClick: search.loadMore }, t("navSearchMore")), !roots.length && ready && !search.pending && !search.error && !search.hasMore && /* @__PURE__ */ import_react18.default.createElement(Empty, { env }))
-  ), canAddWorkspace && props.renderFactorySlot("workspace.picker", {
-    open: workspaceKeys.addRequested,
-    anchorRef: addWorkspaceRef,
-    onPick,
-    onClose: native.closeAddWorkspace
-  }), request && /* @__PURE__ */ import_react18.default.createElement(FolderDialogs, { env, request, onClose: () => openDialog(null) }), toast && /* @__PURE__ */ import_react18.default.createElement(import_dsh_client_ui_primitives13.Toast, { key: toast.key, text: toast.text, icon: /* @__PURE__ */ import_react18.default.createElement(Glyph2, { name: "warning-circle" }), holdMs: 6500, onDone: () => setToast(null) }));
+  ), canAddWorkspace && adding && /* @__PURE__ */ import_react18.default.createElement(AddWorkspace, { env, onClose: () => setAdding(false) }), request && /* @__PURE__ */ import_react18.default.createElement(FolderDialogs, { env, request, onClose: () => openDialog(null) }), toast && /* @__PURE__ */ import_react18.default.createElement(import_dsh_client_ui_primitives13.Toast, { key: toast.key, text: toast.text, icon: /* @__PURE__ */ import_react18.default.createElement(Glyph2, { name: "warning-circle" }), holdMs: 6500, onDone: () => setToast(null) }));
 }
 
 // src/client.jsx

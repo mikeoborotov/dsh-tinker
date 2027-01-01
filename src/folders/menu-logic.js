@@ -30,8 +30,46 @@ function currentRow(env, target, value) {
 }
 
 export const menuGlyphs = {
-  icon: 'paint-brush', move: 'arrow-bend-up-right', create: 'folder-plus', dissolve: 'folder-minus',
+  rename: 'pencil-simple', icon: 'paint-brush', move: 'arrow-bend-up-right', create: 'folder-plus', dissolve: 'folder-minus',
 };
+
+const commandGlyphs = {
+  'workspace.rename': 'pencil-simple', 'workspace.delete': 'trash',
+  'workspace.pin': 'push-pin', 'workspace.unpin': 'push-pin-slash',
+  'workspace.archive': 'box-arrow-down', 'workspace.unarchive': 'box-arrow-up',
+  'workspace.fork': 'git-fork', 'workspace.copy': 'copy',
+  'workspace.markRead': 'envelope-open', 'workspace.markUnread': 'envelope',
+  'open-in-app.reveal': 'folder-open', 'open-in-app.application': 'arrow-up-right',
+};
+
+// Some keys are also used by file and session-header menus. Only shadow
+// stock artwork for the lifetime of a popup opened from one of our rows.
+export function watchMenuIcons({ slots, contextMenus: { active } }, render) {
+  const name = 'contextMenu.icon';
+  const removers = [];
+  function clear() {
+    for (const remove of removers.splice(0)) remove();
+  }
+  function sync() {
+    clear();
+    const target = active.getSnapshot();
+    if (!owners.has(target?.value) || target.kind === FOLDER) return;
+    const entries = slots.entries(name);
+    try {
+      for (const [key, glyph] of Object.entries(commandGlyphs)) {
+        const matches = entries.filter(entry => entry.options.key === key);
+        if (matches.length !== 1 || (matches[0].options.priority ?? 0) !== 0) continue;
+        removers.push(slots.register({ name, key, priority: -1 }, render(glyph, key)));
+      }
+    } catch {
+      // Registration can race an unload. Leave the host menu intact.
+      clear();
+    }
+  }
+  const unsubscribe = active.subscribe(sync);
+  sync();
+  return () => { unsubscribe(); clear(); };
+}
 
 export function registerFolderMenus(getEnv) {
   const { ctx, folders, prefs } = getEnv();
@@ -58,7 +96,7 @@ export function registerFolderMenus(getEnv) {
         if (target === 'workspace' && commands[0] === 'icon' && !prefs.getSnapshot().features.workspaces) return [];
         return commands.filter(action => available(env, action)).map(action => ({
           id: action, label: env.t(labels[action]),
-          icon: { key: action === 'rename' ? 'workspace.rename' : `wsp-nav.${action}` },
+          icon: { key: `wsp-nav.${action}` },
           separatorBefore: action === 'move' || action === 'dissolve', danger: action === 'dissolve',
           run() {
             const latest = getEnv();

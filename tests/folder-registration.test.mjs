@@ -33,6 +33,7 @@ function browser() {
     hooks: { workspaceActionRequest: request, workspaceShortcuts: idle, shortcuts: idle, directoryFlow: idle },
     open: noop, requestSessionRename: noop, notifyArchivedNotOpenable: noop, insertWorkspaceBefore: noop,
     searchSessions: noop, requestSearch: noop, requestAddWorkspace: noop, closeAddWorkspace: noop, startSession: noop,
+    createWorkspace: noop, setDirectoryBusy: noop,
   };
   return {
     request, native,

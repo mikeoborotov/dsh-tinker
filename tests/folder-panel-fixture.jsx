@@ -53,7 +53,15 @@ const ctx = {
 const native = {
   hooks: { workspaceShortcuts: createStore({ searchRequest: 0 }), workspaceActionRequest: createStore(null),
     shortcuts: createStore([]), directoryFlow: createStore(false) },
-  closeAddWorkspace: noop,
+  requestAddWorkspace: () => native.hooks.workspaceShortcuts.set(s => s.directoryBusy ? s : { ...s, addRequested: true }),
+  closeAddWorkspace: () => native.hooks.workspaceShortcuts.set(s => ({ ...s, addRequested: false })),
+  setDirectoryBusy: directoryBusy => native.hooks.workspaceShortcuts.set(s => ({ ...s, directoryBusy })),
+  async createWorkspace({ path }) {
+    calls.push(['create', path]);
+    if (failures.create) throw new Error('Rejected');
+    if (failures.wait) await new Promise(resolve => { failures.resume = resolve; });
+    return { workspaceId: path === '/lab' ? 'lab' : 'added' };
+  },
   open: id => calls.push(['open', id]), notifyArchivedNotOpenable: () => calls.push(['archived']),
   async *searchSessions({ query, archived }) {
     calls.push(['search', query, archived]);
@@ -81,7 +89,13 @@ const props = {
   useSessionAccess: (id, command) => command !== 'workspace/insertSessionBefore' || failures.reorder !== id,
   useWorkspaceAccess: () => true, useContextMenu: () => ({ getTriggerProps: () => ({}) }),
   // Match the host's size: 'row' target and its 16px layout footprint.
-  renderFactorySlot: name => name === 'contextMenu.button' ? <button type="button" aria-label="Menu" data-context-menu-trigger=""
+  renderFactorySlot: (name, owner) => name === 'directory.browser' && owner.open ? <div role="dialog" aria-label="Select folder">
+    <button disabled={owner.busy} onClick={() => owner.onPicked('/new')}>Open</button>
+    <button onClick={() => owner.onPicked('/lab')}>Existing</button>
+    <button onClick={owner.onCancel}>Cancel</button>
+    <button onClick={() => owner.onError('Chooser failed')}>Fail</button>
+  </div> : name === 'workspace.picker' ? <div role="menu">Workspace picker</div>
+    : name === 'contextMenu.button' ? <button type="button" aria-label="Menu" data-context-menu-trigger=""
     style={{ flex: 'none', width: 24, height: 24, padding: 0, border: 0, margin: -4 }}><svg width="14" height="14" aria-hidden="true" /></button> : null,
 };
 const Panel = makeFolderPanel(ctx, { folders, reminders, prefs, currentModels: createStore({}), ensureProjection: noop });

@@ -79,7 +79,7 @@ export function Toolbar({ env, onCollapse, onAddWorkspace, searchRef, onEnter })
         onClick={event => env.openDialog({ action: 'create', row: null, anchor: event.currentTarget })}>
         <Glyph name="folder-simple-plus" />
       </Tool>
-      {env.canAddWorkspace !== false && <Tool ref={env.addWorkspaceRef} label={t('navAddWorkspace')}
+      {env.canAddWorkspace !== false && <Tool label={t('navAddWorkspace')}
         shortcut={addShortcut?.keys} aria-keyshortcuts={addShortcut?.aria} onClick={onAddWorkspace}>
         <Glyph name="cube" />
       </Tool>}

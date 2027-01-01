@@ -8,6 +8,44 @@ import { editChanged, parentOf } from './store.js';
 
 const named = (label, name) => label.replace('{name}', () => name);
 
+// Use the same host-selected desktop or web directory dialog as the sidebar.
+// The general workspace.picker factory also lists existing workspaces.
+export function AddWorkspace({ env, onClose }) {
+  const { native, props, hostT } = env;
+  const [busy, setBusy] = useState(false), [error, setError] = useState(null);
+  const active = useRef(false), saving = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    native.setDirectoryBusy(true);
+    return () => { active.current = false; native.setDirectoryBusy(false); };
+  }, [native]);
+  async function onPicked(path) {
+    if (!active.current || saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    let workspace;
+    try { workspace = await native.createWorkspace({ path }); }
+    catch (reason) {
+      if (!active.current) return;
+      saving.current = false;
+      setBusy(false);
+      setError(reason instanceof Error ? reason.message : String(reason));
+      return;
+    }
+    if (!active.current) return;
+    onClose();
+    void env.newSession(workspace.workspaceId, null, true);
+  }
+  if (error !== null) return <Modal open title={hostT('folderError.title')} closeLabel={hostT('close')} onClose={onClose}
+    footer={<>
+      <Button variant="outline" onClick={onClose}>{hostT('cancel')}</Button>
+      <Button variant="primary" onClick={() => setError(null)}>{hostT('folderError.retry')}</Button>
+    </>}><div role="alert">{error}</div></Modal>;
+  return props.renderFactorySlot('directory.browser', {
+    open: true, busy, onPicked, onCancel: () => { if (!saving.current) onClose(); }, onError: setError,
+  });
+}
+
 // Resolve the captured identity against live rows, never against the selected session.
 function resolveRow(env, snapshot, source) {
   if (!source) return null;

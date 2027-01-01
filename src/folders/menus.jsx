@@ -1,11 +1,13 @@
 import React, { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { FlagIcon } from '../session-actions.jsx';
+import { iconByName, iconSVG } from '../icons.js';
 import { UNREAD_COMMAND_ID } from '../unread-shortcuts.js';
 import { Glyph, Tool } from './common.jsx';
-import { menuGlyphs, menuTarget } from './menu-logic.js';
+import { menuGlyphs, menuTarget, watchMenuIcons } from './menu-logic.js';
 
 export { registerFolderMenus } from './menu-logic.js';
 
+const caret = iconSVG(iconByName('caret-right', 'regular').id).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
 export const MENU_CSS = `
 .wsp-nav-menu-anchor { display: contents; }
 /* The host button owns focus, availability and menu gestures. Replace only its known artwork. */
@@ -15,7 +17,19 @@ export const MENU_CSS = `
 .wsp-nav-more [data-context-menu-trigger] > svg { visibility:hidden }
 .wsp-nav-more:has([data-context-menu-trigger] > svg) > .wsp-nav-glyph { display:inline-flex }
 .wsp-nav-tools .wsp-nav-tool[aria-pressed=true] { color: var(--dsw-alias-state-business-primary); }
+/* The submenu chevron is part of the host row, not its command icon slot. */
+.wsp-nav-open-in { display:contents }
+[role=menuitem][aria-haspopup=menu]:has(.wsp-nav-open-in) > svg[data-icon*="chevron-right"] {
+  background-color:currentColor;mask:url("data:image/svg+xml,${encodeURIComponent(caret)}") center/contain no-repeat;
+}
 `;
+
+function OpenInIcon({ icon }) {
+  const [failed, setFailed] = useState(null);
+  if (icon.src && icon.src !== failed) return <img src={icon.src} alt="" width={14} height={14} draggable={false}
+    onError={() => setFailed(icon.src)} />;
+  return <span className="wsp-nav-open-in"><Glyph name="arrow-up-right" /></span>;
+}
 
 export function registerFolderIcons(ctx) {
   ctx.slots.inject('contextMenu.icon', function* () {
@@ -23,6 +37,11 @@ export function registerFolderIcons(ctx) {
       yield ctx.slots.register({ name: 'contextMenu.icon', key: `wsp-nav.${action}` },
         () => <Glyph name={name} size={16} />);
     }
+  });
+  ctx.inject?.(['contextMenus'], scope => {
+    if (!scope.contextMenus.active?.subscribe || !scope.slots.entries) return;
+    scope.slots.inject('contextMenu.icon', () => watchMenuIcons(scope, (glyph, key) =>
+      key === 'open-in-app.application' ? OpenInIcon : () => <Glyph name={glyph} />));
   });
 }
 

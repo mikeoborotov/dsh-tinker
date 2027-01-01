@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StateDot, Toast } from '@deepseek-ai/dsh-client-ui-primitives';
 import { useStore } from '../use-store.js';
 import { storageErrorKey } from '../store.js';
@@ -6,7 +6,7 @@ import { COMMON_CSS, Glyph, Tool } from './common.jsx';
 import { projectRows, buildTree } from './model.js';
 import { parentOf, rowKey } from './store.js';
 import { registerFolderMenus, MENU_CSS } from './menus.jsx';
-import { FolderDialogs, DIALOG_CSS } from './dialogs.jsx';
+import { AddWorkspace, FolderDialogs, DIALOG_CSS } from './dialogs.jsx';
 import { Toolbar, TOOLBAR_CSS } from './toolbar.jsx';
 import { useFolderSearch } from './search.js';
 import { ancestors, indexTree } from './drag.js';
@@ -19,7 +19,7 @@ export const NAV_CSS = COMMON_CSS + PANEL_CSS + TOOLBAR_CSS + MENU_CSS + DIALOG_
 function Rail({ env }) {
   const { native, t, shortcuts } = env;
   return <div className="wsp-nav-rail">
-    {env.canAddWorkspace && <Tool ref={env.addWorkspaceRef} label={t('navAddWorkspace')} onClick={native.requestAddWorkspace}
+    {env.canAddWorkspace && <Tool label={t('navAddWorkspace')} onClick={native.requestAddWorkspace}
       shortcut={shortcuts.find(row => row.id === 'workspace.add')?.keys}><Glyph name="cube" size={18} /></Tool>}
     <Tool label={t('navSearchSessions')} onClick={native.requestSearch}
       shortcut={shortcuts.find(row => row.id === 'session.search')?.keys}><Glyph name="magnifying-glass" size={18} /></Tool>
@@ -61,10 +61,14 @@ function Browser({ ctx, services, props, hostT, memory }) {
   const lang = t('language');
   const snapshot = useStore(folders), settings = useStore(prefs), flags = useStore(reminders), models = useStore(currentModels);
   const workspaceKeys = useStore(native.hooks.workspaceShortcuts), shortcuts = useStore(native.hooks.shortcuts);
-  const hasDirectoryFlow = useStore(native.hooks.directoryFlow);
-  const hasPicker = useSyncExternalStore(useCallback(listener => ctx.slots.subscribe('workspace.picker.directoryFlow', listener), [ctx]),
-    () => ctx.slots.entriesOfSlot('workspace.picker.directoryFlow').length > 0);
-  const canAddWorkspace = hasDirectoryFlow && hasPicker;
+  const canAddWorkspace = useStore(native.hooks.directoryFlow);
+  const [adding, setAdding] = useState(false);
+  useLayoutEffect(() => {
+    // Both the cube and the host shortcut raise the same one-shot request.
+    if (workspaceKeys.addRequested) native.closeAddWorkspace();
+    if (!canAddWorkspace) setAdding(false);
+    else if (workspaceKeys.addRequested) setAdding(true);
+  }, [workspaceKeys.addRequested, canAddWorkspace, native]);
   const workspaces = props.useWorkspaces(value => value), sessions = props.useSessions(value => value);
   const workspaceView = props.useStore(value => value);
   if (!['manual', 'updated'].includes(workspaceView?.orderBy) || !workspaceView.sessionOrderByAccount
@@ -84,7 +88,7 @@ function Browser({ ctx, services, props, hostT, memory }) {
   const [toast, setToast] = useState(null), [revealTarget, show] = useState(null);
   const notify = text => setToast({ text, key: performance.now() });
   const report = reason => notify(t(storageErrorKey(reason, 'navFolderWrite')));
-  const nodes = useRef(new Map()).current, scroller = useRef(null), addWorkspaceRef = useRef(null), searchRef = useRef(null);
+  const nodes = useRef(new Map()).current, scroller = useRef(null), searchRef = useRef(null);
   const searching = query.trim() !== '';
   const bindScroller = useCallback(node => {
     if (node) node.scrollTop = memory.top;
@@ -175,14 +179,17 @@ function Browser({ ctx, services, props, hostT, memory }) {
     // selected, never a later mainView or a session inferred from the path.
     if (!draft || !folders.getSnapshot().enabled) return;
     try {
-      if (parentOf(folders.getSnapshot(), draft) !== folderId) await folders.move(draft, folderId);
-      reveal(draft, folderId ? `folder:${folderId}` : `workspace:${workspaceId}`);
+      // Re-adding an existing directory must not move its reusable draft out of a folder.
+      const current = parentOf(folders.getSnapshot(), draft);
+      const destination = picked ? current : folderId;
+      if (current !== destination) await folders.move(draft, destination);
+      reveal(draft, destination ? `folder:${destination}` : `workspace:${workspaceId}`);
     } catch (reason) { report(reason); }
   }
   const env = { ...services, ctx, props, native, t, lang, hostT, settings, models, shortcuts, snapshot, ready,
     workspaceView, workspaces, sessions,
     rows, spaces, names, currentId, query, setQuery, searching, index, nodes, openDialog, reveal, openSession,
-    isExpanded, toggle, newSession, notify, report, addWorkspaceRef, canAddWorkspace };
+    isExpanded, toggle, newSession, notify, report, canAddWorkspace };
   const drag = useDrag(env);
   const search = useFolderSearch({ ...env, query: wide && !collapsed ? query : '' });
   const latest = useRef(env);
@@ -190,10 +197,6 @@ function Browser({ ctx, services, props, hostT, memory }) {
   useLayoutEffect(() => registerFolderMenus(() => latest.current), []);
   const roots = searching ? search.results : tree;
   const onEnter = () => { if (search.results[0]) openSession(search.results[0]); };
-  function onPick(id) {
-    native.closeAddWorkspace();
-    void newSession(id, null, true);
-  }
   return <div data-wsp-owned="" className="wsp-nav" data-wide={wide}>
     <div data-sidebar-workspace-header="" className="wsp-nav-header">
       {wide ? <Toolbar env={env} onCollapse={collapse} onAddWorkspace={native.requestAddWorkspace} {...{ searchRef, onEnter }} />
@@ -210,9 +213,7 @@ function Browser({ ctx, services, props, hostT, memory }) {
         {!roots.length && ready && !search.pending && !search.error && !search.hasMore && <Empty env={env} />}
       </>}
     </div>
-    {canAddWorkspace && props.renderFactorySlot('workspace.picker', {
-      open: workspaceKeys.addRequested, anchorRef: addWorkspaceRef, onPick, onClose: native.closeAddWorkspace,
-    })}
+    {canAddWorkspace && adding && <AddWorkspace env={env} onClose={() => setAdding(false)} />}
     {request && <FolderDialogs env={env} request={request} onClose={() => openDialog(null)} />}
     {toast && <Toast key={toast.key} text={toast.text} icon={<Glyph name="warning-circle" />} holdMs={6500} onDone={() => setToast(null)} />}
   </div>;

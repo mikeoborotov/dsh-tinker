@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { menuTarget, registerFolderMenus } from '../src/folders/menu-logic.js';
+import { menuGlyphs, menuTarget, registerFolderMenus, watchMenuIcons } from '../src/folders/menu-logic.js';
+import { iconByName } from '../src/icon-catalog.js';
+import { createStore } from '../src/store.js';
 import { MENU_EN } from '../src/folders/menus-en.js';
 
 const space = { kind: 'workspace', id: 'w', workspaceId: 'w', path: '/test', name: 'Test' };
@@ -64,12 +66,55 @@ test('virtual folders share the host renderer, preserve scope and open real dial
   registerFolderMenus(() => env);
   for (const row of [group, folder]) {
     const items = actions(menuTarget(row, anchor));
+    assert.deepEqual(items.map(item => item.icon.key), Object.keys(menuGlyphs).map(key => `wsp-nav.${key}`));
     const scope = row.workspaceId ? 'session' : 'workspace';
     assert.deepEqual(items.map(a => a.label), ['Rename', 'Edit icon', `Move to ${scope} folder`, `New ${scope} folder`, 'Dissolve']);
     assert.deepEqual(items.filter(a => a.separatorBefore).map(a => a.id), ['move', 'dissolve']);
     for (const action of items) action.run();
     assert.deepEqual(calls.splice(0), ['rename', 'icon', 'move', 'create', 'dissolve'].map(action => ({ action, row, anchor: 'row' })));
   }
+});
+
+test('host icon keys are scoped to owned menus, release on replacement and respect other plugins', () => {
+  const active = createStore(null), registered = new Map();
+  const keys = ['workspace.rename', 'workspace.pin', 'workspace.unpin', 'workspace.archive', 'workspace.unarchive',
+    'workspace.delete', 'workspace.fork', 'workspace.copy', 'workspace.markRead', 'workspace.markUnread',
+    'open-in-app.application', 'open-in-app.reveal'];
+  const stock = [...keys, 'other.plugin'].map(key => ({ options: { key } }));
+  let reject;
+  const slots = {
+    entries: () => stock,
+    register({ name, key, priority }, glyph) {
+      assert.equal(name, 'contextMenu.icon');
+      assert.equal(priority, -1);
+      if (key === reject) throw new Error('slot gone');
+      registered.set(key, glyph);
+      return () => registered.delete(key);
+    },
+  };
+  const stop = watchMenuIcons({ slots, contextMenus: { active } }, name => iconByName(name, 'regular')?.name);
+  const target = menuTarget(chat, anchor);
+  active.set(target);
+  assert.deepEqual(keys.map(key => registered.get(key)), ['pencil-simple', 'push-pin', 'push-pin-slash', 'box-arrow-down',
+    'box-arrow-up', 'trash', 'git-fork', 'copy', 'envelope-open', 'envelope', 'arrow-up-right', 'folder-open']);
+  assert.equal(registered.has('other.plugin'), false);
+  active.set(structuredClone(target));
+  assert.equal(registered.size, 0);
+  active.set(menuTarget(space, anchor));
+  assert.equal(registered.size, keys.length);
+  active.set(null);
+  assert.equal(registered.size, 0);
+  reject = 'workspace.fork';
+  active.set(target);
+  assert.equal(registered.size, 0);
+  reject = null;
+  stock.push({ options: { key: 'workspace.copy', priority: -1 } });
+  active.set(menuTarget(space, anchor));
+  assert.equal(registered.size, keys.length - 1);
+  assert.equal(registered.has('workspace.copy'), false);
+  stop();
+  active.set(menuTarget(chat, anchor));
+  assert.equal(registered.size, 0);
 });
 
 test('recheck membership, readiness, feature lifetime and directory against the latest snapshot', () => {

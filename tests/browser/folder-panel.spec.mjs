@@ -178,6 +178,56 @@ test('closing a different panel does not reopen a manually folded current branch
   await expect(row(page, 'Notes')).toHaveAttribute('aria-selected', 'true');
 });
 
+test('cube and shortcut go directly to the directory dialog; cancel, retry and confirm once', async ({ page }) => {
+  await mount(page);
+  const cube = button(page, 'Add workspace');
+  const dialog = page.getByRole('dialog', { name: 'Select folder' });
+  const busy = () => page.evaluate(() => window.fixture.hooks.workspaceShortcuts.getSnapshot().directoryBusy);
+  await expect(cube).toHaveCount(0);
+  await page.evaluate(() => window.fixture.hooks.directoryFlow.set(true));
+  await cube.click();
+  await expect(dialog).toBeVisible();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  expect(await busy()).toBe(true);
+  await button(dialog, 'Cancel').click();
+  await expect(dialog).toHaveCount(0);
+  expect(await busy()).toBe(false);
+  expect(await calls(page)).toEqual([]);
+  await page.evaluate(() => window.fixture.hooks.workspaceShortcuts.set(s => ({ ...s, addRequested: true })));
+  await button(dialog, 'Fail').click();
+  await expect(page.getByRole('alert')).toHaveText('Chooser failed');
+  await button(page, 'folderError.retry').click();
+  await page.evaluate(() => { window.fixture.failures.create = true; });
+  await button(dialog, 'Open').click();
+  await expect(page.getByRole('alert')).toHaveText('Rejected');
+  await button(page, 'folderError.retry').click();
+  await page.evaluate(() => Object.assign(window.fixture.failures, { create: false, wait: true }));
+  await button(dialog, 'Open').click();
+  await expect(button(dialog, 'Open')).toBeDisabled();
+  await button(dialog, 'Existing').click();
+  await button(dialog, 'Cancel').click();
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => window.fixture.failures.resume());
+  await expect(dialog).toHaveCount(0);
+  expect(await busy()).toBe(false);
+  expect(await calls(page)).toEqual([['create', '/new'], ['create', '/new'], ['new', 'added']]);
+});
+
+test('directory dialog releases the shortcut on provider loss and ignores a late completion', async ({ page }) => {
+  await mount(page);
+  await page.evaluate(() => { window.fixture.failures.wait = true; window.fixture.hooks.directoryFlow.set(true); });
+  await button(page, 'Add workspace').click();
+  await button(page, 'Open').click();
+  await page.evaluate(() => window.fixture.hooks.directoryFlow.set(false));
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.evaluate(() => { window.fixture.failures.resume(); window.fixture.hooks.directoryFlow.set(true); });
+  await expect(button(page, 'Add workspace')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await calls(page)).toEqual([['create', '/new']]);
+  await button(page, 'Add workspace').click();
+  await expect(button(page, 'Open')).toBeEnabled();
+});
+
 test('new chat binds only the returned draft and a rejected request leaves it in place', async ({ page }) => {
   await mount(page);
   await row(page, 'Team').click();
@@ -207,6 +257,13 @@ test('new chat binds only the returned draft and a rejected request leaves it in
   await page.evaluate(() => window.fixture.workspaces.set(s => ({ ...s,
     items: s.items.map(item => ({ ...item, sessionIds: [...item.sessionIds, 'draft'] })) })));
   await expect(row(page, 'New chat')).toHaveAttribute('aria-level', '4');
+  await row(page, 'QA').click();
+  await expect(row(page, 'New chat')).toHaveCount(0);
+  await page.evaluate(() => { window.fixture.failures.new = false; window.fixture.hooks.directoryFlow.set(true); });
+  await button(page, 'Add workspace').click();
+  await button(page, 'Existing').click();
+  await expect(row(page, 'New chat')).toHaveAttribute('aria-level', '4');
+  expect((await calls(page)).slice(-2)).toEqual([['create', '/lab'], ['new', 'lab']]);
 });
 
 test('drag into a folder, reorder and restore manual order after switching views', async ({ page }) => {
