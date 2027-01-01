@@ -1,5 +1,21 @@
 ## Funktionen
 
+### Ordner für Arbeitsbereiche und Chats
+
+Gruppieren Sie zusammengehörige Arbeitsbereiche in Ordnern und Unterordnern. Innerhalb jedes Arbeitsbereichs können Sie Chats nach Thema sortieren, ohne Dateien zu verschieben.
+
+<div align="center">
+
+![Dieselben drei Arbeitsbereiche vor und nach dem Gruppieren in Ordnern. Die Chats in Storefront sind auf Checkout und Wishlists verteilt. Zwei der drei Chats in Wishlists sind mit Fähnchen markiert.](docs/images/folders.png)
+
+</div>
+
+Aktivieren Sie unter **Einstellungen / Tinker / Funktionen** die Option **Ordner für Arbeitsbereiche und Chats**, um die Liste der Arbeitsbereiche durch die Ordneransicht zu ersetzen. Die Funktion ist standardmäßig ausgeschaltet und lässt sich nur in kompatiblen Clients einschalten.
+
+Wählen Sie in der Seitenleiste **Neuer Ordner für Arbeitsbereiche** oder im Menü eines Arbeitsbereichs **Neuer Sitzungsordner**. Ziehen Sie die Einträge in einen Ordner oder verschieben Sie sie über das jeweilige Menü. Chats bleiben in ihrem Arbeitsbereich. Mit **Symbol ändern** wählen Sie ein anderes Ordnersymbol. **Auflösen** verschiebt den Inhalt eine Ebene nach oben, ohne ihn zu löschen.
+
+Ihre Ordnerstruktur bleibt erhalten, wenn Sie suchen oder zu einer einzigen Liste wechseln. In zugeklappten Zeilen zeigt die blaue Zahl, wie viele Chats ein Fähnchen haben. Die graue Zahl zeigt, wie viele Chats insgesamt dem Archivfilter entsprechen.
+
 ### Modelllogos
 
 Tinker zeigt die Logos der Modelle im Eingabefeld, in der Modellauswahl und in der Chatliste an. Das gilt auch für unterstützte Modelle, die Sie über ein Abo oder einen Routingdienst nutzen. Ist das Modell unbekannt oder nicht eindeutig erkennbar, bleibt das allgemeine KI-Symbol stehen.
@@ -99,14 +115,6 @@ Blenden Sie die Kopfzeile von DeepSeek Harness aus. **Neue Sitzung** und die üb
 ![Ohne die Kopfzeile von DeepSeek Harness stehen „New Session“, „Plugins“, „Automation tasks“ und „More“ weiter oben in der Seitenleiste.](docs/images/sidebar-branding.png)
 
 </div>
-
-### Ordner für Arbeitsbereiche und Chats
-
-Aktivieren Sie unter **Einstellungen / Tinker / Funktionen** die Option **Ordner für Arbeitsbereiche und Chats**, um die Liste der Arbeitsbereiche durch die Ordneransicht zu ersetzen. Der Schalter ist standardmäßig aus und erscheint nur in kompatiblen Clients.
-
-Wählen Sie in der Seitenleiste **Neuer Ordner für Arbeitsbereiche** oder im Menü eines Arbeitsbereichs **Neuer Sitzungsordner**. Ziehen Sie die Einträge in einen Ordner oder verschieben Sie sie über das jeweilige Menü. Chats bleiben in ihrem Arbeitsbereich. Mit **Symbol ändern** wählen Sie ein anderes Ordnersymbol. **Auflösen** verschiebt den Inhalt eine Ebene nach oben, ohne ihn zu löschen.
-
-Ihre Ordnerstruktur bleibt erhalten, wenn Sie suchen oder zu einer einzigen Liste wechseln. In zugeklappten Zeilen zeigt die blaue Zahl, wie viele Chats ein Fähnchen haben. Die graue Zahl zeigt, wie viele Chats insgesamt dem Archivfilter entsprechen.
 
 ## Nur die gewünschten Funktionen aktivieren
 

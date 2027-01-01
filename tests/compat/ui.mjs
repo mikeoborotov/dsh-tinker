@@ -8,7 +8,7 @@ const workspaces = [
   { name: 'alpha', hex: '#bf2710', rgb: 'rgb(191, 39, 16)', query: 'airplane takeoff', icon: 'ph:fill:airplane-takeoff' },
 ];
 const settingsKey = 'dsh-workspace-plus:v1';
-// Only the workspace settings are written via the UI. These three fixtures test
+// In addition to the changes made through the UI, these three fixtures test
 // retention, not user interaction with an account, a chat or a legacy import.
 const fixtures = {
   'dsh-workspace-plus:unread:v1': { version: 1, unread: { 'synthetic-unopened': true } },
@@ -84,7 +84,7 @@ async function checkSettings(page, version) {
   const features = panel.getByRole('tabpanel', { name: 'Features' });
   const names = ['Workspace appearance', 'Profile appearance', logo, 'In the model picker', 'Beside chats', 'Chat flags'];
   const nav = features.getByRole('switch', { name: navigation, exact: true });
-  const hasNavigation = version === '0.4.0-rc.1' || await nav.isVisible();
+  const hasNavigation = version.startsWith('0.4.') || await nav.isVisible();
   if (hasNavigation) {
     await expect(nav).toBeEnabled();
     await expect(nav).toHaveAttribute('aria-checked', 'false');
@@ -122,6 +122,44 @@ async function checkSettings(page, version) {
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   return hasNavigation;
+}
+
+async function checkFolders(page) {
+  const nav = page.locator('.wsp-nav');
+  async function setEnabled(enabled) {
+    const panel = await openSettings(page);
+    await panel.getByRole('tab', { name: 'Features' }).click();
+    const control = panel.getByRole('switch', { name: navigation, exact: true });
+    await expect(control).toHaveAttribute('aria-checked', String(!enabled));
+    await control.click();
+    await expect(control).toHaveAttribute('aria-checked', String(enabled));
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(nav).toHaveCount(Number(enabled));
+  }
+  await setEnabled(true);
+  for (const { name, rgb } of workspaces) {
+    const icon = workspaceRow(nav, name).locator('.wsp-icon');
+    await expect(icon.locator('svg')).toBeVisible();
+    await expect(icon).toHaveCSS('color', rgb);
+  }
+  await button(nav, 'New workspace folder').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox').fill('QA projects');
+  await button(dialog, 'Create').click();
+  await expect(dialog).toBeHidden();
+  const folder = workspaceRow(nav, 'QA projects');
+  await expect(folder).toBeVisible();
+  const initial = await folder.getAttribute('aria-expanded');
+  expect(initial).toMatch(/^(true|false)$/);
+  for (const state of [String(initial !== 'true'), initial]) {
+    await folder.locator('.wsp-nav-title').click();
+    await expect(folder).toHaveAttribute('aria-expanded', state);
+  }
+  await setEnabled(false);
+  for (const { name, rgb } of workspaces) {
+    await expect(workspaceRow(page, name).locator('.wsp-workspace-icon')).toHaveCSS('color', rgb);
+  }
 }
 
 const measureControl = control => control.evaluate(node => {
@@ -496,6 +534,14 @@ export async function exercise(page, options) {
     await expect(panel).toBeHidden();
     expect(await storageSnapshot(page)).toEqual(snapshot);
   });
+  if (hasNavigation) {
+    await test.step('Enable Folders, check both icons, create and toggle a folder, restore the native tree', () => checkFolders(page));
+  } else {
+    await test.step('Keep the native tree without a Folders switch', async () => {
+      await expect(page.locator('.wsp-nav')).toHaveCount(0);
+      await expect(page.locator('.wsp-workspace-icon')).toHaveCount(2);
+    });
+  }
   return snapshot;
 }
 

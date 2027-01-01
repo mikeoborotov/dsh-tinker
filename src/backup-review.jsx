@@ -1,26 +1,22 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives';
 import { iconLabel, iconSVG } from './icons.js';
+import catalog from './workspace-icons.json' with { type: 'json' };
 
-const paths = {
-  save: 'M4 3h12l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM7 3v6h9V3M7 21v-8h10v8',
-  open: 'M2 19V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v2M2 19l3-9h17l-3 10H3z',
-  file: 'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4',
-  settings: 'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0m7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
-  icons: 'M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
-  profile: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M5 21v-2a7 5 0 0 1 14 0v2',
-  flags: 'M5 21V4q4-2 7 0t7 0v10q-4 2-7 0t-7 0',
-  check: 'm4 12 5 5L20 6', close: 'M6 6l12 12M6 18 18 6',
-  info: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v5m0-9v.4',
+const symbols = {
+  save: 'floppy-disk', open: 'folder-open', file: 'file-text', settings: 'sliders-horizontal',
+  icons: 'folder-simple', profile: 'user', flags: 'flag', check: 'check', close: 'x', info: 'info',
 };
 export function BackupIcon({ name }) {
-  return <svg className="wsp-backup-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
+  return <svg className="wsp-backup-symbol" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+    {catalog.icons[symbols[name]].regular.map(d => <path key={d} d={d} />)}
+  </svg>;
 }
 
 const groupNames = { settings: 'backupSettings', icons: 'backupIcons', profile: 'backupProfile', flags: 'unreadRecoveryTitle' };
 function subject(group, row, t, defaultName) {
   const { key, title } = row;
-  if (group === 'settings') return t(({ composer: 'backupComposer', sessions: 'backupSessions' })[key] ?? key);
+  if (group === 'settings') return t(({ composer: 'backupComposer', sessions: 'backupSessions', unread: 'unreadRecoveryTitle' })[key] ?? key);
   if (group === 'profile') return t(key === 'name' ? 'backupName' : 'backupPicture');
   if (row.missing) return <>{t(group === 'icons' ? 'backupMissingWorkspace' : 'backupMissingChat')}<small><bdi>ID: {key}</bdi></small></>;
   return <bdi>{group === 'icons' && title === 'default-workspace' ? defaultName() : title || `ID: ${key}`}</bdi>;

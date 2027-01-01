@@ -6,7 +6,7 @@
 
 [English](README.md) · **中文** · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
 
-一款让 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 用起来更顺手的插件。为工作区设置图标，显示 AI 模型标志，给会话加旗标，自定义昵称和头像，让侧边栏更简洁。
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 插件。将工作区和会话分门别类地放入文件夹，给会话加旗标，显示 AI 模型标志，还能自定义工作区图标、个人资料和侧边栏。
 
 [![npm](https://img.shields.io/npm/v/dsh-tinker?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-tinker) [![下载量](https://img.shields.io/npm/d18m/dsh-tinker?logo=npm&label=downloads "过去 18 个月的下载量")](https://www.npmjs.com/package/dsh-tinker) [![MIT](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
 
@@ -19,7 +19,7 @@
 3. 将下面这行内容完整粘贴到 **包名或地址** 输入框中：
 
    ```text
-   dsh-tinker@0.6.0
+   dsh-tinker@0.7.0
    ```
 
 4. 点击**安装**，然后启用插件。
@@ -32,6 +32,22 @@
 </details>
 
 ## 功能
+
+### 工作区和会话文件夹
+
+用多级文件夹整理相关的工作区，还可以在每个工作区内按主题整理会话。文件在磁盘上的位置不会改变。
+
+<div align="center">
+
+![三个工作区使用文件夹整理前后的对比。Storefront 的会话分在 Checkout 和 Wishlists 两个文件夹中，Wishlists 中的三个会话有两个带旗标](docs/images/folders.png)
+
+</div>
+
+在 **设置 / Tinker / 功能** 中开启**工作区和会话文件夹**，即可用文件夹视图替换工作区列表。此功能默认关闭，只能在兼容的客户端中开启。
+
+在侧边栏中选择**新建工作区文件夹**，或在工作区菜单中选择**新建会话文件夹**。你可以将工作区或会话拖入文件夹，也可以通过各自的菜单移动。会话始终留在原工作区。选择**编辑图标**可更改文件夹图标。选择**解散**会将文件夹中的内容移到上一级，不会删除这些内容。
+
+搜索或切换到单一列表时，原有的文件夹布局会保留。折叠后，行内的蓝色数字表示已添加旗标的会话数，灰色数字表示符合当前归档筛选条件的会话总数。
 
 ### 模型标志
 
@@ -132,14 +148,6 @@
 ![隐藏 DeepSeek Harness 标志后，New Session 按钮和 Plugins、Automation tasks、More 菜单项上移](docs/images/sidebar-branding.png)
 
 </div>
-
-### 工作区和会话文件夹
-
-在 **设置 / Tinker / 功能** 中开启**工作区和会话文件夹**，即可用文件夹视图替换工作区列表。此开关默认关闭，仅在兼容的客户端中显示。
-
-在侧边栏中选择**新建工作区文件夹**，或在工作区菜单中选择**新建会话文件夹**。你可以将工作区或会话拖入文件夹，也可以通过各自的菜单移动。会话始终留在原工作区。选择**编辑图标**可更改文件夹图标。选择**解散**会将文件夹中的内容移到上一级，不会删除这些内容。
-
-搜索或切换到单一列表时，原有的文件夹布局会保留。折叠后，行内的蓝色数字表示已添加旗标的会话数，灰色数字表示符合当前归档筛选条件的会话总数。
 
 ## 只启用需要的功能
 

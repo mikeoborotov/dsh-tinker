@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 
-const comparisons = ['account-sidebar', 'chat-flag', 'model-logos', 'sidebar-branding', 'workspace-sidebar'];
+const comparisons = ['account-sidebar', 'chat-flag', 'folders', 'model-logos', 'sidebar-branding', 'workspace-sidebar'];
 
 async function measureImage({ src, comparison }) {
   const image = new Image();
@@ -74,7 +74,7 @@ test('README screenshots have consistent visible widths and framed comparisons',
   const readme = new URL('../../README.md', import.meta.url);
   const markdown = await readFile(readme, 'utf8');
   const paths = [...markdown.matchAll(/!\[[^\]]*\]\((docs\/images\/[a-z0-9-]+\.png)\)/g)].map(match => match[1]);
-  expect(new Set(paths).size, 'Distinct README screenshots').toBe(12);
+  expect(new Set(paths).size, 'Distinct README screenshots').toBe(13);
   const pairs = comparisons.map(name => `docs/images/${name}.png`);
   expect(paths).toEqual(expect.arrayContaining(pairs));
 

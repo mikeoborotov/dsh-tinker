@@ -1,5 +1,21 @@
 ## Funciones
 
+### Carpetas para espacios de trabajo y chats
+
+Agrupa los espacios de trabajo relacionados en carpetas y subcarpetas. Dentro de cada espacio, organiza los chats por tema sin mover ningún archivo.
+
+<div align="center">
+
+![Los mismos tres espacios de trabajo antes y después de agruparlos en carpetas. Los chats de Storefront se reparten entre Checkout y Wishlists. Dos de los tres chats de Wishlists tienen bandera](docs/images/folders.png)
+
+</div>
+
+En **Configuración / Tinker / Funciones**, activa **Carpetas para espacios de trabajo y chats** para sustituir la lista de espacios de trabajo. Esta función está desactivada de forma predeterminada y solo se puede activar en clientes compatibles.
+
+Elige **Nueva carpeta de espacios de trabajo** en la barra lateral o **Nueva carpeta de sesiones** en el menú de un espacio de trabajo. Arrastra los elementos a las carpetas o usa sus menús para moverlos. Cada chat permanece en su espacio de trabajo. Usa **Cambiar icono** para elegir otro icono. La opción **Desagrupar** mueve el contenido de la carpeta un nivel hacia arriba sin eliminarlo.
+
+Puedes buscar o cambiar a una lista única sin perder la organización de las carpetas. En las filas contraídas, el número azul indica cuántos chats tienen bandera y el gris, el total de chats que coinciden con el filtro de chats archivados.
+
 ### Logotipos de los modelos
 
 Verás los logotipos en el campo de mensaje, el selector de modelos y la lista de chats. Tinker también reconoce algunos modelos disponibles por suscripción o a través de servicios de enrutamiento. Si no reconoce un modelo o no puede distinguirlo de otro, se mantiene el icono genérico de IA.
@@ -99,14 +115,6 @@ Oculta el encabezado de DeepSeek Harness para ganar espacio. El botón **Nueva s
 ![Al ocultar el encabezado de DeepSeek Harness, New Session, Plugins, Automation tasks y More suben en la barra lateral](docs/images/sidebar-branding.png)
 
 </div>
-
-### Carpetas para espacios de trabajo y chats
-
-En **Configuración / Tinker / Funciones**, activa **Carpetas para espacios de trabajo y chats** para sustituir la lista de espacios de trabajo. El interruptor está desactivado de forma predeterminada y solo aparece en los clientes compatibles.
-
-Elige **Nueva carpeta de espacios de trabajo** en la barra lateral o **Nueva carpeta de sesiones** en el menú de un espacio de trabajo. Arrastra los elementos a las carpetas o usa sus menús para moverlos. Cada chat permanece en su espacio de trabajo. Usa **Cambiar icono** para elegir otro icono. La opción **Desagrupar** mueve el contenido de la carpeta un nivel hacia arriba sin eliminarlo.
-
-Puedes buscar o cambiar a una lista única sin perder la organización de las carpetas. En las filas contraídas, el número azul indica cuántos chats tienen bandera y el gris, el total de chats que coinciden con el filtro de chats archivados.
 
 ## Activa solo lo que necesites
 

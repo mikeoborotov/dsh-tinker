@@ -13,22 +13,33 @@ const named = (label, name) => label.replace('{name}', () => name);
 export function AddWorkspace({ env, onClose }) {
   const { native, props, hostT } = env;
   const [busy, setBusy] = useState(false), [error, setError] = useState(null);
+  const [installationPath, setInstallationPath] = useState(null);
   const active = useRef(false), saving = useRef(false);
   useLayoutEffect(() => {
     active.current = true;
     native.setDirectoryBusy(true);
     return () => { active.current = false; native.setDirectoryBusy(false); };
   }, [native]);
-  async function onPicked(path) {
+  useLayoutEffect(() => {
+    if (!env.canAddWorkspace && installationPath === null && error === null) onClose();
+  }, [env.canAddWorkspace, installationPath, error, onClose]);
+  async function create(input) {
     if (!active.current || saving.current) return;
     saving.current = true;
     setBusy(true);
     let workspace;
-    try { workspace = await native.createWorkspace({ path }); }
+    try { workspace = await native.createWorkspace(input); }
     catch (reason) {
       if (!active.current) return;
       saving.current = false;
       setBusy(false);
+      // The Host alone decides which directories require confirmation.
+      if (!input.acceptInstallationDirectory && reason instanceof Error && reason.name === 'WorkspaceCreateError'
+        && reason.rpcError?.code === 'workspace/installation-directory') {
+        setInstallationPath(input.path);
+        return;
+      }
+      setInstallationPath(null);
       setError(reason instanceof Error ? reason.message : String(reason));
       return;
     }
@@ -36,13 +47,21 @@ export function AddWorkspace({ env, onClose }) {
     onClose();
     void env.newSession(workspace.workspaceId, null, true);
   }
+  // Keep the native chooser unmounted during the retry: mounting it opens it.
+  if (installationPath !== null) return busy ? null : <Modal open title={hostT('installationDirectory.title')}
+    description={hostT('installationDirectory.body')} closeLabel={hostT('close')} onClose={onClose}
+    footer={<>
+      <Button variant="outline" onClick={() => create({ path: installationPath, acceptInstallationDirectory: true })}>{hostT('installationDirectory.proceed')}</Button>
+      <Button variant="primary" disabled={!env.canAddWorkspace} onClick={() => setInstallationPath(null)}>{hostT('folderError.retry')}</Button>
+    </>} />;
   if (error !== null) return <Modal open title={hostT('folderError.title')} closeLabel={hostT('close')} onClose={onClose}
     footer={<>
       <Button variant="outline" onClick={onClose}>{hostT('cancel')}</Button>
-      <Button variant="primary" onClick={() => setError(null)}>{hostT('folderError.retry')}</Button>
+      <Button variant="primary" disabled={!env.canAddWorkspace} onClick={() => setError(null)}>{hostT('folderError.retry')}</Button>
     </>}><div role="alert">{error}</div></Modal>;
+  if (!env.canAddWorkspace) return null;
   return props.renderFactorySlot('directory.browser', {
-    open: true, busy, onPicked, onCancel: () => { if (!saving.current) onClose(); }, onError: setError,
+    open: true, busy, onPicked: path => create({ path }), onCancel: () => { if (!saving.current) onClose(); }, onError: setError,
   });
 }
 

@@ -37,6 +37,7 @@ export function projectRows({ workspaces, sessions, statuses, panelActive, hostT
   const spaces = [], rows = [], owners = new Map(), seen = new Set();
   const byId = sessions?.byId ?? {}, viewed = viewedId(byId), currentId = panelActive ? null : viewed;
   const archivedIds = new Set(workspaces?.archivedSessionIds);
+  const deleting = new Set(workspaces?.deletingSessionIds);
   const pins = new Map(workspaces?.pinnedSessionIds?.map((id, rank) => [id, rank]));
   for (const { workspaceId: id, title, path, sessionIds } of workspaces?.items ?? []) {
     const name = title === 'default-workspace' ? hostT('workspace.defaultName') : title;
@@ -61,10 +62,13 @@ export function projectRows({ workspaces, sessions, statuses, panelActive, hostT
       time, updatedAt: time, model: selectionOf(sessions, id), ...sessionState(session, sessions, statuses, archived),
     });
   }
-  if (rows.some(row => row.workspaceId === null)) {
+  // The host hides pending deletions before the session catalog changes. Keep
+  // their slots for manual reordering in case a deletion fails.
+  const visible = deleting.size ? rows.filter(row => !deleting.has(row.id)) : rows;
+  if (visible.some(row => row.workspaceId === null)) {
     spaces.push({ kind: 'workspace', id: '', workspaceId: null, name: hostT('group.ungrouped'), ungrouped: true });
   }
-  return { spaces, rows, currentId, viewedId: viewed };
+  return { spaces, rows: visible, orderRows: rows, currentId, viewedId: viewed };
 }
 
 const FLAT = '__flat_session_order__';
@@ -112,9 +116,9 @@ function panelOrder(key, snapshot, workspaceView) {
 
 // Compute the full host order only on drop. A folder, search or archive filter
 // must never replace a workspace's complete membership with its visible rows.
-export function orderAccount(row, { rows, snapshot, workspaceView, workspaces, sessions }) {
+export function orderAccount(row, { rows, orderRows = rows, snapshot, workspaceView, workspaces, sessions }) {
   const key = orderKey(row, snapshot);
-  const projected = new Map(rows.map(member => [member.id, member]));
+  const projected = new Map(orderRows.map(member => [member.id, member]));
   const archivedIds = new Set(workspaces.archivedSessionIds);
   const pins = new Map(workspaces.pinnedSessionIds?.map((id, rank) => [id, rank]));
   function members(ids, account) {
@@ -135,7 +139,7 @@ export function orderAccount(row, { rows, snapshot, workspaceView, workspaces, s
     accounts.set(workspaceId, members(sessionIds, workspaceId));
   }
   accounts.set('', members(sessions.ids.filter(id => sessions.byId[id] && !assigned.has(id)), ''));
-  accounts.set(FLAT, rows);
+  accounts.set(FLAT, orderRows);
   const order = (group, saved) => orderedMembers(group, saved).map(member => member.id);
   const initial = Object.fromEntries([...accounts].map(([account, group]) => [account, order(group, nativeOrder(account, workspaceView))]));
   const ids = order(accounts.get(key) ?? [], panelOrder(key, snapshot, workspaceView));

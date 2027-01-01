@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { projectRows, buildTree, orderAccount } from '../src/folders/model.js';
+import { searchableRows } from '../src/folders/search.js';
 
 const hostT = key => `host:${key}`;
 const workspace = (workspaceId, path, ...sessionIds) => ({ workspaceId, path, title: workspaceId, sessionIds });
@@ -74,6 +75,31 @@ test('a folded branch counts each primary status once, independently of manual f
   assert.deepEqual(group.children[0].aggregate, group.aggregate);
 });
 
+test('a pending host deletion hides the chat everywhere without losing its manual slot on failure', () => {
+  const items = [workspace('w', '/', 'first', 'gone', 'last')];
+  const byId = { first: { updatedAt: 3 }, gone: { title: 'Search target', updatedAt: 2 }, last: { updatedAt: 1 } };
+  const order = Object.keys(byId);
+  const state = snapshot({}, [folder('f', 'w')], { 'session:gone': 'f' });
+  const workspaceView = { orderBy: 'manual', sessionOrderByAccount: { w: order, __flat_session_order__: order } };
+  const workspaces = { items, deletingSessionIds: ['gone'] };
+  const model = project(items, byId, { workspaces });
+  const env = { ...model, workspaces, workspaceView, snapshot: state, sessions: { ids: order, byId } };
+  assert.deepEqual(ids(searchableRows(model.rows, 'all')), ['first', 'last']);
+  assert.equal(buildTree(env)[0].aggregate.total, 2);
+  assert.equal(buildTree(env)[0].children[0].aggregate.total, 0);
+  assert.deepEqual(orderAccount(model.rows[0], env).ids, order);
+  state.view.mode = 'flat';
+  assert.deepEqual(ids(buildTree(env)), ['first', 'last']);
+  assert.deepEqual(orderAccount(model.rows[0], env).ids, order);
+  assert.deepEqual(orderAccount(model.rows[0], { ...env, workspaceView: { orderBy: 'updated' } }).ids, order);
+  const removed = project(items, { first: byId.first, last: byId.last }, { workspaces });
+  assert.deepEqual(orderAccount(removed.rows[0], { ...env, ...removed }).ids, ['first', 'last']);
+  workspaces.deletingSessionIds = [];
+  const restored = project(items, byId, { workspaces });
+  assert.deepEqual(restored, project(items, byId));
+  assert.deepEqual(ids(buildTree({ ...env, ...restored })), order);
+});
+
 test('two virtual hierarchies, workspace nesting only within a group, empty folders and deferred data', () => {
   const items = [workspace('a', 'C:\\repo\\', 'x'), workspace('b', 'C:/repo/lib', 'y', 'x'),
     workspace('c', 'C:/repo/lib/src', 'z'), workspace('d', 'C:/repo2'), workspace('e', 'c:/repo/sub')];
@@ -90,7 +116,7 @@ test('two virtual hierarchies, workspace nesting only within a group, empty fold
   state.view.mode = 'flat';
   assert.deepEqual(ids(buildTree({ ...model, snapshot: state })), ['x', 'y', 'z']);
   assert.deepEqual(model, before);
-  assert.deepEqual(projectRows({ hostT }), { rows: [], spaces: [], currentId: null, viewedId: null });
+  assert.deepEqual(projectRows({ hostT }), { rows: [], orderRows: [], spaces: [], currentId: null, viewedId: null });
   assert.deepEqual(project(items, {}).rows, []);
   assert.equal(project([], { x: {} }).rows[0].workspaceId, null);
 });

@@ -1,5 +1,21 @@
 ## Features
 
+### Folders for workspaces and chats
+
+Group related workspaces in nested folders. Inside each workspace, organize chats by topic without moving any files.
+
+<div align="center">
+
+![The same three workspaces before and after grouping them in folders. Storefront chats are split into Checkout and Wishlists, with two of the three Wishlists chats flagged](docs/images/folders.png)
+
+</div>
+
+Turn on **Folders for workspaces and chats** in **Settings / Tinker / Features** to replace the workspace list. The feature is off by default and can only be enabled in compatible clients.
+
+Choose **New workspace folder** in the sidebar, or **New session folder** in a workspace menu. Drag items into folders or use their menus. Chats stay in their workspace. **Edit icon** changes the icon. **Dissolve** moves the contents up one level without deleting them.
+
+Search or switch to a single list without losing your layout. On collapsed rows, the blue number counts flagged chats and the gray number counts all chats that match the archive filter.
+
 ### Model logos
 
 See model logos in the composer, picker and chat list. This includes supported subscription and routed models. Unknown or ambiguous models keep a generic AI icon.
@@ -99,14 +115,6 @@ Hide the DeepSeek Harness header to save screen space. **New Session** and the n
 ![Hiding the DeepSeek Harness header moves New Session, Plugins, Automation tasks and More up the sidebar](docs/images/sidebar-branding.png)
 
 </div>
-
-### Folders for workspaces and chats
-
-Turn on **Folders for workspaces and chats** in **Settings / Tinker / Features** to replace the workspace list. The switch is off by default and appears only on compatible clients.
-
-Choose **New workspace folder** in the sidebar, or **New session folder** in a workspace menu. Drag items into folders or use their menus. Chats stay in their workspace. **Edit icon** changes the icon. **Dissolve** moves the contents up one level without deleting them.
-
-Search or switch to a single list without losing your layout. On collapsed rows, the blue number counts flagged chats and the gray number counts all chats that match the archive filter.
 
 ## Enable only what you need
 

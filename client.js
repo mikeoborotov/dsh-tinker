@@ -41,7 +41,7 @@ var import_dsh_client_ui_primitives14 = require("@deepseek-ai/dsh-client-ui-prim
 
 // package.json
 var name = "dsh-tinker";
-var version = "0.6.0";
+var version = "0.7.0";
 
 // src/store.js
 var STORAGE_KEY = "dsh-workspace-plus:v1";
@@ -5564,8 +5564,8 @@ function iconLabel(id, t) {
 }
 function iconSVG(id) {
   const { name: name2, weight } = iconById(id) ?? iconById("folder");
-  const paths2 = workspace_icons_default.icons[name2][weight].map((d) => `<path d="${d}"/>`).join("");
-  return `<svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor">${paths2}</svg>`;
+  const paths = workspace_icons_default.icons[name2][weight].map((d) => `<path d="${d}"/>`).join("");
+  return `<svg aria-hidden="true" viewBox="0 0 256 256" fill="currentColor">${paths}</svg>`;
 }
 function searchText(name2) {
   const { labels, keywords, tags, alias, legacy } = workspace_icons_default.icons[name2];
@@ -5631,8 +5631,8 @@ function vendorName(selection) {
 function markSVG(selection) {
   const vendor = vendorOf(selection), mark = provider_marks_default[vendor];
   if (!mark) return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="4" width="16" height="16" rx="5"/><path d="M9 9h6v6H9z"/></svg>';
-  const paths2 = mark.paths.map((p) => '<path d="' + p.d + '"' + (p.fillRule ? ' fill-rule="' + p.fillRule + '"' : "") + (p.clipRule ? ' clip-rule="' + p.clipRule + '"' : "") + (p.opacity ? ' opacity="' + p.opacity + '"' : "") + "/>").join("");
-  return '<svg viewBox="' + mark.viewBox + '" fill="' + (vendor === "deepseek" ? "#4176e6" : "currentColor") + '">' + paths2 + "</svg>";
+  const paths = mark.paths.map((p) => '<path d="' + p.d + '"' + (p.fillRule ? ' fill-rule="' + p.fillRule + '"' : "") + (p.clipRule ? ' clip-rule="' + p.clipRule + '"' : "") + (p.opacity ? ' opacity="' + p.opacity + '"' : "") + "/>").join("");
+  return '<svg viewBox="' + mark.viewBox + '" fill="' + (vendor === "deepseek" ? "#4176e6" : "currentColor") + '">' + paths + "</svg>";
 }
 function selectionOf(snapshot2, id) {
   return snapshot2?.byId?.[id]?.projectionValues?.modelSelection?.next ?? null;
@@ -6699,7 +6699,7 @@ var CSS2 = `
 var en_default = {
   meta: {
     title: "Tinker",
-    description: "Everyday usability upgrades - workspace icons, AI model logos, chat flags, profile styling, cleaner sidebar.",
+    description: "Organize workspaces and chats in folders, flag chats, see AI model logos, and customize workspace icons, your profile and the sidebar.",
     detail: "DETAIL.md"
   }
 };
@@ -6708,7 +6708,7 @@ var en_default = {
 var ru_default = {
   meta: {
     title: "Tinker",
-    description: "\u0417\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432, \u043B\u043E\u0433\u043E\u0442\u0438\u043F\u044B \u043C\u043E\u0434\u0435\u043B\u0435\u0439 \u0418\u0418, \u0444\u043B\u0430\u0436\u043A\u0438 \u0434\u043B\u044F \u0447\u0430\u0442\u043E\u0432, \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u0435 \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0438 \u0431\u043E\u043B\u044C\u0448\u0435 \u043C\u0435\u0441\u0442\u0430 \u043D\u0430 \u0431\u043E\u043A\u043E\u0432\u043E\u0439 \u043F\u0430\u043D\u0435\u043B\u0438.",
+    description: "\u0413\u0440\u0443\u043F\u043F\u0438\u0440\u0443\u0439\u0442\u0435 \u0440\u0430\u0431\u043E\u0447\u0438\u0435 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432\u0430 \u0438 \u0447\u0430\u0442\u044B \u043F\u043E \u043F\u0430\u043F\u043A\u0430\u043C, \u043E\u0442\u043C\u0435\u0447\u0430\u0439\u0442\u0435 \u0447\u0430\u0442\u044B \u0444\u043B\u0430\u0436\u043A\u0430\u043C\u0438, \u0432\u043A\u043B\u044E\u0447\u0430\u0439\u0442\u0435 \u043B\u043E\u0433\u043E\u0442\u0438\u043F\u044B \u043C\u043E\u0434\u0435\u043B\u0435\u0439 \u0418\u0418 \u0438 \u043D\u0430\u0441\u0442\u0440\u0430\u0438\u0432\u0430\u0439\u0442\u0435 \u0437\u043D\u0430\u0447\u043A\u0438 \u0440\u0430\u0431\u043E\u0447\u0438\u0445 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432, \u043F\u0440\u043E\u0444\u0438\u043B\u044C \u0438 \u0431\u043E\u043A\u043E\u0432\u0443\u044E \u043F\u0430\u043D\u0435\u043B\u044C.",
     detail: "DETAIL.ru.md"
   }
 };
@@ -6717,7 +6717,7 @@ var ru_default = {
 var zh_default = {
   meta: {
     title: "Tinker",
-    description: "\u4E3A\u5DE5\u4F5C\u533A\u8BBE\u7F6E\u56FE\u6807\uFF0C\u663E\u793A AI \u6A21\u578B\u6807\u5FD7\uFF0C\u7ED9\u4F1A\u8BDD\u52A0\u65D7\u6807\uFF0C\u81EA\u5B9A\u4E49\u663E\u793A\u540D\u79F0\u548C\u5934\u50CF\uFF0C\u8BA9\u4FA7\u8FB9\u680F\u66F4\u7B80\u6D01\u3002",
+    description: "\u5C06\u5DE5\u4F5C\u533A\u548C\u4F1A\u8BDD\u5206\u95E8\u522B\u7C7B\u5730\u653E\u5165\u6587\u4EF6\u5939\uFF0C\u7ED9\u4F1A\u8BDD\u52A0\u65D7\u6807\uFF0C\u663E\u793A AI \u6A21\u578B\u6807\u5FD7\uFF0C\u8FD8\u80FD\u81EA\u5B9A\u4E49\u5DE5\u4F5C\u533A\u56FE\u6807\u3001\u4E2A\u4EBA\u8D44\u6599\u548C\u4FA7\u8FB9\u680F\u3002",
     detail: "DETAIL.zh-CN.md"
   }
 };
@@ -6726,7 +6726,7 @@ var zh_default = {
 var ja_default = {
   meta: {
     title: "Tinker",
-    description: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u306E\u30A2\u30A4\u30B3\u30F3\u3084\u30D7\u30ED\u30D5\u30A3\u30FC\u30EB\u306E\u8868\u793A\u8A2D\u5B9A\u3092\u5909\u66F4\u3067\u304D\u307E\u3059\u3002AI\u30E2\u30C7\u30EB\u306E\u30ED\u30B4\u3082\u8868\u793A\u3055\u308C\u307E\u3059\u3002\u30BB\u30C3\u30B7\u30E7\u30F3\u306B\u30D5\u30E9\u30B0\u3092\u4ED8\u3051\u305F\u308A\u3001\u30B5\u30A4\u30C9\u30D0\u30FC\u3092\u3059\u3063\u304D\u308A\u3055\u305B\u305F\u308A\u3067\u304D\u307E\u3059\u3002",
+    description: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u3084\u30BB\u30C3\u30B7\u30E7\u30F3\u3092\u30D5\u30A9\u30EB\u30C0\u30FC\u306B\u6574\u7406\u3057\u3001\u30BB\u30C3\u30B7\u30E7\u30F3\u306B\u30D5\u30E9\u30B0\u3092\u4ED8\u3051\u3089\u308C\u307E\u3059\u3002AI\u30E2\u30C7\u30EB\u306E\u30ED\u30B4\u3092\u8868\u793A\u3057\u305F\u308A\u3001\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u306E\u30A2\u30A4\u30B3\u30F3\u3084\u30D7\u30ED\u30D5\u30A3\u30FC\u30EB\u3001\u30B5\u30A4\u30C9\u30D0\u30FC\u3092\u30AB\u30B9\u30BF\u30DE\u30A4\u30BA\u3057\u305F\u308A\u3067\u304D\u307E\u3059\u3002",
     detail: "DETAIL.ja.md"
   }
 };
@@ -6735,7 +6735,7 @@ var ja_default = {
 var es_default = {
   meta: {
     title: "Tinker",
-    description: "Iconos para los espacios de trabajo, logotipos de modelos de IA, banderas para marcar chats, un perfil personalizable y m\xE1s espacio en la barra lateral.",
+    description: "Organiza espacios de trabajo y chats en carpetas, marca chats con banderas y personaliza los iconos de los espacios de trabajo, tu perfil y la barra lateral. Tinker te muestra los logotipos de los modelos de IA.",
     detail: "DETAIL.es.md"
   }
 };
@@ -6744,7 +6744,7 @@ var es_default = {
 var fr_default = {
   meta: {
     title: "Tinker",
-    description: "Ic\xF4nes des espaces de travail, logos des mod\xE8les d\u2019IA, drapeaux pour les conversations, profil personnalisable et barre lat\xE9rale all\xE9g\xE9e.",
+    description: "Organisez vos espaces de travail et vos conversations dans des dossiers, marquez les conversations d\u2019un drapeau, affichez les logos des mod\xE8les d\u2019IA et personnalisez les ic\xF4nes de vos espaces de travail, votre profil et la barre lat\xE9rale.",
     detail: "DETAIL.fr.md"
   }
 };
@@ -6753,7 +6753,7 @@ var fr_default = {
 var de_default = {
   meta: {
     title: "Tinker",
-    description: "Eigene Symbole f\xFCr Arbeitsbereiche, Logos der KI-Modelle, F\xE4hnchen f\xFCr Chats, ein individuelles Profil und mehr Platz in der Seitenleiste.",
+    description: "Ordnen Sie Arbeitsbereiche und Chats in Ordnern, markieren Sie Chats mit F\xE4hnchen und blenden Sie die Logos der KI-Modelle ein. Passen Sie die Symbole der Arbeitsbereiche, Ihr Profil und die Seitenleiste an.",
     detail: "DETAIL.de.md"
   }
 };
@@ -6762,7 +6762,7 @@ var de_default = {
 var pt_default = {
   meta: {
     title: "Tinker",
-    description: "\xCDcones para espa\xE7os de trabalho, logotipos dos modelos de IA, bandeiras nas conversas, perfil personalizado e uma barra lateral mais simples.",
+    description: "Organize espa\xE7os de trabalho e conversas em pastas, marque conversas com bandeiras, veja os logotipos dos modelos de IA e personalize os \xEDcones dos espa\xE7os de trabalho, seu perfil e a barra lateral.",
     detail: "DETAIL.pt.md"
   }
 };
@@ -7477,7 +7477,7 @@ var en2 = {
   backupUnknown: "Unreadable",
   backupDamaged: "Some current settings can\u2019t be read.",
   backupDamagedHint: "Restoring will replace the unreadable data too.",
-  backupReplace: "This replaces all Tinker settings. Your chats and files won\u2019t change.",
+  backupReplace: "Settings from the backup will replace your current settings. Folders and their settings aren\u2019t included. Messages and files won\u2019t change.",
   backupApply: "Restore settings",
   backupDoneTitle: "Tinker settings restored",
   backupDone: "Your chats and files haven\u2019t changed.",
@@ -7678,7 +7678,7 @@ var ru2 = {
   backupUnknown: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C",
   backupDamaged: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0447\u0430\u0441\u0442\u044C \u0442\u0435\u043A\u0443\u0449\u0438\u0445 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A.",
   backupDamagedHint: "\u041A\u043E\u043F\u0438\u044F \u0437\u0430\u043C\u0435\u043D\u0438\u0442 \u0438 \u0442\u0435 \u0434\u0430\u043D\u043D\u044B\u0435, \u043A\u043E\u0442\u043E\u0440\u044B\u0435 \u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C.",
-  backupReplace: "\u041A\u043E\u043F\u0438\u044F \u0437\u0430\u043C\u0435\u043D\u0438\u0442 \u0432\u0441\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker. \u0427\u0430\u0442\u044B \u0438 \u0444\u0430\u0439\u043B\u044B \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u044F\u0442\u0441\u044F.",
+  backupReplace: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0438\u0437 \u043A\u043E\u043F\u0438\u0438 \u0437\u0430\u043C\u0435\u043D\u044F\u0442 \u0442\u0435\u043A\u0443\u0449\u0438\u0435. \u041F\u0430\u043F\u043A\u0438 \u0438 \u0438\u0445 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0432 \u043A\u043E\u043F\u0438\u044E \u043D\u0435 \u0432\u0445\u043E\u0434\u044F\u0442. \u041F\u0435\u0440\u0435\u043F\u0438\u0441\u043A\u0430 \u0438 \u0444\u0430\u0439\u043B\u044B \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u044F\u0442\u0441\u044F.",
   backupApply: "\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438",
   backupDoneTitle: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Tinker \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u044B",
   backupDone: "\u0427\u0430\u0442\u044B \u0438 \u0444\u0430\u0439\u043B\u044B \u043E\u0441\u0442\u0430\u043B\u0438\u0441\u044C \u0431\u0435\u0437 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439.",
@@ -7879,7 +7879,7 @@ var zh2 = {
   backupUnknown: "\u65E0\u6CD5\u8BFB\u53D6",
   backupDamaged: "\u65E0\u6CD5\u8BFB\u53D6\u90E8\u5206\u5F53\u524D\u8BBE\u7F6E\u3002",
   backupDamagedHint: "\u6062\u590D\u65F6\u4E5F\u4F1A\u8986\u76D6\u65E0\u6CD5\u8BFB\u53D6\u7684\u6570\u636E\u3002",
-  backupReplace: "\u5907\u4EFD\u5C06\u66FF\u6362\u6240\u6709 Tinker \u8BBE\u7F6E\uFF0C\u4E0D\u4F1A\u66F4\u6539\u4F1A\u8BDD\u5185\u5BB9\u6216\u6587\u4EF6\u3002",
+  backupReplace: "\u5907\u4EFD\u4E2D\u7684\u8BBE\u7F6E\u5C06\u66FF\u6362\u5F53\u524D\u8BBE\u7F6E\u3002\u5907\u4EFD\u4E0D\u5305\u542B\u6587\u4EF6\u5939\u53CA\u5176\u8BBE\u7F6E\u3002\u4F1A\u8BDD\u5185\u5BB9\u548C\u6587\u4EF6\u4E0D\u4F1A\u6539\u53D8\u3002",
   backupApply: "\u6062\u590D\u8BBE\u7F6E",
   backupDoneTitle: "\u5DF2\u6062\u590D Tinker \u8BBE\u7F6E",
   backupDone: "\u4F1A\u8BDD\u5185\u5BB9\u548C\u6587\u4EF6\u5747\u672A\u66F4\u6539\u3002",
@@ -8080,7 +8080,7 @@ var ja2 = {
   backupUnknown: "\u8AAD\u307F\u53D6\u308A\u4E0D\u53EF",
   backupDamaged: "\u73FE\u5728\u306E\u8A2D\u5B9A\u306E\u4E00\u90E8\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3002",
   backupDamagedHint: "\u5FA9\u5143\u3059\u308B\u3068\u3001\u8AAD\u307F\u8FBC\u3081\u306A\u3044\u30C7\u30FC\u30BF\u3082\u4E0A\u66F8\u304D\u3055\u308C\u307E\u3059\u3002",
-  backupReplace: "Tinker\u306E\u8A2D\u5B9A\u3092\u3059\u3079\u3066\u7F6E\u304D\u63DB\u3048\u307E\u3059\u3002\u30BB\u30C3\u30B7\u30E7\u30F3\u306E\u5185\u5BB9\u3084\u30D5\u30A1\u30A4\u30EB\u306F\u5909\u308F\u308A\u307E\u305B\u3093\u3002",
+  backupReplace: "\u73FE\u5728\u306E\u8A2D\u5B9A\u3092\u30D0\u30C3\u30AF\u30A2\u30C3\u30D7\u306E\u8A2D\u5B9A\u3067\u7F6E\u304D\u63DB\u3048\u307E\u3059\u3002\u30D5\u30A9\u30EB\u30C0\u30FC\u3068\u305D\u306E\u8A2D\u5B9A\u306F\u30D0\u30C3\u30AF\u30A2\u30C3\u30D7\u306B\u542B\u307E\u308C\u307E\u305B\u3093\u3002\u30BB\u30C3\u30B7\u30E7\u30F3\u306E\u5185\u5BB9\u3084\u30D5\u30A1\u30A4\u30EB\u306F\u5909\u308F\u308A\u307E\u305B\u3093\u3002",
   backupApply: "\u8A2D\u5B9A\u3092\u5FA9\u5143",
   backupDoneTitle: "Tinker\u306E\u8A2D\u5B9A\u3092\u5FA9\u5143\u3057\u307E\u3057\u305F",
   backupDone: "\u30BB\u30C3\u30B7\u30E7\u30F3\u306E\u5185\u5BB9\u3084\u30D5\u30A1\u30A4\u30EB\u306F\u5909\u66F4\u3057\u3066\u3044\u307E\u305B\u3093\u3002",
@@ -8281,7 +8281,7 @@ var es2 = {
   backupUnknown: "Ilegible",
   backupDamaged: "No se pudo leer parte de la configuraci\xF3n actual.",
   backupDamagedHint: "La copia tambi\xE9n sustituir\xE1 los datos que no se pudieron leer.",
-  backupReplace: "Se sustituir\xE1 toda la configuraci\xF3n de Tinker. Tus chats y archivos no cambiar\xE1n.",
+  backupReplace: "La configuraci\xF3n de la copia de seguridad sustituir\xE1 a la actual. La copia no incluye las carpetas ni su configuraci\xF3n. Tus mensajes y archivos no cambiar\xE1n.",
   backupApply: "Restaurar configuraci\xF3n",
   backupDoneTitle: "Configuraci\xF3n de Tinker restaurada",
   backupDone: "Tus chats y archivos no han cambiado.",
@@ -8482,7 +8482,7 @@ var fr2 = {
   backupUnknown: "Illisible",
   backupDamaged: "Certains param\xE8tres actuels sont illisibles.",
   backupDamagedHint: "La restauration remplacera aussi les donn\xE9es illisibles.",
-  backupReplace: "Tous les param\xE8tres de Tinker seront remplac\xE9s. Vos conversations et vos fichiers resteront intacts.",
+  backupReplace: "Les param\xE8tres de la sauvegarde remplaceront les param\xE8tres actuels. La sauvegarde ne contient ni les dossiers ni leurs param\xE8tres. Vos messages et fichiers resteront intacts.",
   backupApply: "Restaurer les param\xE8tres",
   backupDoneTitle: "Param\xE8tres de Tinker restaur\xE9s",
   backupDone: "Vos conversations et vos fichiers n\u2019ont pas \xE9t\xE9 modifi\xE9s.",
@@ -8683,7 +8683,7 @@ var de2 = {
   backupUnknown: "Nicht lesbar",
   backupDamaged: "Einige aktuelle Einstellungen sind nicht lesbar.",
   backupDamagedHint: "Beim Wiederherstellen werden auch die unlesbaren Daten ersetzt.",
-  backupReplace: "Alle Tinker-Einstellungen werden ersetzt. Chats und Dateien bleiben unver\xE4ndert.",
+  backupReplace: "Die Einstellungen aus der Sicherung ersetzen die aktuellen Einstellungen. Ordner und ihre Einstellungen sind nicht in der Sicherung enthalten. Nachrichten und Dateien bleiben unver\xE4ndert.",
   backupApply: "Einstellungen wiederherstellen",
   backupDoneTitle: "Tinker-Einstellungen wiederhergestellt",
   backupDone: "Ihre Chats und Dateien wurden nicht ge\xE4ndert.",
@@ -8884,7 +8884,7 @@ var pt2 = {
   backupUnknown: "Ileg\xEDvel",
   backupDamaged: "N\xE3o foi poss\xEDvel ler algumas configura\xE7\xF5es atuais.",
   backupDamagedHint: "A restaura\xE7\xE3o tamb\xE9m substituir\xE1 os dados ileg\xEDveis.",
-  backupReplace: "Todas as configura\xE7\xF5es do Tinker ser\xE3o substitu\xEDdas. Suas conversas e seus arquivos n\xE3o ser\xE3o alterados.",
+  backupReplace: "As configura\xE7\xF5es do backup substituir\xE3o as atuais. O backup n\xE3o inclui as pastas nem suas configura\xE7\xF5es. Suas mensagens e seus arquivos n\xE3o ser\xE3o alterados.",
   backupApply: "Restaurar configura\xE7\xF5es",
   backupDoneTitle: "Configura\xE7\xF5es do Tinker restauradas",
   backupDone: "Suas conversas e seus arquivos n\xE3o foram alterados.",
@@ -11669,25 +11669,25 @@ function sameIcon(a, b) {
 // src/backup-review.jsx
 var import_react8 = __toESM(require("react"), 1);
 var import_dsh_client_ui_primitives6 = require("@deepseek-ai/dsh-client-ui-primitives");
-var paths = {
-  save: "M4 3h12l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM7 3v6h9V3M7 21v-8h10v8",
-  open: "M2 19V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v2M2 19l3-9h17l-3 10H3z",
-  file: "M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4",
-  settings: "M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0m7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0",
-  icons: "M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
-  profile: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M5 21v-2a7 5 0 0 1 14 0v2",
-  flags: "M5 21V4q4-2 7 0t7 0v10q-4 2-7 0t-7 0",
-  check: "m4 12 5 5L20 6",
-  close: "M6 6l12 12M6 18 18 6",
-  info: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v5m0-9v.4"
+var symbols = {
+  save: "floppy-disk",
+  open: "folder-open",
+  file: "file-text",
+  settings: "sliders-horizontal",
+  icons: "folder-simple",
+  profile: "user",
+  flags: "flag",
+  check: "check",
+  close: "x",
+  info: "info"
 };
 function BackupIcon({ name: name2 }) {
-  return /* @__PURE__ */ import_react8.default.createElement("svg", { className: "wsp-backup-symbol", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.7", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ import_react8.default.createElement("path", { d: paths[name2] }));
+  return /* @__PURE__ */ import_react8.default.createElement("svg", { className: "wsp-backup-symbol", viewBox: "0 0 256 256", fill: "currentColor", "aria-hidden": "true" }, workspace_icons_default.icons[symbols[name2]].regular.map((d) => /* @__PURE__ */ import_react8.default.createElement("path", { key: d, d })));
 }
 var groupNames = { settings: "backupSettings", icons: "backupIcons", profile: "backupProfile", flags: "unreadRecoveryTitle" };
 function subject(group, row, t, defaultName) {
   const { key, title } = row;
-  if (group === "settings") return t({ composer: "backupComposer", sessions: "backupSessions" }[key] ?? key);
+  if (group === "settings") return t({ composer: "backupComposer", sessions: "backupSessions", unread: "unreadRecoveryTitle" }[key] ?? key);
   if (group === "profile") return t(key === "name" ? "backupName" : "backupPicture");
   if (row.missing) return /* @__PURE__ */ import_react8.default.createElement(import_react8.default.Fragment, null, t(group === "icons" ? "backupMissingWorkspace" : "backupMissingChat"), /* @__PURE__ */ import_react8.default.createElement("small", null, /* @__PURE__ */ import_react8.default.createElement("bdi", null, "ID: ", key)));
   return /* @__PURE__ */ import_react8.default.createElement("bdi", null, group === "icons" && title === "default-workspace" ? defaultName() : title || `ID: ${key}`);
@@ -12700,6 +12700,7 @@ function projectRows({ workspaces, sessions, statuses, panelActive, hostT }) {
   const spaces = [], rows2 = [], owners2 = /* @__PURE__ */ new Map(), seen = /* @__PURE__ */ new Set();
   const byId2 = sessions?.byId ?? {}, viewed = viewedId(byId2), currentId = panelActive ? null : viewed;
   const archivedIds = new Set(workspaces?.archivedSessionIds);
+  const deleting = new Set(workspaces?.deletingSessionIds);
   const pins = new Map(workspaces?.pinnedSessionIds?.map((id, rank) => [id, rank]));
   for (const { workspaceId: id, title, path, sessionIds } of workspaces?.items ?? []) {
     const name2 = title === "default-workspace" ? hostT("workspace.defaultName") : title;
@@ -12734,10 +12735,11 @@ function projectRows({ workspaces, sessions, statuses, panelActive, hostT }) {
       ...sessionState(session, sessions, statuses, archived)
     });
   }
-  if (rows2.some((row) => row.workspaceId === null)) {
+  const visible = deleting.size ? rows2.filter((row) => !deleting.has(row.id)) : rows2;
+  if (visible.some((row) => row.workspaceId === null)) {
     spaces.push({ kind: "workspace", id: "", workspaceId: null, name: hostT("group.ungrouped"), ungrouped: true });
   }
-  return { spaces, rows: rows2, currentId, viewedId: viewed };
+  return { spaces, rows: visible, orderRows: rows2, currentId, viewedId: viewed };
 }
 var FLAT = "__flat_session_order__";
 var orderKey = (row, snapshot2) => snapshot2.view.mode === "flat" ? FLAT : row.workspaceId ?? "";
@@ -12776,9 +12778,9 @@ function nativeOrder(key, workspaceView) {
 function panelOrder(key, snapshot2, workspaceView) {
   return snapshot2.view.order === "manual" ? nativeOrder(key, workspaceView) ?? [] : null;
 }
-function orderAccount(row, { rows: rows2, snapshot: snapshot2, workspaceView, workspaces, sessions }) {
+function orderAccount(row, { rows: rows2, orderRows = rows2, snapshot: snapshot2, workspaceView, workspaces, sessions }) {
   const key = orderKey(row, snapshot2);
-  const projected = new Map(rows2.map((member) => [member.id, member]));
+  const projected = new Map(orderRows.map((member) => [member.id, member]));
   const archivedIds = new Set(workspaces.archivedSessionIds);
   const pins = new Map(workspaces.pinnedSessionIds?.map((id, rank) => [id, rank]));
   function members(ids2, account) {
@@ -12802,7 +12804,7 @@ function orderAccount(row, { rows: rows2, snapshot: snapshot2, workspaceView, wo
     accounts.set(workspaceId, members(sessionIds, workspaceId));
   }
   accounts.set("", members(sessions.ids.filter((id) => sessions.byId[id] && !assigned.has(id)), ""));
-  accounts.set(FLAT, rows2);
+  accounts.set(FLAT, orderRows);
   const order = (group, saved) => orderedMembers(group, saved).map((member) => member.id);
   const initial = Object.fromEntries([...accounts].map(([account, group]) => [account, order(group, nativeOrder(account, workspaceView))]));
   const ids = order(accounts.get(key) ?? [], panelOrder(key, snapshot2, workspaceView));
@@ -12846,13 +12848,13 @@ function pathKey(path) {
   return (windows ? path.replaceAll("\\", "/") : path).replace(/\/+$/, "");
 }
 function nestSpaces(spaces) {
-  const paths2 = /* @__PURE__ */ new Map(), children = /* @__PURE__ */ new Map();
-  for (const space of spaces) if (space.path) paths2.set(pathKey(space.path), space);
+  const paths = /* @__PURE__ */ new Map(), children = /* @__PURE__ */ new Map();
+  for (const space of spaces) if (space.path) paths.set(pathKey(space.path), space);
   for (const space of spaces) {
     let path = pathKey(space.path ?? ""), parent;
     while (!parent && path.includes("/")) {
       path = path.slice(0, path.lastIndexOf("/"));
-      parent = paths2.get(path);
+      parent = paths.get(path);
     }
     if (!children.has(parent)) children.set(parent, []);
     children.get(parent).push(space);
@@ -12898,6 +12900,7 @@ var named = (label, name2) => label.replace("{name}", () => name2);
 function AddWorkspace({ env, onClose }) {
   const { native, props, hostT } = env;
   const [busy, setBusy] = (0, import_react13.useState)(false), [error, setError] = (0, import_react13.useState)(null);
+  const [installationPath, setInstallationPath] = (0, import_react13.useState)(null);
   const active = (0, import_react13.useRef)(false), saving = (0, import_react13.useRef)(false);
   (0, import_react13.useLayoutEffect)(() => {
     active.current = true;
@@ -12907,17 +12910,25 @@ function AddWorkspace({ env, onClose }) {
       native.setDirectoryBusy(false);
     };
   }, [native]);
-  async function onPicked(path) {
+  (0, import_react13.useLayoutEffect)(() => {
+    if (!env.canAddWorkspace && installationPath === null && error === null) onClose();
+  }, [env.canAddWorkspace, installationPath, error, onClose]);
+  async function create(input) {
     if (!active.current || saving.current) return;
     saving.current = true;
     setBusy(true);
     let workspace;
     try {
-      workspace = await native.createWorkspace({ path });
+      workspace = await native.createWorkspace(input);
     } catch (reason) {
       if (!active.current) return;
       saving.current = false;
       setBusy(false);
+      if (!input.acceptInstallationDirectory && reason instanceof Error && reason.name === "WorkspaceCreateError" && reason.rpcError?.code === "workspace/installation-directory") {
+        setInstallationPath(input.path);
+        return;
+      }
+      setInstallationPath(null);
       setError(reason instanceof Error ? reason.message : String(reason));
       return;
     }
@@ -12925,6 +12936,17 @@ function AddWorkspace({ env, onClose }) {
     onClose();
     void env.newSession(workspace.workspaceId, null, true);
   }
+  if (installationPath !== null) return busy ? null : /* @__PURE__ */ import_react13.default.createElement(
+    import_dsh_client_ui_primitives10.Modal,
+    {
+      open: true,
+      title: hostT("installationDirectory.title"),
+      description: hostT("installationDirectory.body"),
+      closeLabel: hostT("close"),
+      onClose,
+      footer: /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, /* @__PURE__ */ import_react13.default.createElement(import_dsh_client_ui_primitives10.Button, { variant: "outline", onClick: () => create({ path: installationPath, acceptInstallationDirectory: true }) }, hostT("installationDirectory.proceed")), /* @__PURE__ */ import_react13.default.createElement(import_dsh_client_ui_primitives10.Button, { variant: "primary", disabled: !env.canAddWorkspace, onClick: () => setInstallationPath(null) }, hostT("folderError.retry")))
+    }
+  );
   if (error !== null) return /* @__PURE__ */ import_react13.default.createElement(
     import_dsh_client_ui_primitives10.Modal,
     {
@@ -12932,14 +12954,15 @@ function AddWorkspace({ env, onClose }) {
       title: hostT("folderError.title"),
       closeLabel: hostT("close"),
       onClose,
-      footer: /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, /* @__PURE__ */ import_react13.default.createElement(import_dsh_client_ui_primitives10.Button, { variant: "outline", onClick: onClose }, hostT("cancel")), /* @__PURE__ */ import_react13.default.createElement(import_dsh_client_ui_primitives10.Button, { variant: "primary", onClick: () => setError(null) }, hostT("folderError.retry")))
+      footer: /* @__PURE__ */ import_react13.default.createElement(import_react13.default.Fragment, null, /* @__PURE__ */ import_react13.default.createElement(import_dsh_client_ui_primitives10.Button, { variant: "outline", onClick: onClose }, hostT("cancel")), /* @__PURE__ */ import_react13.default.createElement(import_dsh_client_ui_primitives10.Button, { variant: "primary", disabled: !env.canAddWorkspace, onClick: () => setError(null) }, hostT("folderError.retry")))
     },
     /* @__PURE__ */ import_react13.default.createElement("div", { role: "alert" }, error)
   );
+  if (!env.canAddWorkspace) return null;
   return props.renderFactorySlot("directory.browser", {
     open: true,
     busy,
-    onPicked,
+    onPicked: (path) => create({ path }),
     onCancel: () => {
       if (!saving.current) onClose();
     },
@@ -13932,8 +13955,7 @@ function Browser({ ctx, services, props, hostT, memory }) {
   const [adding, setAdding] = (0, import_react18.useState)(false);
   (0, import_react18.useLayoutEffect)(() => {
     if (workspaceKeys.addRequested) native.closeAddWorkspace();
-    if (!canAddWorkspace) setAdding(false);
-    else if (workspaceKeys.addRequested) setAdding(true);
+    if (canAddWorkspace && workspaceKeys.addRequested) setAdding(true);
   }, [workspaceKeys.addRequested, canAddWorkspace, native]);
   const workspaces = props.useWorkspaces((value) => value), sessions = props.useSessions((value) => value);
   const workspaceView = props.useStore((value) => value);
@@ -13941,7 +13963,7 @@ function Browser({ ctx, services, props, hostT, memory }) {
   const statuses = props.useSessionStatus((value) => value), panelActive = props.usePanelInfo((info) => info.activePanelId !== null);
   const { bindScrollerRef } = props.useSectionScroller();
   const ready = workspaces.phase === "ready" && workspaces.state !== "loading" && sessions.phase === "ready";
-  const { spaces, rows: rows2, currentId, viewedId: viewedId2 } = (0, import_react18.useMemo)(() => {
+  const { spaces, rows: rows2, orderRows, currentId, viewedId: viewedId2 } = (0, import_react18.useMemo)(() => {
     const data = projectRows({ workspaces, sessions, statuses, panelActive, hostT });
     for (const row of data.rows) row.flagged = settings.features.unread && Object.hasOwn(flags.unread, row.id);
     return data;
@@ -14078,6 +14100,7 @@ function Browser({ ctx, services, props, hostT, memory }) {
     workspaceView,
     workspaces,
     sessions,
+    orderRows,
     rows: rows2,
     spaces,
     names: names2,
@@ -14119,7 +14142,7 @@ function Browser({ ctx, services, props, hostT, memory }) {
       }
     },
     wide && /* @__PURE__ */ import_react18.default.createElement(import_react18.default.Fragment, null, /* @__PURE__ */ import_react18.default.createElement(Rows, { env: { ...env, drag }, roots }), (!ready || search.pending) && /* @__PURE__ */ import_react18.default.createElement("div", { role: "status", className: "wsp-nav-message" }, /* @__PURE__ */ import_react18.default.createElement(import_dsh_client_ui_primitives13.StateDot, { state: "ongoing" })), search.error && /* @__PURE__ */ import_react18.default.createElement("div", { role: "alert", className: "wsp-error" }, t("navSearchError")), search.hasMore && /* @__PURE__ */ import_react18.default.createElement("button", { className: "wsp-nav-link", type: "button", onClick: search.loadMore }, t("navSearchMore")), !roots.length && ready && !search.pending && !search.error && !search.hasMore && /* @__PURE__ */ import_react18.default.createElement(Empty, { env }))
-  ), canAddWorkspace && adding && /* @__PURE__ */ import_react18.default.createElement(AddWorkspace, { env, onClose: () => setAdding(false) }), request && /* @__PURE__ */ import_react18.default.createElement(FolderDialogs, { env, request, onClose: () => openDialog(null) }), toast && /* @__PURE__ */ import_react18.default.createElement(import_dsh_client_ui_primitives13.Toast, { key: toast.key, text: toast.text, icon: /* @__PURE__ */ import_react18.default.createElement(Glyph2, { name: "warning-circle" }), holdMs: 6500, onDone: () => setToast(null) }));
+  ), adding && /* @__PURE__ */ import_react18.default.createElement(AddWorkspace, { env, onClose: () => setAdding(false) }), request && /* @__PURE__ */ import_react18.default.createElement(FolderDialogs, { env, request, onClose: () => openDialog(null) }), toast && /* @__PURE__ */ import_react18.default.createElement(import_dsh_client_ui_primitives13.Toast, { key: toast.key, text: toast.text, icon: /* @__PURE__ */ import_react18.default.createElement(Glyph2, { name: "warning-circle" }), holdMs: 6500, onDone: () => setToast(null) }));
 }
 
 // src/client.jsx

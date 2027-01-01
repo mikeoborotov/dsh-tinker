@@ -6,7 +6,7 @@
 
 **English** · [中文](README.zh-CN.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
 
-A plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Everyday usability upgrades - workspace icons, AI model logos, chat flags, profile styling, cleaner sidebar.
+A plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Organize workspaces and chats in folders, flag chats, see AI model logos, and customize workspace icons, your profile and the sidebar.
 
 [![npm](https://img.shields.io/npm/v/dsh-tinker?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-tinker) [![Downloads](https://img.shields.io/npm/d18m/dsh-tinker?logo=npm&label=downloads "Downloads over the last 18 months")](https://www.npmjs.com/package/dsh-tinker) [![MIT](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
 
@@ -19,7 +19,7 @@ A plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
 3. Paste the full line into **Package name or address**:
 
    ```text
-   dsh-tinker@0.6.0
+   dsh-tinker@0.7.0
    ```
 
 4. Click **Install** and enable the plugin.
@@ -32,6 +32,22 @@ For the first 24 hours after a release, [pnpm](https://github.com/pnpm/pnpm/rele
 </details>
 
 ## Features
+
+### Folders for workspaces and chats
+
+Group related workspaces in nested folders. Inside each workspace, organize chats by topic without moving any files.
+
+<div align="center">
+
+![The same three workspaces before and after grouping them in folders. Storefront chats are split into Checkout and Wishlists, with two of the three Wishlists chats flagged](docs/images/folders.png)
+
+</div>
+
+Turn on **Folders for workspaces and chats** in **Settings / Tinker / Features** to replace the workspace list. The feature is off by default and can only be enabled in compatible clients.
+
+Choose **New workspace folder** in the sidebar, or **New session folder** in a workspace menu. Drag items into folders or use their menus. Chats stay in their workspace. **Edit icon** changes the icon. **Dissolve** moves the contents up one level without deleting them.
+
+Search or switch to a single list without losing your layout. On collapsed rows, the blue number counts flagged chats and the gray number counts all chats that match the archive filter.
 
 ### Model logos
 
@@ -132,14 +148,6 @@ Hide the DeepSeek Harness header to save screen space. **New Session** and the n
 ![Hiding the DeepSeek Harness header moves New Session, Plugins, Automation tasks and More up the sidebar](docs/images/sidebar-branding.png)
 
 </div>
-
-### Folders for workspaces and chats
-
-Turn on **Folders for workspaces and chats** in **Settings / Tinker / Features** to replace the workspace list. The switch is off by default and appears only on compatible clients.
-
-Choose **New workspace folder** in the sidebar, or **New session folder** in a workspace menu. Drag items into folders or use their menus. Chats stay in their workspace. **Edit icon** changes the icon. **Dissolve** moves the contents up one level without deleting them.
-
-Search or switch to a single list without losing your layout. On collapsed rows, the blue number counts flagged chats and the gray number counts all chats that match the archive filter.
 
 ## Enable only what you need
 

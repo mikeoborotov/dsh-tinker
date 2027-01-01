@@ -6,7 +6,7 @@
 
 [English](README.md) · [中文](README.zh-CN.md) · [日本語](README.ja.md) · [Español](README.es.md) · **Français** · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
 
-Un plugin pour [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) : icônes des espaces de travail, logos des modèles d’IA, drapeaux pour les conversations, profil personnalisable et barre latérale allégée.
+Un plugin pour [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Organisez vos espaces de travail et vos conversations dans des dossiers, marquez les conversations d’un drapeau, affichez les logos des modèles d’IA et personnalisez les icônes de vos espaces de travail, votre profil et la barre latérale.
 
 [![npm](https://img.shields.io/npm/v/dsh-tinker?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-tinker) [![Téléchargements](https://img.shields.io/npm/d18m/dsh-tinker?logo=npm&label=downloads "Téléchargements des 18 derniers mois")](https://www.npmjs.com/package/dsh-tinker) [![MIT](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
 
@@ -19,7 +19,7 @@ Un plugin pour [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harnes
 3. Collez la ligne entière dans le champ **Nom ou adresse du colis** :
 
    ```text
-   dsh-tinker@0.6.0
+   dsh-tinker@0.7.0
    ```
 
 4. Cliquez sur **Installer**, puis activez le plugin.
@@ -32,6 +32,22 @@ Si vous saisissez uniquement `dsh-tinker` dans les 24 heures qui suivent la publ
 </details>
 
 ## Fonctionnalités
+
+### Dossiers pour les espaces de travail et les conversations
+
+Regroupez les espaces de travail liés dans des dossiers et sous-dossiers. Dans chaque espace, classez les conversations par thème sans déplacer de fichiers.
+
+<div align="center">
+
+![Les trois mêmes espaces de travail avant et après leur classement dans des dossiers. Les conversations de Storefront sont réparties entre Checkout et Wishlists. Dans Wishlists, deux conversations sur trois portent un drapeau](docs/images/folders.png)
+
+</div>
+
+Dans **Paramètres / Tinker / Fonctionnalités**, activez **Dossiers pour les espaces de travail et les conversations** pour remplacer la liste des espaces de travail. Cette option est désactivée par défaut et ne peut être activée que sur les clients compatibles.
+
+Choisissez **Nouveau dossier d’espaces de travail** dans la barre latérale ou **Nouveau dossier de conversations** dans le menu d’un espace de travail. Faites glisser les éléments dans les dossiers ou utilisez leur menu. Chaque conversation reste dans son espace de travail. Pour personnaliser un dossier, choisissez **Changer l’icône**. La commande **Dissoudre** supprime uniquement le dossier. Son contenu remonte d’un niveau.
+
+Vous pouvez lancer une recherche ou passer à une liste unique sans perdre l’organisation de vos dossiers. Sur les lignes réduites, le nombre en bleu indique combien de conversations portent un drapeau. Le nombre en gris indique le total des conversations qui correspondent au filtre d’archivage.
 
 ### Logos des modèles
 
@@ -132,14 +148,6 @@ Masquez l’en-tête DeepSeek Harness pour gagner de la place. Le bouton **Nouve
 ![Sans l’en-tête DeepSeek Harness, les éléments New Session, Plugins, Automation tasks et More remontent dans la barre latérale](docs/images/sidebar-branding.png)
 
 </div>
-
-### Dossiers pour les espaces de travail et les conversations
-
-Dans **Paramètres / Tinker / Fonctionnalités**, activez **Dossiers pour les espaces de travail et les conversations** pour remplacer la liste des espaces de travail. Cette option est désactivée par défaut et n’apparaît que sur les clients compatibles.
-
-Choisissez **Nouveau dossier d’espaces de travail** dans la barre latérale ou **Nouveau dossier de conversations** dans le menu d’un espace de travail. Faites glisser les éléments dans les dossiers ou utilisez leur menu. Chaque conversation reste dans son espace de travail. Pour personnaliser un dossier, choisissez **Changer l’icône**. La commande **Dissoudre** supprime uniquement le dossier. Son contenu remonte d’un niveau.
-
-Vous pouvez lancer une recherche ou passer à une liste unique sans perdre l’organisation de vos dossiers. Sur les lignes réduites, le nombre en bleu indique combien de conversations portent un drapeau. Le nombre en gris indique le total des conversations qui correspondent au filtre d’archivage.
 
 ## Activez uniquement ce dont vous avez besoin
 

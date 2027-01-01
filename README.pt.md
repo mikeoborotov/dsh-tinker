@@ -6,7 +6,7 @@
 
 [English](README.md) · [中文](README.zh-CN.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · **Português**
 
-Um plug-in para o [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Ícones para espaços de trabalho, logotipos dos modelos de IA, bandeiras nas conversas, perfil personalizado e uma barra lateral mais simples.
+Um plug-in para o [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Organize espaços de trabalho e conversas em pastas, marque conversas com bandeiras, veja os logotipos dos modelos de IA e personalize os ícones dos espaços de trabalho, seu perfil e a barra lateral.
 
 [![npm](https://img.shields.io/npm/v/dsh-tinker?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-tinker) [![Downloads](https://img.shields.io/npm/d18m/dsh-tinker?logo=npm&label=downloads "Downloads nos últimos 18 meses")](https://www.npmjs.com/package/dsh-tinker) [![MIT](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
 
@@ -19,7 +19,7 @@ Um plug-in para o [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-har
 3. Cole a linha inteira no campo **Nome ou endereço do pacote**:
 
    ```text
-   dsh-tinker@0.6.0
+   dsh-tinker@0.7.0
    ```
 
 4. Clique em **Instalar** e ative o plug-in.
@@ -32,6 +32,22 @@ Se você digitar apenas `dsh-tinker` nas primeiras 24 horas após o lançamento,
 </details>
 
 ## Recursos
+
+### Pastas para espaços de trabalho e conversas
+
+Agrupe espaços de trabalho relacionados em pastas e subpastas. Em cada espaço, organize as conversas por assunto sem mover nenhum arquivo.
+
+<div align="center">
+
+![Os mesmos três espaços de trabalho antes e depois de organizá-los em pastas. As conversas de Storefront foram divididas entre Checkout e Wishlists. Duas das três conversas de Wishlists têm bandeira](docs/images/folders.png)
+
+</div>
+
+Em **Configurações / Tinker / Recursos**, ative **Pastas para espaços de trabalho e conversas** para substituir a lista de espaços de trabalho. Essa opção vem desativada e só pode ser ativada em clientes compatíveis.
+
+Escolha **Nova pasta de espaços de trabalho** na barra lateral ou **Nova pasta de sessões** no menu de um espaço de trabalho. Arraste os itens para as pastas ou use o menu de cada item. As conversas permanecem no espaço de trabalho de origem. Use **Editar ícone** para mudar o ícone. A opção **Desagrupar** move o conteúdo da pasta para o nível acima sem apagar nenhum item.
+
+Você pode pesquisar ou mudar para uma lista única sem perder a organização das pastas. Nas linhas recolhidas, o número azul indica quantas conversas têm bandeira e o cinza mostra o total de conversas que correspondem ao filtro de arquivamento.
 
 ### Logotipos dos modelos
 
@@ -132,14 +148,6 @@ Oculte o cabeçalho do DeepSeek Harness para ganhar espaço na tela. O botão **
 ![Com o cabeçalho do DeepSeek Harness oculto, os itens New Session, Plugins, Automation tasks e More ficam mais acima na barra lateral](docs/images/sidebar-branding.png)
 
 </div>
-
-### Pastas para espaços de trabalho e conversas
-
-Em **Configurações / Tinker / Recursos**, ative **Pastas para espaços de trabalho e conversas** para substituir a lista de espaços de trabalho. Essa opção vem desativada e só aparece em clientes compatíveis.
-
-Escolha **Nova pasta de espaços de trabalho** na barra lateral ou **Nova pasta de sessões** no menu de um espaço de trabalho. Arraste os itens para as pastas ou use o menu de cada item. As conversas permanecem no espaço de trabalho de origem. Use **Editar ícone** para mudar o ícone. A opção **Desagrupar** move o conteúdo da pasta para o nível acima sem apagar nenhum item.
-
-Você pode pesquisar ou mudar para uma lista única sem perder a organização das pastas. Nas linhas recolhidas, o número azul indica quantas conversas têm bandeira e o cinza mostra o total de conversas que correspondem ao filtro de arquivamento.
 
 ## Ative só o que você usa
 

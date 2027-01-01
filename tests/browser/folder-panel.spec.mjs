@@ -284,6 +284,63 @@ test('cube and shortcut go directly to the directory dialog; cancel, retry and c
   expect(await calls(page)).toEqual([['create', '/new'], ['create', '/new'], ['new', 'added']]);
 });
 
+test('only explicit consent repeats a withheld directory request, once and for the selected path', async ({ page }) => {
+  await mount(page);
+  await page.evaluate(() => { window.fixture.failures.installation = true; window.fixture.hooks.directoryFlow.set(true); });
+  const cube = button(page, 'Add workspace');
+  const dialog = page.getByRole('dialog', { name: 'Select folder' });
+  const warning = page.getByRole('dialog', { name: 'installationDirectory.title' });
+  const proceed = button(warning, 'installationDirectory.proceed');
+  const busy = () => page.evaluate(() => window.fixture.hooks.workspaceShortcuts.getSnapshot().directoryBusy);
+  await cube.click();
+  await button(dialog, 'Open').click();
+  await expect(warning).toContainText('installationDirectory.body');
+  await expect(proceed).not.toBeFocused();
+  expect(await busy()).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(warning).toHaveCount(0);
+  expect(await busy()).toBe(false);
+  expect(await calls(page)).toEqual([['create', '/new']]);
+  await cube.click();
+  await button(dialog, 'Open').click();
+  await button(warning, 'folderError.retry').click();
+  await button(dialog, 'Existing').click();
+  await page.evaluate(() => { window.fixture.failures.wait = true; });
+  await proceed.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await busy()).toBe(true);
+  await page.evaluate(() => window.fixture.failures.resume());
+  await expect.poll(busy).toBe(false);
+  expect(await calls(page)).toEqual([
+    ['create', '/new'], ['create', '/new'], ['create', '/lab'], ['create', '/lab', true], ['new', 'lab'],
+  ]);
+  await cube.click();
+  await button(dialog, 'Existing').click();
+  await expect(warning).toBeVisible();
+  await page.evaluate(() => window.fixture.hooks.directoryFlow.set(false));
+  await expect(button(warning, 'folderError.retry')).toBeDisabled();
+  await expect(proceed).toBeEnabled();
+  await button(warning, 'close').click();
+  await expect(warning).toHaveCount(0);
+  expect((await calls(page)).slice(5)).toEqual([['create', '/lab']]);
+});
+
+test('a refused confirmation still reports the error when the chooser has unloaded', async ({ page }) => {
+  await mount(page);
+  await page.evaluate(() => { window.fixture.failures.installation = true; window.fixture.hooks.directoryFlow.set(true); });
+  await button(page, 'Add workspace').click();
+  await button(page, 'Open').click();
+  const proceed = button(page, 'installationDirectory.proceed');
+  await expect(proceed).toBeVisible();
+  await page.evaluate(() => { window.fixture.failures.create = true; window.fixture.hooks.directoryFlow.set(false); });
+  await proceed.click();
+  await expect(page.getByRole('alert')).toHaveText('Rejected');
+  await expect(button(page, 'folderError.retry')).toBeDisabled();
+  await button(page, 'cancel').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await calls(page)).toEqual([['create', '/new'], ['create', '/new', true]]);
+});
+
 test('directory dialog releases the shortcut on provider loss and ignores a late completion', async ({ page }) => {
   await mount(page);
   await page.evaluate(() => { window.fixture.failures.wait = true; window.fixture.hooks.directoryFlow.set(true); });
@@ -375,6 +432,24 @@ test('drag from Last updated changes only the visible folder in the native manua
   await expect(button(page, 'Manual')).toHaveAttribute('aria-pressed', 'true');
   await expect(chats).toHaveText(['Notes', 'Build', 'Review', 'Lint', 'Ideas']);
   expect(await calls(page)).toEqual([['order', 'lab', ['loose', 'done', 'old', 'run', 'wait', 'error']]]);
+});
+
+test('flat drag keeps a pending deletion in the saved order if the host later refuses it', async ({ page }) => {
+  await mount(page);
+  await button(page, 'In one list').click();
+  await button(page, 'Last updated').click();
+  const chats = page.locator('[data-kind=session] .wsp-nav-title');
+  const deleting = ids => page.evaluate(deletingSessionIds => {
+    window.fixture.workspaces.set(state => ({ ...state, deletingSessionIds }));
+  }, ids);
+  await expect(chats).toHaveText(['Build', 'Notes', 'Review', 'Lint', 'Ideas']);
+  await deleting(['done']);
+  await expect(chats).toHaveText(['Build', 'Review', 'Lint', 'Ideas']);
+  await row(page, 'Review').dragTo(row(page, 'Build'), { targetPosition: { x: 50, y: 5 } });
+  await expect(chats).toHaveText(['Review', 'Build', 'Lint', 'Ideas']);
+  expect(await calls(page)).toEqual([['order', '__flat_session_order__', ['wait', 'run', 'done', 'error', 'old', 'loose']]]);
+  await deleting([]);
+  await expect(chats).toHaveText(['Review', 'Build', 'Notes', 'Lint', 'Ideas']);
 });
 
 test('session reference drops use the native type without reordering or exposing plain text', async ({ page }) => {

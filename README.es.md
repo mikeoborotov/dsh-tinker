@@ -6,7 +6,7 @@
 
 [English](README.md) · [中文](README.zh-CN.md) · [日本語](README.ja.md) · **Español** · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
 
-Un complemento para [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Iconos para los espacios de trabajo, logotipos de modelos de IA, banderas para marcar chats, un perfil personalizable y más espacio en la barra lateral.
+Un complemento para [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Organiza espacios de trabajo y chats en carpetas, marca chats con banderas y personaliza los iconos de los espacios de trabajo, tu perfil y la barra lateral. Tinker te muestra los logotipos de los modelos de IA.
 
 [![npm](https://img.shields.io/npm/v/dsh-tinker?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-tinker) [![Descargas](https://img.shields.io/npm/d18m/dsh-tinker?logo=npm&label=downloads "Descargas de los últimos 18 meses")](https://www.npmjs.com/package/dsh-tinker) [![MIT](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
 
@@ -19,7 +19,7 @@ Un complemento para [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-h
 3. Pega la línea completa en el campo **Nombre o dirección del paquete**:
 
    ```text
-   dsh-tinker@0.6.0
+   dsh-tinker@0.7.0
    ```
 
 4. Haz clic en **Instalar** y habilita el complemento.
@@ -32,6 +32,22 @@ Si escribes solo `dsh-tinker` durante las primeras 24 horas tras la publicación
 </details>
 
 ## Funciones
+
+### Carpetas para espacios de trabajo y chats
+
+Agrupa los espacios de trabajo relacionados en carpetas y subcarpetas. Dentro de cada espacio, organiza los chats por tema sin mover ningún archivo.
+
+<div align="center">
+
+![Los mismos tres espacios de trabajo antes y después de agruparlos en carpetas. Los chats de Storefront se reparten entre Checkout y Wishlists. Dos de los tres chats de Wishlists tienen bandera](docs/images/folders.png)
+
+</div>
+
+En **Configuración / Tinker / Funciones**, activa **Carpetas para espacios de trabajo y chats** para sustituir la lista de espacios de trabajo. Esta función está desactivada de forma predeterminada y solo se puede activar en clientes compatibles.
+
+Elige **Nueva carpeta de espacios de trabajo** en la barra lateral o **Nueva carpeta de sesiones** en el menú de un espacio de trabajo. Arrastra los elementos a las carpetas o usa sus menús para moverlos. Cada chat permanece en su espacio de trabajo. Usa **Cambiar icono** para elegir otro icono. La opción **Desagrupar** mueve el contenido de la carpeta un nivel hacia arriba sin eliminarlo.
+
+Puedes buscar o cambiar a una lista única sin perder la organización de las carpetas. En las filas contraídas, el número azul indica cuántos chats tienen bandera y el gris, el total de chats que coinciden con el filtro de chats archivados.
 
 ### Logotipos de los modelos
 
@@ -132,14 +148,6 @@ Oculta el encabezado de DeepSeek Harness para ganar espacio. El botón **Nueva s
 ![Al ocultar el encabezado de DeepSeek Harness, New Session, Plugins, Automation tasks y More suben en la barra lateral](docs/images/sidebar-branding.png)
 
 </div>
-
-### Carpetas para espacios de trabajo y chats
-
-En **Configuración / Tinker / Funciones**, activa **Carpetas para espacios de trabajo y chats** para sustituir la lista de espacios de trabajo. El interruptor está desactivado de forma predeterminada y solo aparece en los clientes compatibles.
-
-Elige **Nueva carpeta de espacios de trabajo** en la barra lateral o **Nueva carpeta de sesiones** en el menú de un espacio de trabajo. Arrastra los elementos a las carpetas o usa sus menús para moverlos. Cada chat permanece en su espacio de trabajo. Usa **Cambiar icono** para elegir otro icono. La opción **Desagrupar** mueve el contenido de la carpeta un nivel hacia arriba sin eliminarlo.
-
-Puedes buscar o cambiar a una lista única sin perder la organización de las carpetas. En las filas contraídas, el número azul indica cuántos chats tienen bandera y el gris, el total de chats que coinciden con el filtro de chats archivados.
 
 ## Activa solo lo que necesites
 

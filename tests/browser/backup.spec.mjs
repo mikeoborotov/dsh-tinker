@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import manifest from '../../package.json' with { type: 'json' };
 import { buildFixture } from '../build-fixture.mjs';
 import { iconSVG } from '../../src/icons.js';
+import catalog from '../../src/workspace-icons.json' with { type: 'json' };
 import { STORAGE_KEY, LEGACY_BACKUP_KEY } from '../../src/store.js';
 import { PROFILE_STORAGE_KEY } from '../../src/profile-store.js';
 import { UNREAD_STORAGE_KEY } from '../../src/unread.js';
@@ -157,6 +158,9 @@ test('review compares named catalog entries, resets and real images without touc
     await expect(table.getByRole('columnheader', { name, exact: true })).toBeVisible();
   }
   await expect(table.locator('th[scope=rowgroup]')).toHaveText(['Plugin settings', 'Workspace icons', 'Profile', 'Chat flags']);
+  expect(await table.locator('th[scope=rowgroup] .wsp-backup-symbol').evaluateAll(icons =>
+    icons.map(icon => Array.from(icon.querySelectorAll('path'), path => path.getAttribute('d')))
+  )).toEqual(['sliders-horizontal', 'folder-simple', 'user', 'flag'].map(name => catalog.icons[name].regular));
   for (const [label, current, next] of [
     ['Profile appearance', 'Off', 'On'], ['Hide DeepSeek Harness logo', 'On', 'Off'],
     ['Model logos in the picker', 'Off', 'On'], ['Model logos beside chats', 'On', 'Off'],
@@ -169,7 +173,7 @@ test('review compares named catalog entries, resets and real images without touc
   await expect(row(page, 'Profile picture').getByRole('cell').first()).toHaveText('Account picture');
   await expect(row(page, 'Profile picture').getByRole('img', { name: 'Custom picture' })).toHaveAttribute('src', png);
   await expect(review.locator('footer').getByRole('button')).toHaveText(['Cancel', 'Restore settings']);
-  await expect(review).toContainText('This replaces all Tinker settings. Your chats and files won’t change.');
+  await expect(review).toContainText('Settings from the backup will replace your current settings. Folders and their settings aren’t included. Messages and files won’t change.');
   await expect(button(review, 'Download file')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('backup-review.png'), animations: 'disabled' });
   await button(review, 'Cancel').click();
@@ -541,7 +545,8 @@ test('all eight languages: wide backup cards fit both file actions', async ({ pa
 test('all eight languages: narrow backup review stays open and readable when switching language', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 600 });
   await mount(page);
-  await choose(page, { ...file, tinkerVersion: '0.4.0' });
+  await choose(page, { ...file, tinkerVersion: '0.4.0',
+    settings: { ...file.settings, features: { ...file.settings.features, unread: false } } });
   const review = dialog(page), list = review.getByRole('region');
   await expect(review).toBeVisible();
   const dictionaries = await page.evaluate(() => window.fixture.dictionaries);
@@ -551,6 +556,8 @@ test('all eight languages: narrow backup review stays open and readable when swi
     await expect(page.getByRole('tab')).toHaveText([t.featuresTab, t.recoveryTab]);
     await expect(page.locator('.wsp-backup-card button')).toHaveText([t.backupDownload, t.backupChoose]);
     await expect(review).toHaveAccessibleName(t.backupReview);
+    await expect(review.locator('footer p')).toHaveText(t.backupReplace);
+    await expect(row(page, t.unreadRecoveryTitle).getByRole('cell')).toHaveText([t.backupOn, t.backupOff]);
     await expect(review.locator('.wsp-backup-source')).toContainText('Tinker 0.4.0');
     await expect(list).toHaveAccessibleName(t.backupChanges);
     await expect(list.locator('thead')).toBeInViewport({ ratio: 1 });

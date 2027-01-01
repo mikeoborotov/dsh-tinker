@@ -1,5 +1,21 @@
 ## Fonctionnalités
 
+### Dossiers pour les espaces de travail et les conversations
+
+Regroupez les espaces de travail liés dans des dossiers et sous-dossiers. Dans chaque espace, classez les conversations par thème sans déplacer de fichiers.
+
+<div align="center">
+
+![Les trois mêmes espaces de travail avant et après leur classement dans des dossiers. Les conversations de Storefront sont réparties entre Checkout et Wishlists. Dans Wishlists, deux conversations sur trois portent un drapeau](docs/images/folders.png)
+
+</div>
+
+Dans **Paramètres / Tinker / Fonctionnalités**, activez **Dossiers pour les espaces de travail et les conversations** pour remplacer la liste des espaces de travail. Cette option est désactivée par défaut et ne peut être activée que sur les clients compatibles.
+
+Choisissez **Nouveau dossier d’espaces de travail** dans la barre latérale ou **Nouveau dossier de conversations** dans le menu d’un espace de travail. Faites glisser les éléments dans les dossiers ou utilisez leur menu. Chaque conversation reste dans son espace de travail. Pour personnaliser un dossier, choisissez **Changer l’icône**. La commande **Dissoudre** supprime uniquement le dossier. Son contenu remonte d’un niveau.
+
+Vous pouvez lancer une recherche ou passer à une liste unique sans perdre l’organisation de vos dossiers. Sur les lignes réduites, le nombre en bleu indique combien de conversations portent un drapeau. Le nombre en gris indique le total des conversations qui correspondent au filtre d’archivage.
+
 ### Logos des modèles
 
 Les logos s’affichent dans la zone de saisie, le sélecteur de modèle et la liste des conversations. Tinker reconnaît aussi certains modèles accessibles par abonnement ou via un service de routage. Si le modèle est inconnu ou si plusieurs modèles correspondent, l’icône générique de l’IA reste affichée.
@@ -99,14 +115,6 @@ Masquez l’en-tête DeepSeek Harness pour gagner de la place. Le bouton **Nouve
 ![Sans l’en-tête DeepSeek Harness, les éléments New Session, Plugins, Automation tasks et More remontent dans la barre latérale](docs/images/sidebar-branding.png)
 
 </div>
-
-### Dossiers pour les espaces de travail et les conversations
-
-Dans **Paramètres / Tinker / Fonctionnalités**, activez **Dossiers pour les espaces de travail et les conversations** pour remplacer la liste des espaces de travail. Cette option est désactivée par défaut et n’apparaît que sur les clients compatibles.
-
-Choisissez **Nouveau dossier d’espaces de travail** dans la barre latérale ou **Nouveau dossier de conversations** dans le menu d’un espace de travail. Faites glisser les éléments dans les dossiers ou utilisez leur menu. Chaque conversation reste dans son espace de travail. Pour personnaliser un dossier, choisissez **Changer l’icône**. La commande **Dissoudre** supprime uniquement le dossier. Son contenu remonte d’un niveau.
-
-Vous pouvez lancer une recherche ou passer à une liste unique sans perdre l’organisation de vos dossiers. Sur les lignes réduites, le nombre en bleu indique combien de conversations portent un drapeau. Le nombre en gris indique le total des conversations qui correspondent au filtre d’archivage.
 
 ## Activez uniquement ce dont vous avez besoin
 

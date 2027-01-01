@@ -56,8 +56,11 @@ const native = {
   requestAddWorkspace: () => native.hooks.workspaceShortcuts.set(s => s.directoryBusy ? s : { ...s, addRequested: true }),
   closeAddWorkspace: () => native.hooks.workspaceShortcuts.set(s => ({ ...s, addRequested: false })),
   setDirectoryBusy: directoryBusy => native.hooks.workspaceShortcuts.set(s => ({ ...s, directoryBusy })),
-  async createWorkspace({ path }) {
-    calls.push(['create', path]);
+  async createWorkspace({ path, acceptInstallationDirectory }) {
+    calls.push(acceptInstallationDirectory === undefined ? ['create', path] : ['create', path, acceptInstallationDirectory]);
+    if (failures.installation && !acceptInstallationDirectory) throw Object.assign(new Error('Withheld'), {
+      name: 'WorkspaceCreateError', rpcError: { code: 'workspace/installation-directory', details: { path } },
+    });
     if (failures.create) throw new Error('Rejected');
     if (failures.wait) await new Promise(resolve => { failures.resume = resolve; });
     return { workspaceId: path === '/lab' ? 'lab' : 'added' };

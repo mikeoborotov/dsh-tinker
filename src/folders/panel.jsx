@@ -66,8 +66,7 @@ function Browser({ ctx, services, props, hostT, memory }) {
   useLayoutEffect(() => {
     // Both the cube and the host shortcut raise the same one-shot request.
     if (workspaceKeys.addRequested) native.closeAddWorkspace();
-    if (!canAddWorkspace) setAdding(false);
-    else if (workspaceKeys.addRequested) setAdding(true);
+    if (canAddWorkspace && workspaceKeys.addRequested) setAdding(true);
   }, [workspaceKeys.addRequested, canAddWorkspace, native]);
   const workspaces = props.useWorkspaces(value => value), sessions = props.useSessions(value => value);
   const workspaceView = props.useStore(value => value);
@@ -76,7 +75,7 @@ function Browser({ ctx, services, props, hostT, memory }) {
   const statuses = props.useSessionStatus(value => value), panelActive = props.usePanelInfo(info => info.activePanelId !== null);
   const { bindScrollerRef } = props.useSectionScroller();
   const ready = workspaces.phase === 'ready' && workspaces.state !== 'loading' && sessions.phase === 'ready';
-  const { spaces, rows, currentId, viewedId } = useMemo(() => {
+  const { spaces, rows, orderRows, currentId, viewedId } = useMemo(() => {
     const data = projectRows({ workspaces, sessions, statuses, panelActive, hostT });
     for (const row of data.rows) row.flagged = settings.features.unread && Object.hasOwn(flags.unread, row.id);
     return data;
@@ -187,7 +186,7 @@ function Browser({ ctx, services, props, hostT, memory }) {
     } catch (reason) { report(reason); }
   }
   const env = { ...services, ctx, props, native, t, lang, hostT, settings, models, shortcuts, snapshot, ready,
-    workspaceView, workspaces, sessions,
+    workspaceView, workspaces, sessions, orderRows,
     rows, spaces, names, currentId, query, setQuery, searching, index, nodes, openDialog, reveal, openSession,
     isExpanded, toggle, newSession, notify, report, canAddWorkspace };
   const drag = useDrag(env);
@@ -213,7 +212,7 @@ function Browser({ ctx, services, props, hostT, memory }) {
         {!roots.length && ready && !search.pending && !search.error && !search.hasMore && <Empty env={env} />}
       </>}
     </div>
-    {canAddWorkspace && adding && <AddWorkspace env={env} onClose={() => setAdding(false)} />}
+    {adding && <AddWorkspace env={env} onClose={() => setAdding(false)} />}
     {request && <FolderDialogs env={env} request={request} onClose={() => openDialog(null)} />}
     {toast && <Toast key={toast.key} text={toast.text} icon={<Glyph name="warning-circle" />} holdMs={6500} onDone={() => setToast(null)} />}
   </div>;

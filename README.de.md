@@ -6,7 +6,7 @@
 
 [English](README.md) · [中文](README.zh-CN.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · **Deutsch** · [Русский](README.ru.md) · [Português](README.pt.md)
 
-Ein Plugin für [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness): eigene Symbole für Arbeitsbereiche, Logos der KI-Modelle, Fähnchen für Chats, ein individuelles Profil und mehr Platz in der Seitenleiste.
+Ein Plugin für [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Ordnen Sie Arbeitsbereiche und Chats in Ordnern, markieren Sie Chats mit Fähnchen und blenden Sie die Logos der KI-Modelle ein. Passen Sie die Symbole der Arbeitsbereiche, Ihr Profil und die Seitenleiste an.
 
 [![npm](https://img.shields.io/npm/v/dsh-tinker?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-tinker) [![Downloads](https://img.shields.io/npm/d18m/dsh-tinker?logo=npm&label=downloads "Downloads in den letzten 18 Monaten")](https://www.npmjs.com/package/dsh-tinker) [![MIT](https://img.shields.io/badge/license-MIT-111111.svg)](LICENSE)
 
@@ -19,7 +19,7 @@ Ein Plugin für [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harne
 3. Fügen Sie die gesamte Zeile in das Feld **Name oder Adresse des Pakets** ein:
 
    ```text
-   dsh-tinker@0.6.0
+   dsh-tinker@0.7.0
    ```
 
 4. Klicken Sie auf **Installieren** und aktivieren Sie das Plugin.
@@ -32,6 +32,22 @@ Wenn Sie in den ersten 24 Stunden nach der Veröffentlichung nur `dsh-tinker` ei
 </details>
 
 ## Funktionen
+
+### Ordner für Arbeitsbereiche und Chats
+
+Gruppieren Sie zusammengehörige Arbeitsbereiche in Ordnern und Unterordnern. Innerhalb jedes Arbeitsbereichs können Sie Chats nach Thema sortieren, ohne Dateien zu verschieben.
+
+<div align="center">
+
+![Dieselben drei Arbeitsbereiche vor und nach dem Gruppieren in Ordnern. Die Chats in Storefront sind auf Checkout und Wishlists verteilt. Zwei der drei Chats in Wishlists sind mit Fähnchen markiert.](docs/images/folders.png)
+
+</div>
+
+Aktivieren Sie unter **Einstellungen / Tinker / Funktionen** die Option **Ordner für Arbeitsbereiche und Chats**, um die Liste der Arbeitsbereiche durch die Ordneransicht zu ersetzen. Die Funktion ist standardmäßig ausgeschaltet und lässt sich nur in kompatiblen Clients einschalten.
+
+Wählen Sie in der Seitenleiste **Neuer Ordner für Arbeitsbereiche** oder im Menü eines Arbeitsbereichs **Neuer Sitzungsordner**. Ziehen Sie die Einträge in einen Ordner oder verschieben Sie sie über das jeweilige Menü. Chats bleiben in ihrem Arbeitsbereich. Mit **Symbol ändern** wählen Sie ein anderes Ordnersymbol. **Auflösen** verschiebt den Inhalt eine Ebene nach oben, ohne ihn zu löschen.
+
+Ihre Ordnerstruktur bleibt erhalten, wenn Sie suchen oder zu einer einzigen Liste wechseln. In zugeklappten Zeilen zeigt die blaue Zahl, wie viele Chats ein Fähnchen haben. Die graue Zahl zeigt, wie viele Chats insgesamt dem Archivfilter entsprechen.
 
 ### Modelllogos
 
@@ -132,14 +148,6 @@ Blenden Sie die Kopfzeile von DeepSeek Harness aus. **Neue Sitzung** und die üb
 ![Ohne die Kopfzeile von DeepSeek Harness stehen „New Session“, „Plugins“, „Automation tasks“ und „More“ weiter oben in der Seitenleiste.](docs/images/sidebar-branding.png)
 
 </div>
-
-### Ordner für Arbeitsbereiche und Chats
-
-Aktivieren Sie unter **Einstellungen / Tinker / Funktionen** die Option **Ordner für Arbeitsbereiche und Chats**, um die Liste der Arbeitsbereiche durch die Ordneransicht zu ersetzen. Der Schalter ist standardmäßig aus und erscheint nur in kompatiblen Clients.
-
-Wählen Sie in der Seitenleiste **Neuer Ordner für Arbeitsbereiche** oder im Menü eines Arbeitsbereichs **Neuer Sitzungsordner**. Ziehen Sie die Einträge in einen Ordner oder verschieben Sie sie über das jeweilige Menü. Chats bleiben in ihrem Arbeitsbereich. Mit **Symbol ändern** wählen Sie ein anderes Ordnersymbol. **Auflösen** verschiebt den Inhalt eine Ebene nach oben, ohne ihn zu löschen.
-
-Ihre Ordnerstruktur bleibt erhalten, wenn Sie suchen oder zu einer einzigen Liste wechseln. In zugeklappten Zeilen zeigt die blaue Zahl, wie viele Chats ein Fähnchen haben. Die graue Zahl zeigt, wie viele Chats insgesamt dem Archivfilter entsprechen.
 
 ## Nur die gewünschten Funktionen aktivieren
 
