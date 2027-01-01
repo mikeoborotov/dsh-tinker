@@ -44,7 +44,7 @@ function Branch({ env, row, open }) {
     </Tooltip>
     {!open && <Counts env={env} row={row} />}
     <span className="wsp-nav-tail">
-      {!row.ungrouped && <Hint label={type}><RoleIcon row={row} open={open} /></Hint>}
+      {!row.ungrouped && <Hint className="wsp-nav-role" label={type}><RoleIcon row={row} open={open} /></Hint>}
       <Hint className="wsp-nav-total" label={`${t('navTotal')}: ${row.aggregate.total}`}>{row.aggregate.total}</Hint>
     </span>
   </>;

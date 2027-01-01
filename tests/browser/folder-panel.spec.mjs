@@ -76,6 +76,38 @@ test('Phosphor toolbar, actions and menu dots use the bundled workspace artwork'
   expect(await paths(notes.locator('.wsp-nav-flagged'))).toEqual(catalog.icons.flag.fill);
 });
 
+for (const dark of [true, false]) test(`muted branch icons and archived titles in ${dark ? 'dark' : 'light'} mode`, async ({ page }) => {
+  await mount(page, dark);
+  const muted = 'rgb(151, 157, 166)';
+  const quiet = dark ? 'rgb(173, 178, 184)' : 'rgb(129, 133, 140)';
+  const primary = dark ? 'rgb(249, 250, 251)' : 'rgb(15, 17, 21)';
+  await button(page, 'All conversations').click();
+  for (const name of ['Team', 'Lab', 'QA']) {
+    const branch = row(page, name), icon = branch.locator('.wsp-nav-tail .wsp-nav-glyph svg');
+    await expect(icon).toBeVisible();
+    await expect(icon).toHaveCSS('fill', muted);
+    await expect(branch.locator('.wsp-nav-total')).toHaveCSS('color', quiet);
+    await branch.click();
+    await expect(icon).toBeHidden();
+    await page.mouse.move(400, 0);
+    await expect(branch).toHaveAttribute('aria-expanded', 'true');
+    await expect(icon).toBeVisible();
+    await expect(icon).toHaveCSS('fill', muted);
+  }
+  const history = row(page, 'History'), title = history.locator('.wsp-nav-title');
+  await expect(row(page, 'Notes').locator('.wsp-nav-title')).toHaveCSS('color', primary);
+  await expect(history.locator('.wsp-nav-tail .wsp-nav-glyph svg')).toHaveCSS('fill', quiet);
+  await expect(history.locator('.wsp-nav-age')).toHaveCSS('color', quiet);
+  await expect(title).toHaveCSS('color', dark ? muted : 'rgb(97, 102, 107)');
+  await history.hover();
+  await expect(title).toHaveCSS('color', dark ? muted : 'rgb(97, 102, 107)');
+  await page.evaluate(() => window.fixture.sessions.set(s => ({ ...s, byId: { ...s.byId,
+    old: { ...s.byId.old, retainedBy: { mainView: 1 } },
+  } })));
+  await expect(history).toHaveAttribute('aria-selected', 'true');
+  await expect(title).toHaveCSS('color', primary);
+});
+
 test('flags survive opening, status and archive changes until explicitly removed', async ({ page }) => {
   await mount(page);
   await expand(page);
