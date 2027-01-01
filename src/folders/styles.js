@@ -33,7 +33,7 @@ export const PANEL_CSS = `
 .wsp-nav-tail>.wsp-nav-age{width:var(--meta-width);white-space:nowrap}
 .wsp-nav-total{font-weight:500}
 .wsp-nav-tail>.wsp-nav-pending{display:block;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-state-warn-label)}
-.wsp-nav-counts{font-weight:600;max-width:47%;flex-wrap:wrap;justify-content:flex-end;row-gap:0;line-height:16px}
+.wsp-nav-counts{font-weight:600;max-width:47%;flex-wrap:wrap;justify-content:flex-end;row-gap:0;line-height:16px;margin-right:4px}
 .wsp-nav-counts:empty{display:none}
 .wsp-nav-flagged{color:var(--nav-accent)}
 .wsp-nav-tail>.wsp-nav-flagged{width:17px}

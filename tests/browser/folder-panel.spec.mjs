@@ -28,6 +28,13 @@ test('folded ancestors count each chat once and show independent flag and live s
     await expect(marks).toHaveClass(['wsp-nav-running', 'wsp-nav-flagged', 'wsp-nav-done', 'wsp-nav-waiting', 'wsp-nav-error']);
     await expect(marks).toHaveText(['', '1', '1', '1', '1']);
     await expect(marks.first().locator('svg')).toBeVisible();
+    const gapTo = async target => {
+      const last = await marks.last().boundingBox();
+      return (await target.boundingBox()).x - (last.x + last.width);
+    };
+    expect(await gapTo(branch.locator('.wsp-nav-tail .wsp-nav-glyph'))).toBeGreaterThanOrEqual(8);
+    await branch.hover();
+    expect(await gapTo(branch.getByRole('button').first())).toBeGreaterThanOrEqual(4);
     await branch.click();
     await expect(marks).toHaveCount(0);
     await page.mouse.move(400, 0);
