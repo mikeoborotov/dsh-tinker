@@ -108,18 +108,25 @@ for (const dark of [true, false]) test(`muted branch icons and archived titles i
   await expect(title).toHaveCSS('color', primary);
 });
 
-for (const dark of [true, false]) test(`only zero totals are dimmed in ${dark ? 'dark' : 'light'} mode`, async ({ page }) => {
+for (const dark of [true, false]) test(`zero totals hide without moving role icons in ${dark ? 'dark' : 'light'} mode`, async ({ page }) => {
   await mount(page, dark);
   await expand(page);
   await page.mouse.move(400, 0);
   const normal = dark ? 'rgb(173, 178, 184)' : 'rgb(129, 133, 140)';
+  const roleIcon = branch => branch.locator('.wsp-nav-role svg');
+  const roleX = (await roleIcon(row(page, 'Team')).boundingBox()).x;
   for (const ids of [[], ['done'], []]) {
     await page.evaluate(ids => window.fixture.sessions.set(s => ({ ...s, ids })), ids);
     for (const name of ['Team', 'Lab', 'QA']) {
-      const total = row(page, name).locator('.wsp-nav-total');
-      await expect(total).toBeVisible();
-      await expect(total).toHaveText(String(ids.length));
-      await expect(total).toHaveCSS('color', ids.length ? normal : 'rgb(151, 157, 166)');
+      const branch = row(page, name), total = branch.locator('.wsp-nav-total');
+      await expect(branch).toHaveAttribute('aria-description', `Total sessions: ${ids.length}`);
+      if (ids.length) {
+        await expect(total).toBeVisible();
+        await expect(total).toHaveText('1');
+        await expect(total).toHaveCSS('color', normal);
+      } else await expect(total).toBeHidden();
+      await expect(roleIcon(branch)).toBeVisible();
+      expect((await roleIcon(branch).boundingBox()).x).toBe(roleX);
     }
   }
 });

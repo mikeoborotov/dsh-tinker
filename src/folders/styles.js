@@ -13,7 +13,7 @@ export const PANEL_CSS = `
 .wsp-nav-row[data-archived]{color:var(--nav-muted)}
 /* Preserve the higher-contrast secondary text on light backgrounds. */
 [data-ds-dark-theme] .wsp-nav-row[data-archived]:not([aria-selected=true]) .wsp-nav-title,
-.wsp-nav-role,.wsp-nav-zero{color:var(--dsw-static-neutral-bluish-500,var(--nav-quiet))}
+.wsp-nav-role{color:var(--dsw-static-neutral-bluish-500,var(--nav-quiet))}
 .wsp-nav-row:hover,.wsp-nav-row[data-menu]{background:var(--nav-hover)}
 .wsp-nav-row[aria-selected=true]{background:color-mix(in srgb,var(--nav-text) 10%,transparent);color:var(--nav-text)}
 .wsp-nav-row:focus-visible,.wsp-nav-link:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--nav-accent));outline-offset:-2px}
@@ -35,6 +35,8 @@ export const PANEL_CSS = `
 .wsp-nav-tail>.wsp-nav-total,.wsp-nav-tail>.wsp-nav-age{min-width:var(--meta-width);justify-content:flex-end}
 .wsp-nav-tail>.wsp-nav-age{width:var(--meta-width);white-space:nowrap}
 .wsp-nav-total{font-weight:500}
+/* Reserve the total column so the role icon stays aligned. */
+.wsp-nav-zero{visibility:hidden}
 .wsp-nav-tail>.wsp-nav-pending{display:block;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-state-warn-label)}
 .wsp-nav-counts{font-weight:600;max-width:47%;flex-wrap:wrap;justify-content:flex-end;row-gap:0;line-height:16px;margin-right:4px}
 .wsp-nav-counts:empty{display:none}
