@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { buildHoverFixture } from '../native-hover-rc1/build-fixture.mjs';
 import { UNREAD_STORAGE_KEY } from '../../src/unread.js';
+import catalog from '../../src/workspace-icons.json' with { type: 'json' };
 let fixture;
 test.beforeAll(async()=>{fixture=await buildHoverFixture('tests/unread-hover-fixture.jsx');});
 const errors=new WeakMap();
@@ -41,12 +42,12 @@ for(const dpr of [1,2])test.describe(`DPR ${dpr}`,()=>{
     const snapshot=await page.evaluate(()=>window.unreadHoverFixture.snapshot());
     expect(snapshot.counters).toEqual({opens:0,marks:0,archives:0,pins:0,changes:0});
     expect(snapshot.stored).toBeNull();
-    const svg=unread(page).locator('svg');await expect(svg).toHaveAttribute('viewBox','0 0 16 16');await expect(svg).toHaveAttribute('aria-hidden','true');
+    const svg=unread(page).locator('svg');await expect(svg).toHaveAttribute('viewBox','0 0 256 256');await expect(svg).toHaveAttribute('aria-hidden','true');
     const menuSvg=page.getByRole('menuitem',{name:'Flag'}).locator('svg');await expect(menuSvg).toHaveAttribute('width','16');await expect(menuSvg).toHaveAttribute('height','16');
     for (const outline of [svg, menuSvg]) {
-      await expect(outline).toHaveCSS('fill','none');
+      await expect(outline).toHaveAttribute('fill','currentColor');
       await expect(outline.locator('circle')).toHaveCount(0);
-      await expect(outline.locator('path')).toHaveAttribute('d','M3 14.5V2.4M3 3Q5.5 1 8.5 2.5T14 2V9Q11.4 10.65 8.5 9.2T3 10Z');
+      expect(await outline.locator('path').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('d')))).toEqual(catalog.icons.flag.regular);
     }
     await page.evaluate(()=>window.unreadHoverFixture.running(true));await expect(row(page).locator('[data-state="ongoing"]')).toBeVisible();assertGeometry(await boxes(page),zoom);
     if(dpr===1&&zoom===1)await page.screenshot({path:testInfo.outputPath('unread-hover.png')});

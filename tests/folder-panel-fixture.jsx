@@ -81,8 +81,8 @@ const props = {
   useSessionAccess: (id, command) => command !== 'workspace/insertSessionBefore' || failures.reorder !== id,
   useWorkspaceAccess: () => true, useContextMenu: () => ({ getTriggerProps: () => ({}) }),
   // Match the host's size: 'row' target and its 16px layout footprint.
-  renderFactorySlot: name => name === 'contextMenu.button' ? <button type="button" aria-label="Menu"
-    style={{ flex: 'none', width: 24, height: 24, padding: 0, border: 0, margin: -4 }}>...</button> : null,
+  renderFactorySlot: name => name === 'contextMenu.button' ? <button type="button" aria-label="Menu" data-context-menu-trigger=""
+    style={{ flex: 'none', width: 24, height: 24, padding: 0, border: 0, margin: -4 }}><svg width="14" height="14" aria-hidden="true" /></button> : null,
 };
 const Panel = makeFolderPanel(ctx, { folders, reminders, prefs, currentModels: createStore({}), ensureProjection: noop });
 const root = createRoot(document.getElementById('panel'));

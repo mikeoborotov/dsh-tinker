@@ -39,7 +39,7 @@ test('a saved v1 record appears as a theme-aware flag without rewriting storage'
   await page.evaluate(()=>document.body.setAttribute('data-ds-dark-theme',''));
   await expect(svg).toHaveCSS('fill','rgb(122, 170, 255)');
   await page.evaluate(()=>document.body.style.setProperty('--dsw-alias-state-business-primary','#123abc'));
-  await expect(svg).toHaveCSS('stroke','rgb(18, 58, 188)');
+  await expect(svg).toHaveCSS('stroke','none');
   await expect(svg).toHaveCSS('fill','rgb(18, 58, 188)');
   await expect(flag.locator('[data-state], circle')).toHaveCount(0);
   await page.evaluate(()=>window.sidebarFixture.setLanguage('ru'));

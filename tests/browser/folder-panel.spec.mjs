@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { buildFixture } from '../build-fixture.mjs';
+import catalog from '../../src/workspace-icons.json' with { type: 'json' };
 
 let bundle;
 test.beforeAll(async () => { bundle = await buildFixture('tests/folder-panel-fixture.jsx'); });
@@ -45,6 +46,27 @@ test('folded ancestors count each chat once and show independent flag and live s
   await expect(team.locator('.wsp-nav-running')).toHaveCount(0);
   await expect(team.locator('.wsp-nav-done')).toHaveText('2');
   await expect(team.locator('.wsp-nav-flagged')).toHaveText('1');
+});
+
+test('Phosphor toolbar, actions and menu dots use the bundled workspace artwork', async ({ page }) => {
+  await mount(page);
+  const paths = locator => locator.locator('svg').evaluate(svg => [...svg.querySelectorAll('path')].map(n => n.getAttribute('d')));
+  const names = ['folder', 'tree-view', 'list', 'caret-up-down', 'clock', 'chat-circle', 'chats-circle', 'archive'];
+  const choices = page.locator('.wsp-nav-keys button');
+  await expect(choices).toHaveCount(names.length);
+  for (const [i, name] of names.entries()) expect(await paths(choices.nth(i))).toEqual(catalog.icons[name].regular);
+  await expand(page);
+  const notes = row(page, 'Notes');
+  await notes.hover();
+  expect(await paths(button(notes, 'Archive'))).toEqual(catalog.icons['box-arrow-down'].regular);
+  expect(await paths(button(notes, 'Flag'))).toEqual(catalog.icons.flag.regular);
+  await button(notes, 'Flag').click();
+  expect(await paths(button(notes, 'Remove flag'))).toEqual(catalog.icons.flag.fill);
+  const more = notes.locator('.wsp-nav-more');
+  await expect(button(more, 'Menu').locator('svg')).toBeHidden();
+  expect(await paths(more.locator('.wsp-nav-glyph'))).toEqual(catalog.icons['dots-three'].regular);
+  await page.mouse.move(450, 0);
+  expect(await paths(notes.locator('.wsp-nav-flagged'))).toEqual(catalog.icons.flag.fill);
 });
 
 test('flags survive opening, status and archive changes until explicitly removed', async ({ page }) => {
@@ -320,6 +342,9 @@ test('quick actions line up with the role column without moving the menu or over
       const bounds = await item.boundingBox();
       expect(boxes[0].x, `${width}px ${name} row center must still open the row`).toBeGreaterThan(bounds.x + bounds.width / 2);
       expect(boxes.at(-1).x + 12).toBe(bounds.x + bounds.width - (width === 264 ? 12 : 14));
+      const dots = await item.locator('.wsp-nav-more .wsp-nav-glyph').boundingBox();
+      expect(dots.x + dots.width / 2).toBe(boxes.at(-1).x + 12);
+      expect(dots.y + dots.height / 2).toBe(boxes.at(-1).y + 12);
       expect(boxes.at(-2).x + 12, `${width}px ${name} quick action`).toBe(column);
       expect(boxes.at(-1).x - boxes.at(-2).x).toBeGreaterThanOrEqual(24);
       for (const [i, box] of boxes.entries()) {

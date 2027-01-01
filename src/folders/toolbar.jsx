@@ -1,23 +1,22 @@
 import React, { useId } from 'react';
-import * as primitives from '@deepseek-ai/dsh-client-ui-primitives';
+import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives';
 import { Glyph, Tool } from './common.jsx';
 import { sanitizeQuery } from './search.js';
 
-// Native view icons on hosts that export them; older hosts may only provide a subset.
 const groups = [
   ['mode', 'navView', 'navView', [
-    ['ws', 'navWorkspace', 'IconFolderCloseRegular', 'folder'],
-    ['tree', 'navWorkspaceTree', 'IconWorkspaceTreeOutlineRegular', 'tree-view'],
-    ['flat', 'navFlat', 'IconFlatListOutlineRegular', 'list'],
+    ['ws', 'navWorkspace', 'folder'],
+    ['tree', 'navWorkspaceTree', 'tree-view'],
+    ['flat', 'navFlat', 'list'],
   ]],
   ['order', 'navSort', 'navOrderBy', [
-    ['manual', 'navManual', 'IconChevronsUpDownOutlineRegular', 'caret-up-down'],
-    ['time', 'navLastUpdated', 'IconClockOutlineRegular', 'clock'],
+    ['manual', 'navManual', 'caret-up-down'],
+    ['time', 'navLastUpdated', 'clock'],
   ]],
   ['archive', 'navArchive', 'navFilterSessions', [
-    ['hide', 'navHideArchived', 'IconArchiveOffOutlineRegular', 'funnel'],
-    ['all', 'navAllConversations', 'IconQueueOutlineRegular', 'queue'],
-    ['only', 'navArchivedOnly', 'IconArchiveCheckOutlineRegular', 'archive'],
+    ['hide', 'navHideArchived', 'chat-circle'],
+    ['all', 'navAllConversations', 'chats-circle'],
+    ['only', 'navArchivedOnly', 'archive'],
   ]],
 ];
 
@@ -32,13 +31,11 @@ function QuickControls({ env }) {
       <div key={group} role="group" aria-label={t(title)}>
         <span>{t(heading)}</span>
         <div className="wsp-nav-keys">
-          {choices.map(([value, label, icon, fallback]) => {
-            const Icon = primitives[icon];
-            return <Tool key={value} label={t(label)} aria-pressed={snapshot.view[group] === value}
+          {choices.map(([value, label, icon]) =>
+            <Tool key={value} label={t(label)} aria-pressed={snapshot.view[group] === value}
               onClick={() => select(group, value)}>
-              {Icon ? <Icon size={15} /> : <Glyph name={fallback} size={15} />}
-            </Tool>;
-          })}
+              <Glyph name={icon} size={15} />
+            </Tool>)}
         </div>
       </div>)}
   </div>;
@@ -65,12 +62,12 @@ export function Toolbar({ env, onCollapse, onAddWorkspace, searchRef, onEnter })
     <QuickControls env={env} />
     <div className="wsp-nav-query">
       <label htmlFor={id}><Glyph name="magnifying-glass" size={14} /></label>
-      <primitives.Tooltip label={t('navSearchSessions')} shortcutKeys={searchShortcut?.keys}
+      <Tooltip label={t('navSearchSessions')} shortcutKeys={searchShortcut?.keys}
         side="bottom" portal delayMs={500} focusDelayMs={500}>
         <input ref={searchRef} id={id} maxLength={500} aria-label={t('navSearchSessions')}
           aria-keyshortcuts={searchShortcut?.aria} placeholder={t('navSearchSessions')} value={query}
           onChange={event => setQuery(sanitizeQuery(event.target.value))} onKeyDown={handleKey} />
-      </primitives.Tooltip>
+      </Tooltip>
       {query && <Tool label={t('navClearSearch')} onClick={clear}><Glyph name="x" size={17} /></Tool>}
     </div>
     <div className="wsp-nav-heading">

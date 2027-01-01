@@ -5,6 +5,7 @@ import { attachSidebarBranding } from './sidebar-branding.js';
 import { registerUnreadShortcuts, UNREAD_COMMAND_ID } from './unread-shortcuts.js';
 import { createStore, storageErrorKey } from './store.js';
 import { flagFailure } from './unread.js';
+import catalog from './workspace-icons.json' with { type: 'json' };
 
 export const SESSION_ACTION_CSS = `
 .wsp-session-action-root{display:contents}
@@ -18,9 +19,8 @@ export const SESSION_ACTION_CSS = `
 `;
 
 export function FlagIcon({ size = 16, filled = false }) {
-  return <svg width={size} height={size} viewBox="0 0 16 16" fill={filled ? 'currentColor' : 'none'}
-    stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M3 14.5V2.4M3 3Q5.5 1 8.5 2.5T14 2V9Q11.4 10.65 8.5 9.2T3 10Z" />
+  return <svg width={size} height={size} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+    {catalog.icons.flag[filled ? 'fill' : 'regular'].map(d => <path key={d} d={d} />)}
   </svg>;
 }
 

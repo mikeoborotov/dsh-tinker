@@ -37,7 +37,7 @@ __export(client_exports, {
 });
 module.exports = __toCommonJS(client_exports);
 var import_react19 = __toESM(require("react"), 1);
-var import_dsh_client_ui_primitives13 = require("@deepseek-ai/dsh-client-ui-primitives");
+var import_dsh_client_ui_primitives14 = require("@deepseek-ai/dsh-client-ui-primitives");
 
 // package.json
 var name = "dsh-tinker";
@@ -10365,21 +10365,7 @@ var SESSION_ACTION_CSS = `
 .wsp-unread-error{display:block;color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px;max-width:260px}
 `;
 function FlagIcon({ size = 16, filled = false }) {
-  return /* @__PURE__ */ import_react5.default.createElement(
-    "svg",
-    {
-      width: size,
-      height: size,
-      viewBox: "0 0 16 16",
-      fill: filled ? "currentColor" : "none",
-      stroke: "currentColor",
-      strokeWidth: "1.4",
-      strokeLinecap: "round",
-      strokeLinejoin: "round",
-      "aria-hidden": "true"
-    },
-    /* @__PURE__ */ import_react5.default.createElement("path", { d: "M3 14.5V2.4M3 3Q5.5 1 8.5 2.5T14 2V9Q11.4 10.65 8.5 9.2T3 10Z" })
-  );
+  return /* @__PURE__ */ import_react5.default.createElement("svg", { width: size, height: size, viewBox: "0 0 256 256", fill: "currentColor", "aria-hidden": "true" }, workspace_icons_default.icons.flag[filled ? "fill" : "regular"].map((d) => /* @__PURE__ */ import_react5.default.createElement("path", { key: d, d })));
 }
 function registerSidebarFeatures(ctx, { prefs, reminders, namespace }) {
   const unreadShortcut = registerUnreadShortcuts(ctx, { prefs, reminders, t: (key) => ctx.locale.bind(namespace)(key) });
@@ -12510,6 +12496,12 @@ function registerFolderMenus(getEnv) {
 // src/folders/menus.jsx
 var MENU_CSS = `
 .wsp-nav-menu-anchor { display: contents; }
+/* The host button owns focus, availability and menu gestures. Replace only its known artwork. */
+.wsp-nav-more { display:inline-flex;flex:none;position:relative;align-items:center;justify-content:center;color:var(--nav-quiet) }
+.wsp-nav-more:hover { color:var(--nav-text) }
+.wsp-nav-more > .wsp-nav-glyph { display:none;position:absolute;pointer-events:none }
+.wsp-nav-more [data-context-menu-trigger] > svg { visibility:hidden }
+.wsp-nav-more:has([data-context-menu-trigger] > svg) > .wsp-nav-glyph { display:inline-flex }
 .wsp-nav-tools .wsp-nav-tool[aria-pressed=true] { color: var(--dsw-alias-state-business-primary); }
 `;
 function registerFolderIcons(ctx) {
@@ -12564,7 +12556,7 @@ function SessionTools({ env, target }) {
       refresh((value) => value + 1);
     } }, /* @__PURE__ */ import_react12.default.createElement(Glyph2, { name: alternate && action.icon?.key === alternateIcon ? alternate : glyph, size: 18 }));
   }
-  return /* @__PURE__ */ import_react12.default.createElement(import_react12.default.Fragment, null, button("session.archive/archive", "archive", "tray-arrow-up", "workspace.unarchive"), /* @__PURE__ */ import_react12.default.createElement(Flag, { env, id: target.value.sessionId }), button("session.read-state/mark", "envelope", "envelope-open", "workspace.markRead"), button("session.rename/rename", "pencil-simple"));
+  return /* @__PURE__ */ import_react12.default.createElement(import_react12.default.Fragment, null, button("session.archive/archive", "box-arrow-down", "box-arrow-up", "workspace.unarchive"), /* @__PURE__ */ import_react12.default.createElement(Flag, { env, id: target.value.sessionId }), button("session.read-state/mark", "envelope", "envelope-open", "workspace.markRead"), button("session.rename/rename", "pencil-simple"));
 }
 function useRowMenu(env, row) {
   const { props, hostT, t } = env;
@@ -12593,18 +12585,18 @@ function useRowMenu(env, row) {
   }
   const name2 = row.name;
   const create = row.kind !== "session" && row.workspaceId && !row.ungrouped && (row.kind !== "folder" || env.ready !== false);
-  const tools = !target && !create ? null : /* @__PURE__ */ import_react12.default.createElement("span", { className: "wsp-nav-menu-anchor", ref: anchor }, create && /* @__PURE__ */ import_react12.default.createElement(NewSession, { env, row }), target?.kind === "session" && (hover || focus || open) && /* @__PURE__ */ import_react12.default.createElement(SessionTools, { env, target }), target && props.renderFactorySlot("contextMenu.button", {
+  const tools = !target && !create ? null : /* @__PURE__ */ import_react12.default.createElement("span", { className: "wsp-nav-menu-anchor", ref: anchor }, create && /* @__PURE__ */ import_react12.default.createElement(NewSession, { env, row }), target?.kind === "session" && (hover || focus || open) && /* @__PURE__ */ import_react12.default.createElement(SessionTools, { env, target }), target && /* @__PURE__ */ import_react12.default.createElement("span", { className: "wsp-nav-more" }, props.renderFactorySlot("contextMenu.button", {
     target,
     opener,
     size: "row",
     label: row.kind === "folder" ? t("navFolderActions", { name: name2 }) : hostT(row.kind === "workspace" ? "actions.workspace.aria" : "actions.session.aria", { name: name2 })
-  }));
+  }), /* @__PURE__ */ import_react12.default.createElement(Glyph2, { name: "dots-three" })));
   return { triggerProps, tools, open };
 }
 
 // src/folders/panel.jsx
 var import_react18 = __toESM(require("react"), 1);
-var import_dsh_client_ui_primitives12 = require("@deepseek-ai/dsh-client-ui-primitives");
+var import_dsh_client_ui_primitives13 = require("@deepseek-ai/dsh-client-ui-primitives");
 
 // src/folders/model.js
 var hidden = (session) => session.origin === "subagent" || session.origin === "side";
@@ -13068,7 +13060,7 @@ var DIALOG_CSS = `
 
 // src/folders/toolbar.jsx
 var import_react15 = __toESM(require("react"), 1);
-var primitives = __toESM(require("@deepseek-ai/dsh-client-ui-primitives"), 1);
+var import_dsh_client_ui_primitives11 = require("@deepseek-ai/dsh-client-ui-primitives");
 
 // src/folders/search.js
 var import_react14 = require("react");
@@ -13237,18 +13229,18 @@ function useFolderSearch(env) {
 // src/folders/toolbar.jsx
 var groups = [
   ["mode", "navView", "navView", [
-    ["ws", "navWorkspace", "IconFolderCloseRegular", "folder"],
-    ["tree", "navWorkspaceTree", "IconWorkspaceTreeOutlineRegular", "tree-view"],
-    ["flat", "navFlat", "IconFlatListOutlineRegular", "list"]
+    ["ws", "navWorkspace", "folder"],
+    ["tree", "navWorkspaceTree", "tree-view"],
+    ["flat", "navFlat", "list"]
   ]],
   ["order", "navSort", "navOrderBy", [
-    ["manual", "navManual", "IconChevronsUpDownOutlineRegular", "caret-up-down"],
-    ["time", "navLastUpdated", "IconClockOutlineRegular", "clock"]
+    ["manual", "navManual", "caret-up-down"],
+    ["time", "navLastUpdated", "clock"]
   ]],
   ["archive", "navArchive", "navFilterSessions", [
-    ["hide", "navHideArchived", "IconArchiveOffOutlineRegular", "funnel"],
-    ["all", "navAllConversations", "IconQueueOutlineRegular", "queue"],
-    ["only", "navArchivedOnly", "IconArchiveCheckOutlineRegular", "archive"]
+    ["hide", "navHideArchived", "chat-circle"],
+    ["all", "navAllConversations", "chats-circle"],
+    ["only", "navArchivedOnly", "archive"]
   ]]
 ];
 function QuickControls({ env }) {
@@ -13260,19 +13252,16 @@ function QuickControls({ env }) {
       env.notify(t("navViewError"));
     }
   }
-  return /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-quick", role: "group", "aria-label": t("navSessionView") }, groups.map(([group, heading, title, choices]) => /* @__PURE__ */ import_react15.default.createElement("div", { key: group, role: "group", "aria-label": t(title) }, /* @__PURE__ */ import_react15.default.createElement("span", null, t(heading)), /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-keys" }, choices.map(([value, label, icon, fallback]) => {
-    const Icon = primitives[icon];
-    return /* @__PURE__ */ import_react15.default.createElement(
-      Tool,
-      {
-        key: value,
-        label: t(label),
-        "aria-pressed": snapshot2.view[group] === value,
-        onClick: () => select(group, value)
-      },
-      Icon ? /* @__PURE__ */ import_react15.default.createElement(Icon, { size: 15 }) : /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: fallback, size: 15 })
-    );
-  })))));
+  return /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-quick", role: "group", "aria-label": t("navSessionView") }, groups.map(([group, heading, title, choices]) => /* @__PURE__ */ import_react15.default.createElement("div", { key: group, role: "group", "aria-label": t(title) }, /* @__PURE__ */ import_react15.default.createElement("span", null, t(heading)), /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-keys" }, choices.map(([value, label, icon]) => /* @__PURE__ */ import_react15.default.createElement(
+    Tool,
+    {
+      key: value,
+      label: t(label),
+      "aria-pressed": snapshot2.view[group] === value,
+      onClick: () => select(group, value)
+    },
+    /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: icon, size: 15 })
+  ))))));
 }
 function Toolbar({ env, onCollapse, onAddWorkspace, searchRef, onEnter }) {
   const { t, query, setQuery, snapshot: snapshot2 } = env;
@@ -13292,7 +13281,7 @@ function Toolbar({ env, onCollapse, onAddWorkspace, searchRef, onEnter }) {
     else if (query.trim()) onEnter();
   }
   return /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-toolbar" }, /* @__PURE__ */ import_react15.default.createElement(QuickControls, { env }), /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-query" }, /* @__PURE__ */ import_react15.default.createElement("label", { htmlFor: id }, /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "magnifying-glass", size: 14 })), /* @__PURE__ */ import_react15.default.createElement(
-    primitives.Tooltip,
+    import_dsh_client_ui_primitives11.Tooltip,
     {
       label: t("navSearchSessions"),
       shortcutKeys: searchShortcut?.keys,
@@ -13520,7 +13509,7 @@ function useDrag(env) {
 
 // src/folders/rows.jsx
 var import_react17 = __toESM(require("react"), 1);
-var import_dsh_client_ui_primitives11 = require("@deepseek-ai/dsh-client-ui-primitives");
+var import_dsh_client_ui_primitives12 = require("@deepseek-ai/dsh-client-ui-primitives");
 var marks = ["running", "flagged", "done", "waiting", "error"];
 var dot = { waiting: "warning", running: "ongoing", done: "done", error: "error" };
 var pending = { approval: "waitingApproval", "plan-review": "planReview", question: "waitingAnswer" };
@@ -13530,18 +13519,18 @@ function statusName({ t, hostT }, key, row) {
   return hostT("status." + (key === "waiting" ? pending[row.pendingInteraction] : key === "error" ? "failed" : key === "done" ? "unread" : key));
 }
 function Hint({ label, children, className }) {
-  return /* @__PURE__ */ import_react17.default.createElement(import_dsh_client_ui_primitives11.Tooltip, { label, side: "bottom", portal: true, delayMs: 500 }, /* @__PURE__ */ import_react17.default.createElement("span", { className, role: "img", "aria-label": label }, children));
+  return /* @__PURE__ */ import_react17.default.createElement(import_dsh_client_ui_primitives12.Tooltip, { label, side: "bottom", portal: true, delayMs: 500 }, /* @__PURE__ */ import_react17.default.createElement("span", { className, role: "img", "aria-label": label }, children));
 }
 function Counts({ env, row }) {
   const { aggregate: counts } = row;
-  return /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-counts" }, marks.map((key) => !counts[key] ? null : /* @__PURE__ */ import_react17.default.createElement(Hint, { key, className: `wsp-nav-${key}`, label: `${statusName(env, key)}: ${counts[key]}` }, key === "running" ? /* @__PURE__ */ import_react17.default.createElement(import_dsh_client_ui_primitives11.StateDot, { state: "ongoing" }) : counts[key])));
+  return /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-counts" }, marks.map((key) => !counts[key] ? null : /* @__PURE__ */ import_react17.default.createElement(Hint, { key, className: `wsp-nav-${key}`, label: `${statusName(env, key)}: ${counts[key]}` }, key === "running" ? /* @__PURE__ */ import_react17.default.createElement(import_dsh_client_ui_primitives12.StateDot, { state: "ongoing" }) : counts[key])));
 }
 function Branch({ env, row, open }) {
   const { t, settings } = env;
   const workspace = row.kind === "workspace";
   const art = workspace ? settings.features.workspaces && settings.appearances[row.id] : row.appearance ?? folderDefault(row);
   const type = t(workspace ? "navWorkspaceRole" : row.workspaceId ? "navSessionFolder" : "navWorkspaceFolder");
-  return /* @__PURE__ */ import_react17.default.createElement(import_react17.default.Fragment, null, /* @__PURE__ */ import_react17.default.createElement(Glyph2, { name: open ? "caret-down" : "caret-right", size: 14 }), art ? /* @__PURE__ */ import_react17.default.createElement(Artwork2, { appearance: art }) : /* @__PURE__ */ import_react17.default.createElement(Glyph2, { name: open ? "folder-open" : "folder", size: 18 }), /* @__PURE__ */ import_react17.default.createElement(import_dsh_client_ui_primitives11.Tooltip, { label: row.path ? `${row.name} - ${row.path}` : row.name, side: "right", delayMs: 500, portal: true }, /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-title" }, row.name)), !open && /* @__PURE__ */ import_react17.default.createElement(Counts, { env, row }), /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-tail" }, !row.ungrouped && /* @__PURE__ */ import_react17.default.createElement(Hint, { label: type }, /* @__PURE__ */ import_react17.default.createElement(RoleIcon, { row, open })), /* @__PURE__ */ import_react17.default.createElement(Hint, { className: "wsp-nav-total", label: `${t("navTotal")}: ${row.aggregate.total}` }, row.aggregate.total)));
+  return /* @__PURE__ */ import_react17.default.createElement(import_react17.default.Fragment, null, /* @__PURE__ */ import_react17.default.createElement(Glyph2, { name: open ? "caret-down" : "caret-right", size: 14 }), art ? /* @__PURE__ */ import_react17.default.createElement(Artwork2, { appearance: art }) : /* @__PURE__ */ import_react17.default.createElement(Glyph2, { name: open ? "folder-open" : "folder", size: 18 }), /* @__PURE__ */ import_react17.default.createElement(import_dsh_client_ui_primitives12.Tooltip, { label: row.path ? `${row.name} - ${row.path}` : row.name, side: "right", delayMs: 500, portal: true }, /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-title" }, row.name)), !open && /* @__PURE__ */ import_react17.default.createElement(Counts, { env, row }), /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-tail" }, !row.ungrouped && /* @__PURE__ */ import_react17.default.createElement(Hint, { label: type }, /* @__PURE__ */ import_react17.default.createElement(RoleIcon, { row, open })), /* @__PURE__ */ import_react17.default.createElement(Hint, { className: "wsp-nav-total", label: `${t("navTotal")}: ${row.aggregate.total}` }, row.aggregate.total)));
 }
 function Model({ env, row }) {
   const ref = (0, import_react17.useRef)(null);
@@ -13587,7 +13576,7 @@ function Session({ env, row, canRename }) {
   function rename(event) {
     if (event.detail === 2 && !row.blank && canRename) native.requestSessionRename(row.id, row.name);
   }
-  return /* @__PURE__ */ import_react17.default.createElement(import_react17.default.Fragment, null, /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-status" }, dot[row.status] && /* @__PURE__ */ import_react17.default.createElement(Hint, { label: statusName(env, row.status, row) }, /* @__PURE__ */ import_react17.default.createElement(import_dsh_client_ui_primitives11.StateDot, { state: dot[row.status] }))), env.settings.features.sessions && /* @__PURE__ */ import_react17.default.createElement(Model, { env, row }), /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-copy" }, /* @__PURE__ */ import_react17.default.createElement(import_dsh_client_ui_primitives11.Tooltip, { label: row.name, delayMs: 500, portal: true }, /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-title", onDoubleClick: rename }, highlight(row.name, env.pattern))), env.searching && /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-subtitle", title: location }, highlight(location, env.pattern)), row.snippet && /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-snippet" }, highlight(row.snippet, env.pattern))), !row.blank && /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-tail" }, row.archived ? /* @__PURE__ */ import_react17.default.createElement(Glyph2, { name: "archive", size: 18 }) : row.pinned && !env.searching ? /* @__PURE__ */ import_react17.default.createElement(Glyph2, { name: "push-pin", size: 13 }) : null, compact && !row.archived && /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-pending" }, hostT("status.compact." + compact)), row.flagged && /* @__PURE__ */ import_react17.default.createElement(Hint, { className: "wsp-nav-flagged", label: t("unreadLabel") }, /* @__PURE__ */ import_react17.default.createElement(FlagIcon, { filled: true, size: 15 })), /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-age" }, row.time > 0 && env.age(row.time, env.now))));
+  return /* @__PURE__ */ import_react17.default.createElement(import_react17.default.Fragment, null, /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-status" }, dot[row.status] && /* @__PURE__ */ import_react17.default.createElement(Hint, { label: statusName(env, row.status, row) }, /* @__PURE__ */ import_react17.default.createElement(import_dsh_client_ui_primitives12.StateDot, { state: dot[row.status] }))), env.settings.features.sessions && /* @__PURE__ */ import_react17.default.createElement(Model, { env, row }), /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-copy" }, /* @__PURE__ */ import_react17.default.createElement(import_dsh_client_ui_primitives12.Tooltip, { label: row.name, delayMs: 500, portal: true }, /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-title", onDoubleClick: rename }, highlight(row.name, env.pattern))), env.searching && /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-subtitle", title: location }, highlight(location, env.pattern)), row.snippet && /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-snippet" }, highlight(row.snippet, env.pattern))), !row.blank && /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-tail" }, row.archived ? /* @__PURE__ */ import_react17.default.createElement(Glyph2, { name: "archive", size: 18 }) : row.pinned && !env.searching ? /* @__PURE__ */ import_react17.default.createElement(Glyph2, { name: "push-pin", size: 13 }) : null, compact && !row.archived && /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-pending" }, hostT("status.compact." + compact)), row.flagged && /* @__PURE__ */ import_react17.default.createElement(Hint, { className: "wsp-nav-flagged", label: t("unreadLabel") }, /* @__PURE__ */ import_react17.default.createElement(FlagIcon, { filled: true, size: 15 })), /* @__PURE__ */ import_react17.default.createElement("span", { className: "wsp-nav-age" }, row.time > 0 && env.age(row.time, env.now))));
 }
 function onTreeKey(event, env, row, open, activate) {
   if (event.defaultPrevented || event.target !== event.currentTarget || event.isComposing || event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -14006,20 +13995,20 @@ function Browser({ ctx, services, props, hostT, memory }) {
         memory.top = event.currentTarget.scrollTop;
       }
     },
-    wide && /* @__PURE__ */ import_react18.default.createElement(import_react18.default.Fragment, null, /* @__PURE__ */ import_react18.default.createElement(Rows, { env: { ...env, drag }, roots }), (!ready || search.pending) && /* @__PURE__ */ import_react18.default.createElement("div", { role: "status", className: "wsp-nav-message" }, /* @__PURE__ */ import_react18.default.createElement(import_dsh_client_ui_primitives12.StateDot, { state: "ongoing" })), search.error && /* @__PURE__ */ import_react18.default.createElement("div", { role: "alert", className: "wsp-error" }, t("navSearchError")), search.hasMore && /* @__PURE__ */ import_react18.default.createElement("button", { className: "wsp-nav-link", type: "button", onClick: search.loadMore }, t("navSearchMore")), !roots.length && ready && !search.pending && !search.error && !search.hasMore && /* @__PURE__ */ import_react18.default.createElement(Empty, { env }))
+    wide && /* @__PURE__ */ import_react18.default.createElement(import_react18.default.Fragment, null, /* @__PURE__ */ import_react18.default.createElement(Rows, { env: { ...env, drag }, roots }), (!ready || search.pending) && /* @__PURE__ */ import_react18.default.createElement("div", { role: "status", className: "wsp-nav-message" }, /* @__PURE__ */ import_react18.default.createElement(import_dsh_client_ui_primitives13.StateDot, { state: "ongoing" })), search.error && /* @__PURE__ */ import_react18.default.createElement("div", { role: "alert", className: "wsp-error" }, t("navSearchError")), search.hasMore && /* @__PURE__ */ import_react18.default.createElement("button", { className: "wsp-nav-link", type: "button", onClick: search.loadMore }, t("navSearchMore")), !roots.length && ready && !search.pending && !search.error && !search.hasMore && /* @__PURE__ */ import_react18.default.createElement(Empty, { env }))
   ), canAddWorkspace && props.renderFactorySlot("workspace.picker", {
     open: workspaceKeys.addRequested,
     anchorRef: addWorkspaceRef,
     onPick,
     onClose: native.closeAddWorkspace
-  }), request && /* @__PURE__ */ import_react18.default.createElement(FolderDialogs, { env, request, onClose: () => openDialog(null) }), toast && /* @__PURE__ */ import_react18.default.createElement(import_dsh_client_ui_primitives12.Toast, { key: toast.key, text: toast.text, icon: /* @__PURE__ */ import_react18.default.createElement(Glyph2, { name: "warning-circle" }), holdMs: 6500, onDone: () => setToast(null) }));
+  }), request && /* @__PURE__ */ import_react18.default.createElement(FolderDialogs, { env, request, onClose: () => openDialog(null) }), toast && /* @__PURE__ */ import_react18.default.createElement(import_dsh_client_ui_primitives13.Toast, { key: toast.key, text: toast.text, icon: /* @__PURE__ */ import_react18.default.createElement(Glyph2, { name: "warning-circle" }), holdMs: 6500, onDone: () => setToast(null) }));
 }
 
 // src/client.jsx
 var inject = ["slots", "locale", "sessions", "workspaces", "modelDirectories", "remote", "remote.session"];
 var NS = "workspacePlus";
 function SettingsFeature({ label, description, checked, onChange, disabled = false }) {
-  return /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-feature" }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-feature-copy" }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-feature-label" }, label), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-feature-description" }, description)), /* @__PURE__ */ import_react19.default.createElement(import_dsh_client_ui_primitives13.Switch, { label, checked, onChange, disabled }));
+  return /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-feature" }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-feature-copy" }, /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-feature-label" }, label), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-feature-description" }, description)), /* @__PURE__ */ import_react19.default.createElement(import_dsh_client_ui_primitives14.Switch, { label, checked, onChange, disabled }));
 }
 function Settings({ prefs, profilePrefs, reminders, folders, availability, backups, directories, t }) {
   const state = useStore(prefs), profileState = useStore(profilePrefs), unreadState = useStore(reminders), [error, setError] = (0, import_react19.useState)("");
@@ -14077,7 +14066,7 @@ function Settings({ prefs, profilePrefs, reminders, folders, availability, backu
       onKeyDown: (event) => onTabKeyDown(event, index2)
     },
     t(tab + "Tab")
-  ))), (state.error || error) && /* @__PURE__ */ import_react19.default.createElement("div", { role: "alert", className: "wsp-error" }, t(error || state.errorKey)), (unreadState.error || unreadState.lastError) && /* @__PURE__ */ import_react19.default.createElement("div", { role: "alert", className: "wsp-error" }, flagFailure(t, unreadState)), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-features-panel`, "aria-labelledby": `${tabsId}-features-tab`, hidden: activeTab !== "features", tabIndex: 0 }, /* @__PURE__ */ import_react19.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react19.default.createElement("h3", null, t("settingsAppearance")), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-card" }, feature("workspaces"), /* @__PURE__ */ import_react19.default.createElement(SettingsFeature, { label: t("profileFeature"), description: t("profileFeatureDescription"), checked: profileState.enabled, disabled: Boolean(profileState.error), onChange: (next) => safe(() => withSettingsLock(() => profilePrefs.toggle(next))) }), feature("branding")), profileState.error && /* @__PURE__ */ import_react19.default.createElement("div", { role: "alert", className: "wsp-error" }, t(profileState.error), " ", /* @__PURE__ */ import_react19.default.createElement(import_dsh_client_ui_primitives13.Button, { size: "sm", onClick: () => safe(() => profilePrefs.retry()) }, t("retry")))), /* @__PURE__ */ import_react19.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react19.default.createElement("h3", null, t("settingsModelLogos")), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-card" }, feature("composer"), feature("sessions"))), /* @__PURE__ */ import_react19.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react19.default.createElement("h3", null, t("settingsChats")), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-card" }, feature("unread", "unreadRecoveryTitle"))), (unavailable !== "navUnavailable" || layout.enabled || layout.error) && /* @__PURE__ */ import_react19.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react19.default.createElement("h3", null, t("navNavigation")), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-card" }, /* @__PURE__ */ import_react19.default.createElement(
+  ))), (state.error || error) && /* @__PURE__ */ import_react19.default.createElement("div", { role: "alert", className: "wsp-error" }, t(error || state.errorKey)), (unreadState.error || unreadState.lastError) && /* @__PURE__ */ import_react19.default.createElement("div", { role: "alert", className: "wsp-error" }, flagFailure(t, unreadState)), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-features-panel`, "aria-labelledby": `${tabsId}-features-tab`, hidden: activeTab !== "features", tabIndex: 0 }, /* @__PURE__ */ import_react19.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react19.default.createElement("h3", null, t("settingsAppearance")), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-card" }, feature("workspaces"), /* @__PURE__ */ import_react19.default.createElement(SettingsFeature, { label: t("profileFeature"), description: t("profileFeatureDescription"), checked: profileState.enabled, disabled: Boolean(profileState.error), onChange: (next) => safe(() => withSettingsLock(() => profilePrefs.toggle(next))) }), feature("branding")), profileState.error && /* @__PURE__ */ import_react19.default.createElement("div", { role: "alert", className: "wsp-error" }, t(profileState.error), " ", /* @__PURE__ */ import_react19.default.createElement(import_dsh_client_ui_primitives14.Button, { size: "sm", onClick: () => safe(() => profilePrefs.retry()) }, t("retry")))), /* @__PURE__ */ import_react19.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react19.default.createElement("h3", null, t("settingsModelLogos")), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-card" }, feature("composer"), feature("sessions"))), /* @__PURE__ */ import_react19.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react19.default.createElement("h3", null, t("settingsChats")), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-card" }, feature("unread", "unreadRecoveryTitle"))), (unavailable !== "navUnavailable" || layout.enabled || layout.error) && /* @__PURE__ */ import_react19.default.createElement("section", { className: "wsp-settings-group" }, /* @__PURE__ */ import_react19.default.createElement("h3", null, t("navNavigation")), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-card" }, /* @__PURE__ */ import_react19.default.createElement(
     SettingsFeature,
     {
       label: t("navFeature"),
@@ -14086,7 +14075,7 @@ function Settings({ prefs, profilePrefs, reminders, folders, availability, backu
       disabled: Boolean(navigationError && !layout.enabled),
       onChange: (next) => safe(() => folders.setEnabled(next), "navFolderWrite")
     }
-  )), navigationError && /* @__PURE__ */ import_react19.default.createElement("div", { role: "alert", className: "wsp-error" }, t(navigationError), layout.error && /* @__PURE__ */ import_react19.default.createElement(import_dsh_client_ui_primitives13.Button, { size: "sm", onClick: folders.refresh }, t("retry"))))), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-recovery-panel`, "aria-labelledby": `${tabsId}-recovery-tab`, hidden: activeTab !== "recovery", tabIndex: 0 }, activeTab === "recovery" && /* @__PURE__ */ import_react19.default.createElement(BackupTab, { ...{ backups, directories, t, prefs, profilePrefs, reminders, state, unreadState, profileState, tabsId, safe }, onRestored: () => setError("") })));
+  )), navigationError && /* @__PURE__ */ import_react19.default.createElement("div", { role: "alert", className: "wsp-error" }, t(navigationError), layout.error && /* @__PURE__ */ import_react19.default.createElement(import_dsh_client_ui_primitives14.Button, { size: "sm", onClick: folders.refresh }, t("retry"))))), /* @__PURE__ */ import_react19.default.createElement("div", { className: "wsp-settings-tabpanel", role: "tabpanel", id: `${tabsId}-recovery-panel`, "aria-labelledby": `${tabsId}-recovery-tab`, hidden: activeTab !== "recovery", tabIndex: 0 }, activeTab === "recovery" && /* @__PURE__ */ import_react19.default.createElement(BackupTab, { ...{ backups, directories, t, prefs, profilePrefs, reminders, state, unreadState, profileState, tabsId, safe }, onRestored: () => setError("") })));
 }
 function apply(ctx) {
   const locale = ctx.locale, prefs = createPreferences(window.localStorage, ICON_IDS, withSettingsLock), ui = createStore({ target: null }), currentModels = createStore({});

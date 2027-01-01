@@ -8,6 +8,12 @@ export { registerFolderMenus } from './menu-logic.js';
 
 export const MENU_CSS = `
 .wsp-nav-menu-anchor { display: contents; }
+/* The host button owns focus, availability and menu gestures. Replace only its known artwork. */
+.wsp-nav-more { display:inline-flex;flex:none;position:relative;align-items:center;justify-content:center;color:var(--nav-quiet) }
+.wsp-nav-more:hover { color:var(--nav-text) }
+.wsp-nav-more > .wsp-nav-glyph { display:none;position:absolute;pointer-events:none }
+.wsp-nav-more [data-context-menu-trigger] > svg { visibility:hidden }
+.wsp-nav-more:has([data-context-menu-trigger] > svg) > .wsp-nav-glyph { display:inline-flex }
 .wsp-nav-tools .wsp-nav-tool[aria-pressed=true] { color: var(--dsw-alias-state-business-primary); }
 `;
 
@@ -67,7 +73,7 @@ function SessionTools({ env, target }) {
     }}><Glyph name={alternate && action.icon?.key === alternateIcon ? alternate : glyph} size={18} /></Tool>;
   }
   return <>
-    {button('session.archive/archive', 'archive', 'tray-arrow-up', 'workspace.unarchive')}
+    {button('session.archive/archive', 'box-arrow-down', 'box-arrow-up', 'workspace.unarchive')}
     <Flag env={env} id={target.value.sessionId} />
     {button('session.read-state/mark', 'envelope', 'envelope-open', 'workspace.markRead')}
     {button('session.rename/rename', 'pencil-simple')}
@@ -100,10 +106,13 @@ export function useRowMenu(env, row) {
   const tools = !target && !create ? null : <span className="wsp-nav-menu-anchor" ref={anchor}>
     {create && <NewSession env={env} row={row} />}
     {target?.kind === 'session' && (hover || focus || open) && <SessionTools env={env} target={target} />}
-    {target && props.renderFactorySlot('contextMenu.button', {
-      target, opener, size: 'row', label: row.kind === 'folder' ? t('navFolderActions', { name })
-        : hostT(row.kind === 'workspace' ? 'actions.workspace.aria' : 'actions.session.aria', { name }),
-    })}
+    {target && <span className="wsp-nav-more">
+      {props.renderFactorySlot('contextMenu.button', {
+        target, opener, size: 'row', label: row.kind === 'folder' ? t('navFolderActions', { name })
+          : hostT(row.kind === 'workspace' ? 'actions.workspace.aria' : 'actions.session.aria', { name }),
+      })}
+      <Glyph name="dots-three" />
+    </span>}
   </span>;
   return { triggerProps, tools, open };
 }
