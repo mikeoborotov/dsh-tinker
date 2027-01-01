@@ -55,6 +55,13 @@ test('Phosphor toolbar, actions and menu dots use the bundled workspace artwork'
   const choices = page.locator('.wsp-nav-keys button');
   await expect(choices).toHaveCount(names.length);
   for (const [i, name] of names.entries()) expect(await paths(choices.nth(i))).toEqual(catalog.icons[name].regular);
+  await page.evaluate(() => window.fixture.hooks.directoryFlow.set(true));
+  const heading = page.locator('.wsp-nav-heading button');
+  await expect(heading).toHaveCount(3);
+  for (const control of await heading.all()) {
+    expect(await control.boundingBox()).toMatchObject({ width: 28, height: 28 });
+    expect(await control.locator('svg').boundingBox()).toMatchObject({ width: 18, height: 18 });
+  }
   await expand(page);
   const notes = row(page, 'Notes');
   await notes.hover();

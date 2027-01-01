@@ -73,15 +73,15 @@ export function Toolbar({ env, onCollapse, onAddWorkspace, searchRef, onEnter })
     <div className="wsp-nav-heading">
       <span>{t('navFolders')}</span>
       {snapshot.view.mode !== 'flat' && <Tool label={t('navCollapseAll')} onClick={onCollapse}>
-        <Glyph name="arrows-in-simple" />
+        <Glyph name="arrows-in-simple" size={18} />
       </Tool>}
       <Tool label={t('navNewWorkspaceFolder')}
         onClick={event => env.openDialog({ action: 'create', row: null, anchor: event.currentTarget })}>
-        <Glyph name="folder-simple-plus" />
+        <Glyph name="folder-simple-plus" size={18} />
       </Tool>
       {env.canAddWorkspace !== false && <Tool label={t('navAddWorkspace')}
         shortcut={addShortcut?.keys} aria-keyshortcuts={addShortcut?.aria} onClick={onAddWorkspace}>
-        <Glyph name="cube" />
+        <Glyph name="cube" size={18} />
       </Tool>}
     </div>
   </div>;

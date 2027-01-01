@@ -13425,13 +13425,13 @@ function Toolbar({ env, onCollapse, onAddWorkspace, searchRef, onEnter }) {
         onKeyDown: handleKey
       }
     )
-  ), query && /* @__PURE__ */ import_react15.default.createElement(Tool, { label: t("navClearSearch"), onClick: clear }, /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "x", size: 17 }))), /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-heading" }, /* @__PURE__ */ import_react15.default.createElement("span", null, t("navFolders")), snapshot2.view.mode !== "flat" && /* @__PURE__ */ import_react15.default.createElement(Tool, { label: t("navCollapseAll"), onClick: onCollapse }, /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "arrows-in-simple" })), /* @__PURE__ */ import_react15.default.createElement(
+  ), query && /* @__PURE__ */ import_react15.default.createElement(Tool, { label: t("navClearSearch"), onClick: clear }, /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "x", size: 17 }))), /* @__PURE__ */ import_react15.default.createElement("div", { className: "wsp-nav-heading" }, /* @__PURE__ */ import_react15.default.createElement("span", null, t("navFolders")), snapshot2.view.mode !== "flat" && /* @__PURE__ */ import_react15.default.createElement(Tool, { label: t("navCollapseAll"), onClick: onCollapse }, /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "arrows-in-simple", size: 18 })), /* @__PURE__ */ import_react15.default.createElement(
     Tool,
     {
       label: t("navNewWorkspaceFolder"),
       onClick: (event) => env.openDialog({ action: "create", row: null, anchor: event.currentTarget })
     },
-    /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "folder-simple-plus" })
+    /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "folder-simple-plus", size: 18 })
   ), env.canAddWorkspace !== false && /* @__PURE__ */ import_react15.default.createElement(
     Tool,
     {
@@ -13440,7 +13440,7 @@ function Toolbar({ env, onCollapse, onAddWorkspace, searchRef, onEnter }) {
       "aria-keyshortcuts": addShortcut?.aria,
       onClick: onAddWorkspace
     },
-    /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "cube" })
+    /* @__PURE__ */ import_react15.default.createElement(Glyph2, { name: "cube", size: 18 })
   )));
 }
 var TOOLBAR_CSS = `
