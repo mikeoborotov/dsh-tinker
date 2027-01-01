@@ -100,7 +100,7 @@ function Session({ env, row, canRename }) {
       {row.snippet && <span className="wsp-nav-snippet">{highlight(row.snippet, env.pattern)}</span>}
     </span>
     {!row.blank && <span className="wsp-nav-tail">
-      {row.archived ? <Glyph name="archive" size={14} /> : row.pinned && !env.searching ? <Glyph name="push-pin" size={13} /> : null}
+      {row.archived ? <Glyph name="archive" size={18} /> : row.pinned && !env.searching ? <Glyph name="push-pin" size={13} /> : null}
       {compact && !row.archived && <span className="wsp-nav-pending">{hostT('status.compact.' + compact)}</span>}
       {row.flagged && <Hint className="wsp-nav-flagged" label={t('unreadLabel')}><FlagIcon filled size={15} /></Hint>}
       <span className="wsp-nav-age">{row.time > 0 && env.age(row.time, env.now)}</span>

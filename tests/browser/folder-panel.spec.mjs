@@ -58,6 +58,9 @@ test('flags survive opening, status and archive changes until explicitly removed
   await expect(notes).toHaveCount(0);
   await button(page, 'Archived only').click();
   await expect(notes.locator('.wsp-nav-tail .wsp-nav-flagged')).toBeVisible();
+  const archive = notes.locator('.wsp-nav-tail .wsp-nav-glyph svg');
+  await expect(archive).toHaveCSS('width', '18px');
+  await expect(archive).toHaveCSS('fill', await notes.locator('.wsp-nav-age').evaluate(el => getComputedStyle(el).color));
   await expect(notes.locator('.wsp-nav-status > span')).toHaveCount(0);
   await notes.click();
   expect(await calls(page)).toEqual([['open', 'done'], ['archived']]);
